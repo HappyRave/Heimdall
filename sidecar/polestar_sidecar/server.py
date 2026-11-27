@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import sys
+from typing import TextIO
+
+from .command_error import CommandError
+
+log = logging.getLogger(__name__)
+
+COMMANDS = {
+    "start", "sign_in", "sign_out", "status", "sensors",
+    "climate_start", "climate_stop", "lock", "unlock", "flash", "close_windows",
+    "set_target_soc", "set_amp_limit", "set_charge_timer", "live",
+    "location", "climate_timers", "set_climate_timer", "delete_climate_timer",
+}
+
+
+class Server:
+    def __init__(self, out: TextIO = sys.stdout) -> None:
+        self._out = out
+        self.service = None
+        self._tasks: set[asyncio.Task] = set()
+
+    def emit(self, event: str, data: dict) -> None:
+        self._write({"event": event, "data": data})
+
+    def _write(self, message: dict) -> None:
+        self._out.write(json.dumps(message) + "\n")
+        self._out.flush()
+
+    async def handle(self, line: str) -> dict:
+        request = json.loads(line)
+        rid, cmd, args = request.get("id"), request.get("cmd"), request.get("args") or {}
+        if cmd not in COMMANDS:
+            return {"id": rid, "ok": False, "error": f"Unknown command {cmd!r}"}
+        try:
+            return {"id": rid, "ok": True, "data": await getattr(self.service, cmd)(**args)}
+        except CommandError as e:
+            return {"id": rid, "ok": False, "error": str(e)}
+        except Exception as e:
+            log.exception("Command %s failed", cmd)
+            return {"id": rid, "ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    async def _serve(self, line: str) -> None:
+        self._write(await self.handle(line))
+
+    async def run(self, stdin: TextIO = sys.stdin) -> None:
+        while line := await asyncio.to_thread(stdin.readline):
+            if not line.strip():
+                continue
+            task = asyncio.create_task(self._serve(line))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+        await asyncio.gather(*self._tasks)
+        await self.service.live(False)

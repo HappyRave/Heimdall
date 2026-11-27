@@ -1,0 +1,214 @@
+import asyncio
+
+import pytest
+from polestar_api.models.climatization import HeatingIntensity
+from polestar_api.models.charging import ChargeTargetLevelSettingType
+from polestar_api.models.honkflash import HonkFlashAction
+from polestar_api.models.common import Weekday
+from polestar_api.models.invocation import InvocationStatus
+from polestar_api.models.parking_climate_timer import ParkingClimateTimer
+
+from polestar_sidecar.car_service import CarService
+from polestar_sidecar.command_error import CommandError
+
+from . import fakes
+
+
+class Harness:
+    def __init__(self, saved=None, cars=None):
+        self.events = []
+        self.apis = []
+        self.credentials = fakes.FakeCredentials(saved)
+
+        def factory(email, password):
+            api = fakes.FakeApi(email, password, cars)
+            self.apis.append(api)
+            return api
+
+        self.service = CarService(self.credentials, lambda e, d: self.events.append((e, d)), factory)
+
+    @property
+    def car(self):
+        return self.apis[-1].cars[0]
+
+
+async def signed_in() -> Harness:
+    h = Harness(saved=("me@example.com", "pw"))
+    await h.service.start()
+    return h
+
+
+async def test_start_without_saved_login():
+    h = Harness()
+    assert await h.service.start() == {"signed_in": False, "email": None}
+    assert h.apis == []
+
+
+async def test_start_with_saved_login_connects():
+    h = Harness(saved=("me@example.com", "pw"))
+    assert await h.service.start() == {"signed_in": True, "email": "me@example.com"}
+    assert h.apis[0].email == "me@example.com"
+
+
+async def test_sign_in_saves_only_after_a_good_login():
+    h = Harness()
+    with pytest.raises(RuntimeError):
+        await h.service.sign_in("me@example.com", "wrong")
+    assert h.credentials.saved is None
+    await h.service.sign_in("me@example.com", "pw")
+    assert h.credentials.saved == ("me@example.com", "pw")
+
+
+async def test_sign_out_closes_and_forgets():
+    h = await signed_in()
+    await h.service.sign_out()
+    assert h.apis[0].closed and h.credentials.saved is None
+    with pytest.raises(CommandError, match="Not signed in"):
+        await h.service.status()
+
+
+async def test_account_without_car():
+    h = Harness(cars=[])
+    with pytest.raises(CommandError, match="No car"):
+        await h.service.sign_in("me@example.com", "pw")
+    assert h.apis[0].closed
+
+
+async def test_status_and_sensors():
+    h = await signed_in()
+    assert (await h.service.status())["battery"]["soc"] == 90
+    s = await h.service.sensors()
+    assert s["charging"]["amp_range"] == [6, 32]
+    assert s["charging"]["amp_limit"] == 16
+
+
+async def test_climate_start_maps_heat_levels():
+    h = await signed_in()
+    assert await h.service.climate_start({"fl": 3, "rl": 1}, 2) == {"sent": "sent"}
+    name, _, kw = h.car.calls[0]
+    assert name == "start_climate"
+    assert kw["front_left_seat"] == HeatingIntensity.LEVEL3 and kw["rear_left_seat"] == HeatingIntensity.LEVEL1
+    assert kw["front_right_seat"] == HeatingIntensity.OFF and kw["steering_wheel"] == HeatingIntensity.LEVEL2
+    await h.service.climate_start({}, 0)
+    assert h.car.calls[1][2]["steering_wheel"] == HeatingIntensity.OFF
+
+
+async def test_simple_commands_reach_the_car():
+    h = await signed_in()
+    for cmd in ("climate_stop", "lock", "unlock", "flash", "close_windows"):
+        await getattr(h.service, cmd)()
+    assert [c[0] for c in h.car.calls] == ["stop_climate", "lock", "unlock", "honk_flash", "close_windows"]
+    assert h.car.calls[3][1] == (HonkFlashAction.FLASH,)
+
+
+async def test_refused_command_explains_why():
+    h = await signed_in()
+    h.car.answer = fakes.invocation(InvocationStatus.CAR_OFFLINE)
+    with pytest.raises(CommandError, match="The car is offline"):
+        await h.service.unlock()
+
+
+async def test_target_soc_keeps_the_cars_setting_type():
+    h = await signed_in()
+    await h.service.status()
+    await h.service.set_target_soc(80)
+    assert h.car.calls[-1][1] == (80, ChargeTargetLevelSettingType.CUSTOM)
+    with pytest.raises(CommandError, match="50–100"):
+        await h.service.set_target_soc(40)
+
+
+async def test_amp_limit():
+    h = await signed_in()
+    assert await h.service.set_amp_limit(10) == {"sent": "ok"}
+    assert h.car.calls[-1][1] == (10,)
+
+
+async def test_charge_timer_parses_times():
+    h = await signed_in()
+    await h.service.set_charge_timer("01:30", "06:45", True)
+    timer = h.car.calls[-1][1][0]
+    assert (timer.start.hour, timer.start.minute, timer.stop.hour, timer.stop.minute) == (1, 30, 6, 45)
+    assert timer.activated is True and timer.start.time_zone is not None
+    with pytest.raises(CommandError, match="Invalid time"):
+        await h.service.set_charge_timer("25:00", "06:00", True)
+
+
+async def test_parked_location():
+    h = await signed_in()
+    assert await h.service.location() == {"lat": 50.85, "lon": 4.35, "heading": 35, "updated": 1795780000}
+
+
+async def test_new_climate_timer_takes_the_first_free_index():
+    h = await signed_in()
+    h.car.timers = [ParkingClimateTimer(timer_id="a", index=0)]
+    assert await h.service.set_climate_timer(7, 40, True, [5, 1, 2, 3, 4]) == {"sent": "sent"}
+    t = h.car.calls[-1][1][0]
+    assert (t.timer_id, t.index, t.ready_at_hour, t.ready_at_minute, t.activated, t.repeat) == ("", 1, 7, 40, True, True)
+    assert [int(d) for d in t.weekdays] == [1, 2, 3, 4, 5]
+
+
+async def test_editing_a_timer_keeps_its_index():
+    h = await signed_in()
+    h.car.timers = [ParkingClimateTimer(timer_id="a", index=0), ParkingClimateTimer(timer_id="b", index=3)]
+    await h.service.set_climate_timer(6, 5, False, [], id="b")
+    t = h.car.calls[-1][1][0]
+    assert (t.timer_id, t.index, t.repeat, t.weekdays) == ("b", 3, False, ())
+
+
+async def test_timer_validation_and_refusal():
+    h = await signed_in()
+    with pytest.raises(CommandError, match="Invalid time"):
+        await h.service.set_climate_timer(24, 0, True, [])
+    with pytest.raises(CommandError, match="Weekdays"):
+        await h.service.set_climate_timer(7, 0, True, [0])
+    with pytest.raises(CommandError, match="no longer exists"):
+        await h.service.set_climate_timer(7, 0, True, [], id="gone")
+    h.car.chronos_code = 0
+    with pytest.raises(CommandError, match="Refused"):
+        await h.service.delete_climate_timer("a")
+
+
+async def test_climate_timers_list():
+    h = await signed_in()
+    h.car.timers = [ParkingClimateTimer(timer_id="a", index=0, ready_at_hour=7, ready_at_minute=40, activated=True,
+                                        repeat=True, weekdays=(Weekday.MONDAY, Weekday.FRIDAY))]
+    assert await h.service.climate_timers() == [
+        {"id": "a", "index": 0, "hour": 7, "minute": 40, "active": True, "weekdays": [1, 5]},
+    ]
+
+
+async def test_status_reports_usage():
+    h = await signed_in()
+    assert (await h.service.status())["usage"] == "abandoned"
+
+
+async def test_live_stream_emits_battery_then_ends():
+    h = await signed_in()
+    h.car.stream = [fakes.battery(charge_level=40.0), fakes.battery(charge_level=41.0)]
+    assert await h.service.live(True) == {"live": True}
+    await asyncio.sleep(0.01)
+    assert [d["soc"] for e, d in h.events if e == "battery"] == [40, 41]
+    assert h.events[-1] == ("live_ended", {"error": None})
+    assert await h.service.live(False) == {"live": False}
+
+
+async def test_live_stream_error_is_reported():
+    h = await signed_in()
+    h.car.stream_error = RuntimeError("stream broke")
+    await h.service.live(True)
+    await asyncio.sleep(0.01)
+    assert h.events[-1] == ("live_ended", {"error": "stream broke"})
+
+
+async def test_live_off_cancels_a_running_stream():
+    h = await signed_in()
+
+    async def endless():
+        while True:
+            await asyncio.sleep(1)
+            yield fakes.battery()
+
+    h.car.stream_battery = endless
+    await h.service.live(True)
+    assert await h.service.live(False) == {"live": False}
+    assert h.events == []
