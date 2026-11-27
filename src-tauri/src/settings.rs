@@ -1,0 +1,265 @@
+use serde::{Deserialize, Serialize};
+use std::{fs, io, path::Path};
+
+/// Refresh intervals offered in the settings page, in minutes; `None` is manual only.
+pub const REFRESH_CHOICES: [Option<u32>; 4] = [None, Some(60), Some(30), Some(10)];
+const MAX_NAME_CHARS: usize = 40;
+
+/// Seat and wheel heat used the next time climate starts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HeatPreset {
+    pub fl: u8,
+    pub fr: u8,
+    pub rl: u8,
+    pub rr: u8,
+    pub wheel: u8,
+}
+
+/// Which notification kinds are switched on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Notify {
+    pub charge_done: bool,
+    pub charge_stopped: bool,
+    pub left_open: bool,
+    pub health: bool,
+    pub climate_ready: bool,
+}
+
+impl Default for Notify {
+    fn default() -> Self {
+        Self {
+            charge_done: true,
+            charge_stopped: true,
+            left_open: true,
+            health: true,
+            climate_ready: false,
+        }
+    }
+}
+
+/// Every user preference, stored as JSON in the app config folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub car_name: String,
+    pub refresh_minutes: Option<u32>,
+    pub live_while_charging: bool,
+    pub rear_seats_open: bool,
+    pub start_with_windows: bool,
+    pub heat: HeatPreset,
+    pub notify: Notify,
+    /// Usable battery capacity in kWh, to turn % into energy.
+    pub capacity_kwh: f64,
+    /// Electricity price per kWh for history costs; `None` hides costs.
+    pub price_per_kwh: Option<f64>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            car_name: "Polestar 2".into(),
+            refresh_minutes: Some(30),
+            live_while_charging: true,
+            rear_seats_open: false,
+            start_with_windows: false,
+            heat: HeatPreset::default(),
+            notify: Notify::default(),
+            capacity_kwh: 75.0,
+            price_per_kwh: Some(0.25),
+        }
+    }
+}
+
+impl Settings {
+    /// Loads settings, or the defaults when the file doesn't exist yet.
+    ///
+    /// # Errors
+    /// Fails when the file can't be read or isn't valid settings JSON.
+    pub fn load(path: &Path) -> io::Result<Self> {
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let text = fs::read_to_string(path)?;
+        let settings: Self = serde_json::from_str(&text).map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {e}", path.display()),
+            )
+        })?;
+        settings.validate().map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {e}", path.display()),
+            )
+        })?;
+        Ok(settings)
+    }
+
+    /// Writes settings as pretty JSON, creating the folder if needed.
+    ///
+    /// # Errors
+    /// Fails when the folder or file can't be written.
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(
+            path,
+            serde_json::to_string_pretty(self).map_err(io::Error::other)?,
+        )
+    }
+
+    /// Checks the values the settings page can't express.
+    ///
+    /// # Errors
+    /// Returns a message naming the first invalid value.
+    pub fn validate(&self) -> Result<(), String> {
+        let name = self.car_name.trim();
+        if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
+            return Err(format!("Car name must be 1–{MAX_NAME_CHARS} characters"));
+        }
+        if !REFRESH_CHOICES.contains(&self.refresh_minutes) {
+            return Err(format!(
+                "Unsupported refresh interval {:?}",
+                self.refresh_minutes
+            ));
+        }
+        let h = &self.heat;
+        if [h.fl, h.fr, h.rl, h.rr, h.wheel].iter().any(|&l| l > 3) {
+            return Err("Heat levels go from 0 to 3".into());
+        }
+        if !(10.0..=200.0).contains(&self.capacity_kwh) {
+            return Err("Usable capacity must be 10–200 kWh".into());
+        }
+        if self
+            .price_per_kwh
+            .is_some_and(|p| !(0.0..=10.0).contains(&p))
+        {
+            return Err("Price must be 0–10 per kWh".into());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn temp_file(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("heimdall-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join("settings.json")
+    }
+
+    #[test]
+    fn defaults_match_the_decisions() {
+        let s = Settings::default();
+        assert_eq!(s.refresh_minutes, Some(30));
+        assert!(s.live_while_charging);
+        assert!(!s.start_with_windows);
+        assert!(s.validate().is_ok());
+    }
+
+    #[test]
+    fn missing_file_gives_defaults() {
+        assert_eq!(
+            Settings::load(&temp_file("missing")).unwrap(),
+            Settings::default()
+        );
+    }
+
+    #[test]
+    fn save_then_load_round_trips() {
+        let path = temp_file("roundtrip");
+        let s = Settings {
+            car_name: "Ghost".into(),
+            refresh_minutes: None,
+            heat: HeatPreset {
+                fl: 3,
+                wheel: 2,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        s.save(&path).unwrap();
+        assert_eq!(Settings::load(&path).unwrap(), s);
+    }
+
+    #[test]
+    fn partial_file_fills_in_defaults() {
+        let path = temp_file("partial");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"carName":"Ghost"}"#).unwrap();
+        let s = Settings::load(&path).unwrap();
+        assert_eq!(s.car_name, "Ghost");
+        assert_eq!(s.refresh_minutes, Some(30));
+    }
+
+    #[test]
+    fn corrupt_file_is_an_error_not_a_silent_reset() {
+        let path = temp_file("corrupt");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "{not json").unwrap();
+        assert!(Settings::load(&path).is_err());
+    }
+
+    #[test]
+    fn validate_rejects_bad_values() {
+        let bad_interval = Settings {
+            refresh_minutes: Some(15),
+            ..Default::default()
+        };
+        assert!(bad_interval.validate().is_err());
+        let empty_name = Settings {
+            car_name: "  ".into(),
+            ..Default::default()
+        };
+        assert!(empty_name.validate().is_err());
+        let long_name = Settings {
+            car_name: "x".repeat(41),
+            ..Default::default()
+        };
+        assert!(long_name.validate().is_err());
+        let hot = Settings {
+            heat: HeatPreset {
+                rr: 4,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(hot.validate().is_err());
+        let hot_wheel = Settings {
+            heat: HeatPreset {
+                wheel: 4,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(hot_wheel.validate().is_err());
+        let tiny = Settings {
+            capacity_kwh: 5.0,
+            ..Default::default()
+        };
+        assert!(tiny.validate().is_err());
+        let pricey = Settings {
+            price_per_kwh: Some(-1.0),
+            ..Default::default()
+        };
+        assert!(pricey.validate().is_err());
+        let free = Settings {
+            price_per_kwh: None,
+            ..Default::default()
+        };
+        assert!(free.validate().is_ok());
+    }
+
+    #[test]
+    fn notification_defaults_leave_climate_ready_off() {
+        let n = Notify::default();
+        assert!(n.charge_done && n.charge_stopped && n.left_open && n.health);
+        assert!(!n.climate_ready);
+    }
+}
