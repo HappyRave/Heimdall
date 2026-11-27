@@ -1,0 +1,58 @@
+use tauri::{
+    AppHandle, Wry,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+};
+
+/// The tray's right-click menu, with the items whose text follows the car's state.
+pub struct TrayMenu {
+    pub menu: Menu<Wry>,
+    summary: MenuItem<Wry>,
+    climate: MenuItem<Wry>,
+}
+
+impl TrayMenu {
+    pub fn build(app: &AppHandle) -> tauri::Result<Self> {
+        let summary = MenuItem::with_id(app, "summary", "Heimdall", false, None::<&str>)?;
+        let climate = MenuItem::with_id(app, "climate", "Start climate", true, None::<&str>)?;
+        let lock = MenuItem::with_id(app, "lock", "Lock", true, None::<&str>)?;
+        let flash = MenuItem::with_id(app, "flash", "Flash lights", true, None::<&str>)?;
+        let refresh = MenuItem::with_id(app, "refresh", "Refresh", true, None::<&str>)?;
+        let open = MenuItem::with_id(app, "open", "Open Heimdall", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+        let sep = || PredefinedMenuItem::separator(app);
+        let menu = Menu::with_items(
+            app,
+            &[
+                &summary,
+                &sep()?,
+                &climate,
+                &lock,
+                &flash,
+                &sep()?,
+                &refresh,
+                &open,
+                &sep()?,
+                &quit,
+            ],
+        )?;
+        Ok(Self {
+            menu,
+            summary,
+            climate,
+        })
+    }
+
+    pub fn show_state(&self, summary: &str, climate_running: bool) {
+        if let Err(e) = self.summary.set_text(summary) {
+            eprintln!("Can't update the tray menu: {e}");
+        }
+        let label = if climate_running {
+            "Stop climate"
+        } else {
+            "Start climate"
+        };
+        if let Err(e) = self.climate.set_text(label) {
+            eprintln!("Can't update the tray menu: {e}");
+        }
+    }
+}
