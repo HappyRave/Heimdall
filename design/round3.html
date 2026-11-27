@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Polestar Tray · design lab</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; --red: #ff4f45; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 40px 80px; max-width: 1360px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+a { color: #d6a14b; }
+
+/* -- Lab chrome */
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; } .tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; } .tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
+section { margin: 40px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.09); }
+.vh h2 { font: 400 22px var(--disp); }
+.idea { color: #9b9da2; margin: 6px 0 14px; max-width: 860px; }
+.stage { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; padding: 26px; border-radius: 14px; margin-bottom: 16px;
+  background: radial-gradient(110% 90% at 12% 8%, #3a4c60 0%, transparent 55%), radial-gradient(80% 80% at 92% 95%, #5c3c27 0%, transparent 60%), linear-gradient(160deg, #1c222a, #111316); }
+.stage.light { background: radial-gradient(110% 90% at 12% 8%, #c9dcf0 0%, transparent 55%), radial-gradient(80% 80% at 92% 95%, #f0d6bf 0%, transparent 60%), linear-gradient(160deg, #e6ebf1, #f5f3ef); }
+.cap { font-size: 11px; color: rgba(255,255,255,.7); margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; }
+.stage.light .cap { color: rgba(0,0,0,.55); }
+
+/* -- Popup */
+.pop { --tx: #ecebe7; --tx2: #9b9da2; --tx3: #62656b; --line: rgba(255,255,255,.08); --tile: rgba(255,255,255,.045); --tile2: rgba(255,255,255,.09);
+  --gold: #d6a14b; --goldt: #d6a14b; --redt: #ff8a82; --ok: #58c27d; --seg: rgba(255,255,255,.07); --segon: #f4f0e7; --segglow: 0 0 6px rgba(255,244,222,.5);
+  --map: #1c1e21; --road: #2e3135; --road2: #3c4045; --water: #17222c; --park: #1d2620;
+  width: 340px; color: var(--tx); background: rgba(22,23,26,.78); backdrop-filter: blur(36px) saturate(1.5); border: 1px solid rgba(255,255,255,.09); border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.5); padding: 12px 16px; }
+.pop.lt { --tx: #1b1c1f; --tx2: #5c5f66; --tx3: #8d9096; --line: rgba(0,0,0,.08); --tile: rgba(0,0,0,.035); --tile2: rgba(0,0,0,.07);
+  --gold: #cf9a3e; --goldt: #95641a; --redt: #cf3328; --ok: #2b8a4c; --seg: rgba(0,0,0,.08); --segon: #2a2b2f; --segglow: none;
+  --map: #eeece8; --road: #ffffff; --road2: #e2ded6; --water: #cfdde8; --park: #dfe8d8;
+  background: rgba(250,249,246,.84); border-color: rgba(0,0,0,.08); box-shadow: 0 24px 60px rgba(40,30,20,.18); }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hd { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--tx2); }
+.hd .car { color: var(--tx); font-weight: 600; margin-left: 2px; } .hd .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.hd .upd { margin-left: auto; margin-right: 2px; }
+.ib { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--tx2); }
+.ib.cur { background: var(--tile2); color: var(--tx); }
+.tabs { display: flex; gap: 2px; background: var(--tile); border-radius: 7px; padding: 2px; margin-top: 10px; }
+.tabs b { flex: 1; text-align: center; padding: 5px 0; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--tx2); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.tabs b.on { background: var(--tile2); color: var(--tx); }
+.tabs svg.i { width: 14px; height: 14px; }
+.btn { height: 30px; padding: 0 14px; border-radius: 6px; background: var(--tile2); font-weight: 600; font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.btn.gold { background: var(--gold); color: #1d160a; } .btn.ghost { background: transparent; border: 1px solid var(--line); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border-radius: 13px; background: var(--tile); color: var(--tx2); font-size: 11px; font-weight: 600; }
+.chip.on { color: var(--tx); background: rgba(214,161,75,.16); } .chip.more { margin-left: auto; width: 26px; padding: 0; justify-content: center; }
+.chip svg.i { width: 14px; height: 14px; }
+.lv { display: inline-flex; gap: 1.5px; } .lv b { width: 2.5px; height: 8px; border-radius: 1px; background: var(--tile2); } .lv b.on { background: var(--gold); }
+.slrow { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--tx2); }
+.slt { flex: 1; height: 4px; border-radius: 2px; background: var(--tile2); position: relative; }
+.slt i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--tx2); }
+.slt b { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--tx); }
+.slrow .v { color: var(--tx); font: 400 14px var(--num); width: 36px; text-align: right; }
+.ft { display: flex; gap: 14px; font-size: 11px; color: var(--tx3); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ft span { display: inline-flex; align-items: center; gap: 5px; } .ft svg.i { width: 13px; height: 13px; }
+.b-hero { display: flex; align-items: flex-end; justify-content: space-between; margin: 16px 0 12px; }
+.b-big { font: 300 66px/.85 var(--num); } .b-big span { font-size: 24px; color: var(--tx2); margin-left: 2px; }
+.b-side { text-align: right; color: var(--tx2); font-size: 12px; } .b-side b { display: block; font: 400 20px var(--num); color: var(--tx); margin-bottom: 2px; }
+.lbar { display: flex; gap: 2px; height: 12px; position: relative; }
+.lbar i { flex: 1; border-radius: 1px; background: var(--seg); } .lbar i.on { background: var(--segon); box-shadow: var(--segglow); }
+.lbar .tg { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--tx2); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+.tile { background: var(--tile); border: 1px solid transparent; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; min-height: 72px; color: var(--tx2); text-align: left; }
+.tile svg.i { width: 18px; height: 18px; margin-bottom: 4px; } .tile b { font-weight: 600; font-size: 12px; color: var(--tx); } .tile span { font-size: 11px; }
+.tile.wide { grid-column: span 3; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; row-gap: 8px; min-height: 0; }
+.tile.wide svg.i { margin: 0; } .tile.wide .chips, .tile.wide .tmr { grid-column: 1 / -1; }
+.tmr { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; }
+.tmr .t { flex: 1; color: var(--tx2); } .tmr .t b { color: var(--tx); font: 400 14px var(--num); margin-right: 4px; }
+.tmr svg.i { width: 15px; height: 15px; }
+.tog { width: 34px; height: 18px; border-radius: 9px; background: var(--tile2); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--tx2); }
+.tog.on { background: var(--gold); } .tog.on::after { left: 19px; background: #1d160a; }
+.days { display: flex; gap: 3px; } .days b { width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--tile); color: var(--tx2); }
+.days b.on { background: rgba(214,161,75,.2); color: var(--tx); }
+.timein { font: 400 18px var(--num); background: var(--tile); border: 1px solid var(--gold); border-radius: 6px; padding: 2px 8px; }
+.grp { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tx3); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+.grp svg.i { width: 13px; height: 13px; } .grp .seg2 { margin-left: auto; }
+.seg2 { display: flex; background: var(--tile); border-radius: 5px; padding: 2px; text-transform: none; letter-spacing: 0; }
+.seg2 b { padding: 1px 8px; border-radius: 4px; font-size: 11px; color: var(--tx2); } .seg2 b.on { background: var(--tile2); color: var(--tx); }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .kv div { background: var(--tile); border-radius: 6px; padding: 6px 9px; }
+.kv span { display: block; font-size: 11px; color: var(--tx2); } .kv b { font: 400 15px var(--num); } .kv small { font-size: 11px; color: var(--tx2); margin-left: 2px; }
+.chart { background: var(--tile); border-radius: 6px; padding: 8px 9px 6px; }
+.chart svg { display: block; width: 100%; }
+.chart .ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--tx3); margin-top: 2px; }
+.chart .hi { display: flex; justify-content: space-between; font-size: 11px; color: var(--tx2); margin-bottom: 4px; } .chart .hi b { font: 400 15px var(--num); color: var(--tx); }
+.sess { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; background: var(--tile); border-radius: 6px; padding: 7px 9px; margin-bottom: 4px; font-size: 11px; color: var(--tx2); }
+.sess b { font: 400 14px var(--num); color: var(--tx); } .sess .r { text-align: right; }
+.sess .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--tile2); position: relative; margin-top: 4px; }
+.sess .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--gold); }
+.map { position: relative; border-radius: 8px; overflow: hidden; }
+.map svg { display: block; width: 100%; }
+.map .attr { position: absolute; right: 4px; bottom: 3px; font-size: 8px; color: var(--tx3); background: var(--map); padding: 0 3px; border-radius: 2px; }
+.map .badge { position: absolute; left: 8px; top: 8px; font-size: 11px; background: var(--map); color: var(--tx2); padding: 2px 7px; border-radius: 10px; border: 1px solid var(--line); }
+.maprow { display: flex; gap: 6px; margin-top: 8px; } .maprow .btn { flex: 1; justify-content: center; }
+.st-row { padding: 10px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.st-row .t { flex: 1; } .st-row .t span { display: block; color: var(--tx2); font-size: 11px; }
+.fld { height: 28px; border-radius: 6px; background: var(--tile); border: 1px solid var(--line); padding: 0 8px; display: inline-flex; align-items: center; font: 400 13px var(--num); }
+.fld small { color: var(--tx2); margin-left: 4px; font-family: var(--ui); font-size: 11px; }
+.toast { width: 364px; background: #2b2b2b; border: 1px solid #3a3a3a; border-radius: 8px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.45); display: grid; grid-template-columns: 20px 1fr; gap: 2px 10px; color: #f3f3f3; }
+.toast .app { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c8c8c8; margin-bottom: 8px; }
+.toast b { grid-column: 2; font-weight: 600; font-size: 14px; } .toast span { grid-column: 2; color: #c8c8c8; font-size: 13px; }
+.toast .btns { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 10px; } .toast .btns i { flex: 1; text-align: center; background: #3a3a3a; border-radius: 4px; padding: 6px; font-style: normal; font-size: 13px; }
+.menu { width: 230px; background: #2c2c2c; border: 1px solid #3c3c3c; border-radius: 8px; padding: 4px; box-shadow: 0 12px 32px rgba(0,0,0,.45); color: #f0f0f0; font-size: 13px; }
+.menu div { padding: 7px 12px; border-radius: 4px; display: flex; justify-content: space-between; } .menu div:first-child { background: #3a3a3a; }
+.menu div small { color: #9a9a9a; } .menu hr { border: 0; border-top: 1px solid #3c3c3c; margin: 4px 0; } .menu .head { color: #9a9a9a; font-size: 12px; }
+.note { font-size: 12px; color: #9b9da2; margin-top: 8px; max-width: 860px; }
+</style>
+</head>
+<body>
+<h1>Polestar Tray — design lab</h1>
+<div class="meta">Round 3 · 2026-11-27 · notifications, climate timer, map, history, temperature graph, tray menu · <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a><br>
+<span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>Decided for this round</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Features: <q>1) yes great idea 2) yes 3) yes, but I want a builtin minimap to show it in the trayApp 4) yes 5) yes 6) no</q> — notifications, climate timer, parked location with a built-in minimap, tray quick actions, charging history; no cheapest-hours charging.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · <q>Also I'd like a graph of the temp</q> — outside temperature (the only one the car reports), 24 h with a 7 d toggle.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Map tiles: Carto dark / light, following the Windows theme. Tray menu: no Unlock. Energy: kWh = % × a usable-capacity setting, plus an optional price per kWh.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Wheel heat has three levels like the seats (<q>In my car the wheel has also 3 chips</q>).</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Round 3 verdict: <q>go with your picks, start building</q> — N2 tab bar; all notifications on by default except "Climate ready"; "left unlocked or open" after 10 min parked, with one extra read 10 min after the car is seen unlocked or open; start values 75 kWh usable and €0.25/kWh until set. Came along: the history page, map page, temperature graph, climate timer row and tray menu as drawn; the round chevron for the rear seats.</li>
+  </ul>
+  <p class="note"><span class="tag ph">placeholder</span> The maps here are drawn shapes, not real tiles, and history numbers are sample data. Real Carto tiles look like this palette: muted grey roads, dark or light.</p>
+</div>
+
+<section>
+  <div class="vh"><span class="lab">N</span><h2>Where the new pages live</h2></div>
+  <p class="idea">The popup gains two pages (Map, History). Three ways to reach them. Each shown with the main view and the map.</p>
+  <div id="nav"></div>
+</section>
+
+<section>
+  <div class="vh"><span class="lab">H</span><h2>History page</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">Recorded locally from every status read (every 30 min, live while charging), so it only covers the time since the app has been running. Energy used per day, then each charge session with % → %, kWh, duration and cost.</p>
+  <div class="stage" id="hist"></div>
+  <div class="stage light" id="histL"></div>
+</section>
+
+<section>
+  <div class="vh"><span class="lab">T</span><h2>Temperature graph and climate timer</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">Temperature: on the sensors page, top of the Temperature group, 24 h / 7 d toggle, min and max. Climate timer: a "Ready at" row folded into the climate tile; tap the time to edit time and days. The car uses its own seat-heat defaults for timers (your car doesn't support timer settings).</p>
+  <div class="stage" id="tt"></div>
+</section>
+
+<section>
+  <div class="vh"><span class="lab">A</span><h2>Notifications and tray menu</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">Windows toasts, each kind with its own switch in settings. Settings also get the usable capacity and the price. Right-click on the tray icon opens the quick-action menu.</p>
+  <div class="stage" id="alerts"></div>
+  <p class="note"><span class="tag open">open</span> Alerts can only be as fast as the refresh: at 30 min, "left unlocked" could arrive 30 min late. <span class="tag pick">Claude's pick</span>: when a read shows the car unlocked or open while parked, schedule one extra read 10 minutes later, and alert if it's still that way.</p>
+</section>
+
+<div class="box">
+  <h3>Open questions</h3>
+  <ol>
+    <li style="margin-left:18px"><span class="tag open">open</span> Navigation: N1 more icons, N2 tab bar (<span class="tag pick">Claude's pick</span>), or N3 map on the main view?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Which notifications should be on by default? <span class="tag pick">Claude's pick</span>: all on except "Climate ready".</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> "Left unlocked / open" alert after 10 minutes parked (<span class="tag pick">Claude's pick</span>, with the extra read above) — or another delay?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Usable capacity starts at 75 kWh <span class="tag ph">placeholder</span> and price at €0.25/kWh <span class="tag ph">placeholder</span> until you set them. Want different starting values?</li>
+  </ol>
+</div>
+
+<script>
+const I = {
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  fan: '<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4C11.5 6 13 3.8 15.2 4.3s1.6 4-3.2 6.1M13.6 12c4.4-.5 6.6 1 6.1 3.2s-4 1.6-6.1-3.2M12 13.6c.5 4.4-1 6.6-3.2 6.1s-1.6-4 3.2-6.1M10.4 12C6 12.5 3.8 11 4.3 8.8s4-1.6 6.1 3.2"/>',
+  seat: '<path d="M8 4h3l1.5 9H18a1.5 1.5 0 0 1 1.5 1.5V16H9.5z"/><path d="M10 16l-1 4M17.5 16l1 4"/>',
+  wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4.3 10.5H10M14 10.5h5.7M12 14v6"/>',
+  flash: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  win: '<path d="M5 18V9.5L9.5 5H19v13z"/><path d="M12 15.5V10M9.8 12l2.2-2.2 2.2 2.2"/>',
+  bolt: '<path d="M13 3L6 13.5h5L10 21l7-10.5h-5z"/>',
+  refresh: '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  gauge: '<path d="M6.3 18.2a8 8 0 1 1 11.4 0"/><path d="M12 12.5l3.2-3.2"/><circle cx="12" cy="12.5" r="1.3"/>',
+  sliders: '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
+  map: '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  car: '<path d="M4 16v-3.5l2-5h12l2 5V16z"/><path d="M4 12.5h16M7 16v2M17 16v2"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  therm: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a3.5 3.5 0 1 1-4 0z"/>',
+  batt: '<rect x="3" y="7" width="18" height="12" rx="1.5"/><path d="M7 7V5M17 7V5M7 13h3M14 13h3M15.5 11.5v3"/>',
+  ext: '<path d="M14 4h6v6M20 4l-8 8M18 14v5H5V6h5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+const NAME = 'Ghost';
+
+const hdIcons = (icons, cur) => icons.map(n => `<button class="ib ${n === cur ? 'cur' : ''}">${ic(n)}</button>`).join('');
+const hd = (icons, cur, upd = '4 min ago') => `<div class="hd"><span class="dot"></span><span class="car">${NAME}</span><span class="upd">${upd}</span>${hdIcons(icons, cur)}</div>`;
+const tabs = cur => `<div class="tabs">${[['car', 'Car'], ['map', 'Map'], ['chart', 'History'], ['gauge', 'Sensors']].map(([i, l]) => `<b class="${l === cur ? 'on' : ''}">${ic(i)}${l}</b>`).join('')}</div>`;
+const lightbar = (soc = 90, tg = 90) => `<div class="lbar">${Array.from({ length: 48 }, (_, k) => `<i class="${k < Math.round(soc / 100 * 48) ? 'on' : ''}"></i>`).join('')}<span class="tg" style="left:${tg}%"></span></div>`;
+const chip = (l, lv, icon = 'seat') => `<span class="chip ${lv ? 'on' : ''}">${ic(icon)}${l}<i class="lv">${[1, 2, 3].map(n => `<b class="${n <= lv ? 'on' : ''}"></b>`).join('')}</i></span>`;
+const timerRow = (edit) => edit
+  ? `<div class="tmr" style="flex-wrap:wrap">${ic('clock')}<span class="timein">07:40</span><div class="days">${'MTWTFSS'.split('').map((d, i) => `<b class="${i < 5 ? 'on' : ''}">${d}</b>`).join('')}</div>
+     <div style="display:flex;gap:6px;width:100%;justify-content:flex-end;margin-top:6px"><button class="btn ghost">Cancel</button><button class="btn gold">Set timer</button></div></div>`
+  : `<div class="tmr">${ic('clock')}<span class="t"><b>Ready at 07:40</b>Mon–Fri</span><span class="tog on"></span></div>`;
+const climate = (edit = false) => `<div class="tile wide">${ic('fan')}<div><b>Climate</b><br><span>Off · runs at 22°</span></div><button class="btn gold">Start</button>
+  <div class="chips">${chip('Left', 2)}${chip('Right', 0)}${chip('Wheel', 1, 'wheel')}<span class="chip more" title="Rear seats">${ic('down')}</span></div>${timerRow(edit)}</div>`;
+const tiles = `<button class="tile">${ic('lock')}<b>Locked</b><span>Tap to unlock</span></button><button class="tile">${ic('flash')}<b>Flash</b><span>Find the car</span></button><button class="tile">${ic('win')}<b>Windows</b><span>All closed</span></button>`;
+const hero = `<div class="b-hero"><div class="b-big">90<span>%</span></div><div class="b-side"><b>320 km</b>Charged · plugged in</div></div>${lightbar()}`;
+const foot = `<div class="ft"><span>${ic('batt')}12V ok</span><span>${ic('therm')}1.8° outside</span></div>`;
+const slider = `<div class="slrow" style="margin-top:14px"><span>Charge limit</span><div class="slt"><i style="width:80%"></i><b style="left:80%"></b></div><span class="v">90%</span></div>`;
+
+function mapSvg(h = 180) {
+  return `<svg viewBox="0 0 308 ${h}" preserveAspectRatio="xMidYMid slice">
+    <rect width="308" height="${h}" fill="var(--map)"/>
+    <path d="M-10 ${h - 40} C 60 ${h - 70}, 120 ${h - 20}, 200 ${h - 55} S 300 ${h - 30}, 330 ${h - 60} V ${h + 10} H -10 Z" fill="var(--water)"/>
+    <rect x="182" y="18" width="70" height="46" rx="4" fill="var(--park)"/>
+    <g stroke="var(--road)" stroke-width="5" fill="none"><path d="M-10 40 L 330 70"/><path d="M90 -10 L 110 ${h}"/><path d="M220 -10 C 210 60, 240 100, 230 ${h}"/></g>
+    <g stroke="var(--road2)" stroke-width="2" fill="none"><path d="M-10 95 L 330 110"/><path d="M40 -10 L 60 ${h}"/><path d="M160 -10 L 150 ${h}"/><path d="M270 -10 L 280 ${h}"/><path d="M-10 140 L 160 125"/></g>
+    <g transform="translate(132 86)"><circle r="22" fill="rgba(214,161,75,.16)"/><path d="M0 -15 L 6 -4 L -6 -4 Z" fill="#d6a14b" transform="rotate(35)"/><circle r="6.5" fill="#d6a14b" stroke="var(--map)" stroke-width="2.5"/></g>
+  </svg>`;
+}
+const mapCard = (h = 180, badge = true) => `<div class="map">${mapSvg(h)}${badge ? '<span class="badge">Parked 2 h ago</span>' : ''}<span class="attr">© OpenStreetMap © CARTO</span></div>`;
+const mapPage = (head) => `${head}<div style="margin-top:12px">${mapCard(220)}</div>
+  <div class="maprow"><button class="btn">${ic('ext')}Open in Google Maps</button><button class="btn">${ic('flash')}Flash</button></div>
+  <p style="font-size:11px;color:var(--tx3);margin-top:8px">Last parked position the car reported. Updates on refresh.</p>`;
+
+const N = [
+  ['N1', 'More icons', false, 'Two more icons in the header: map and history. Nothing else moves. Five icons is getting busy, and it still hides where you are.',
+    [`<div class="pop">${hd(['refresh', 'map', 'chart', 'gauge', 'sliders'], null)}${hero}<div class="grid">${climate()}${tiles}</div>${slider}${foot}</div>`,
+     `<div class="pop">${mapPage(hd(['refresh', 'map', 'chart', 'gauge', 'sliders'], 'map'))}</div>`]],
+  ['N2', 'Tab bar', true, 'A slim tab row under the header — Car, Map, History, Sensors — with refresh and settings staying as icons. Always shows where you are, and has room to grow. Costs 36 px of height on every page.',
+    [`<div class="pop">${hd(['refresh', 'sliders'], null)}${tabs('Car')}${hero}<div class="grid">${climate()}${tiles}</div>${slider}${foot}</div>`,
+     `<div class="pop">${hd(['refresh', 'sliders'], null)}${tabs('Map')}<div style="margin-top:12px">${mapCard(220)}</div><div class="maprow"><button class="btn">${ic('ext')}Open in Google Maps</button><button class="btn">${ic('flash')}Flash</button></div><p style="font-size:11px;color:var(--tx3);margin-top:8px">Last parked position the car reported. Updates on refresh.</p></div>`]],
+  ['N3', 'Map on the main view', false, 'A short map strip right on the main view, so "where is it" is one glance. Tap it for the full map. History gets a header icon. The main view grows by ~110 px, over the 720 px popup limit with the rear seats unfolded.',
+    [`<div class="pop">${hd(['refresh', 'chart', 'gauge', 'sliders'], null)}${hero}<div style="margin-top:12px">${mapCard(96)}</div><div class="grid">${climate()}${tiles}</div>${slider}${foot}</div>`,
+     `<div class="pop">${mapPage(hd(['refresh', 'chart', 'gauge', 'sliders'], null))}</div>`]],
+];
+document.getElementById('nav').innerHTML = N.map(([lab, name, pick, idea, pops]) => `
+  <div class="vh" style="margin-top:22px"><span class="lab">${lab}</span><h2 style="font-size:18px">${name}</h2>${pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}</div>
+  <p class="idea">${idea}</p>
+  <div class="stage">${pops.map((p, i) => `<div><div class="cap">${i ? 'Map' : 'Main view'}</div>${p}</div>`).join('')}</div>`).join('');
+
+function bars() {
+  const v = [6.8, 11.2, 4.1, 9.6, 14.3, 2.2, 7.9], d = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'], max = 16;
+  return `<div class="chart"><div class="hi"><span>Energy used · last 7 days</span><b>56.1<small style="font-size:11px;color:var(--tx2)"> kWh · €14.03</small></b></div>
+    <svg viewBox="0 0 290 70">${v.map((x, i) => `<rect x="${i * 41 + 6}" y="${66 - x / max * 62}" width="29" height="${x / max * 62}" rx="3" fill="${i === 6 ? 'var(--gold)' : 'var(--tile2)'}"/><text x="${i * 41 + 20.5}" y="${62 - x / max * 62}" font-size="9" text-anchor="middle" fill="var(--tx2)" font-family="Bahnschrift">${x}</text>`).join('')}</svg>
+    <div class="ax">${d.map(x => `<span style="width:41px;text-align:center">${x}</span>`).join('')}</div></div>`;
+}
+const sess = (when, from, to, kwh, dur, type, cost) => `<div class="sess"><span><b>${from}% → ${to}%</b> · ${type}</span><span class="r"><b>${kwh}</b> kWh · €${cost}</span><span>${when}</span><span class="r">${dur}</span><div class="bar"><i style="left:${from}%;width:${to - from}%"></i></div></div>`;
+const histPage = (lt) => `<div class="pop ${lt}">${hd(['refresh', 'sliders'], null)}${tabs('History')}
+  <div class="grp">${ic('chart')}Use</div>${bars()}
+  <div class="grp">${ic('bolt')}Charging<span class="seg2"><b class="on">Sessions</b><b>Month</b></span></div>
+  ${sess('Today 18:42–23:10', 41, 90, 36.8, '4 h 28 min', 'AC 11 kW', '9.20')}${sess('Mon 07:05–07:38', 18, 62, 33.0, '33 min', 'DC 128 kW peak', '19.80')}${sess('Sat 21:30–02:15', 35, 90, 41.3, '4 h 45 min', 'AC 11 kW', '10.33')}
+  <div class="kv" style="margin-top:6px"><div><span>This month</span><b>212<small>kWh</small></b></div><div><span>Cost this month</span><b>€58.40</b></div></div></div>`;
+document.getElementById('hist').innerHTML = `<div><div class="cap">History · dark</div>${histPage('')}</div>`;
+document.getElementById('histL').innerHTML = `<div><div class="cap">History · light</div>${histPage('lt')}</div><div><div class="cap">Map · light</div><div class="pop lt">${hd(['refresh', 'sliders'], null)}${tabs('Map')}<div style="margin-top:12px">${mapCard(220)}</div><div class="maprow"><button class="btn">${ic('ext')}Open in Google Maps</button><button class="btn">${ic('flash')}Flash</button></div></div></div>`;
+
+function tempChart(week) {
+  const n = week ? 56 : 48;
+  const pts = Array.from({ length: n }, (_, i) => { const t = i / n; return week ? 3 + 4 * Math.sin(t * 14 * Math.PI) * .5 + Math.sin(t * 3) * 2 : 1.5 + 3.2 * Math.sin((t - .35) * 2 * Math.PI) + (i % 5 === 0 ? .4 : 0); });
+  const lo = -4, hi = 8, y = v => 58 - (v - lo) / (hi - lo) * 54, x = i => i / (n - 1) * 290;
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const mn = Math.min(...pts).toFixed(1), mx = Math.max(...pts).toFixed(1);
+  return `<div class="chart"><div class="hi"><span>Outside · now <b>1.8°</b></span><span>min ${mn}° · max ${mx}°</span></div>
+    <svg viewBox="0 0 290 62"><line x1="0" x2="290" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="2" y="${y(0) - 3}" font-size="8" fill="var(--tx3)">0°</text>
+    <path d="${line} L290 62 L0 62 Z" fill="rgba(214,161,75,.10)"/><path d="${line}" fill="none" stroke="var(--gold)" stroke-width="1.6"/><circle cx="290" cy="${y(pts[n - 1])}" r="2.5" fill="var(--gold)"/></svg>
+    <div class="ax">${week ? 'Thu Fri Sat Sun Mon Tue Wed'.split(' ').map(d => `<span>${d}</span>`).join('') : '<span>16:00</span><span>22:00</span><span>04:00</span><span>10:00</span><span>now</span>'}</div></div>`;
+}
+const sensorsTemp = week => `<div class="pop">${hd(['refresh', 'sliders'], null)}${tabs('Sensors')}
+  <div class="grp">${ic('therm')}Temperature<span class="seg2"><b class="${week ? '' : 'on'}">24 h</b><b class="${week ? 'on' : ''}">7 d</b></span></div>
+  ${tempChart(week)}
+  <div class="kv" style="margin-top:4px"><div><span>Cabin</span><b style="font-size:13px;color:var(--tx3)">Not reported</b></div><div><span>Battery</span><b style="font-size:13px;color:var(--tx3)">Not reported</b></div></div>
+  <div class="grp">${ic('car')}Body</div><div class="kv"><div><span>Central lock</span><b>Locked</b></div><div><span>Doors</span><b>4 closed</b></div></div></div>`;
+document.getElementById('tt').innerHTML = [
+  ['Sensors · 24 h', sensorsTemp(false)], ['Sensors · 7 d', sensorsTemp(true)],
+  ['Climate timer · set', `<div class="pop">${hd(['refresh', 'sliders'], null)}${tabs('Car')}<div class="grid">${climate(false)}</div></div>`],
+  ['Climate timer · editing', `<div class="pop">${hd(['refresh', 'sliders'], null)}${tabs('Car')}<div class="grid">${climate(true)}</div></div>`],
+].map(([c, h]) => `<div><div class="cap">${c}</div>${h}</div>`).join('');
+
+const ring = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="#f2f0ea" stroke-width="2" stroke-dasharray="${2 * Math.PI * 6 * .9} 99" transform="rotate(-90 8 8)"/></svg>`;
+const toast = (title, body, btns) => `<div class="toast"><div class="app">${ring}Polestar Tray</div><b>${title}</b><span>${body}</span>${btns ? `<div class="btns">${btns.map(b => `<i>${b}</i>`).join('')}</div>` : ''}</div>`;
+const notifSettings = `<div class="pop">${hd(['refresh', 'sliders'], 'sliders')}
+  <div class="grp">${ic('bell')}Notifications</div>
+  ${[['Charging finished', 'Reached your limit, or full', true], ['Charging stopped early', 'Unplugged or charger fault', true], ['Left unlocked or open', 'Parked for 10 min with a door, window or the car unlocked', true], ['Car health', '12V low, service due, fluid or bulb warnings', true], ['Climate ready', 'When the cabin reaches 22°, or the timer fires', false]]
+    .map(([t, s, on]) => `<div class="st-row"><div class="t">${t}<span>${s}</span></div><span class="tog ${on ? 'on' : ''}"></span></div>`).join('')}
+  <div class="grp">${ic('chart')}Energy</div>
+  <div class="st-row"><div class="t">Usable capacity<span>Turns % into kWh</span></div><span class="fld">75<small>kWh</small></span></div>
+  <div class="st-row"><div class="t">Price<span>For cost in history; leave empty to hide cost</span></div><span class="fld">0.25<small>€/kWh</small></span></div></div>`;
+const menu = `<div class="menu"><div class="head" style="background:none">${NAME} · 90% · 320 km</div><hr><div>Start climate <small>22°</small></div><div style="background:none">Lock</div><div style="background:none">Flash lights</div><hr><div style="background:none">Refresh</div><div style="background:none">Open Polestar Tray</div><hr><div style="background:none">Quit</div></div>`;
+document.getElementById('alerts').innerHTML = `
+  <div><div class="cap">Settings · new sections</div>${notifSettings}</div>
+  <div style="display:flex;flex-direction:column;gap:12px"><div class="cap">Toasts <span class="tag ph">placeholder copy</span></div>
+    ${toast(`${NAME} is charged`, '90% · 320 km · stopped at your 90% limit')}
+    ${toast(`${NAME} stopped charging at 62%`, 'The charger stopped before your 90% limit. Unplugged or a charger fault.')}
+    ${toast(`${NAME} is unlocked`, 'Parked 10 min ago and still unlocked. Rear left window open. Click to open the popup.')}
+    ${toast(`${NAME}: 12V battery low`, 'The car reports a low 12V battery. Drive or charge it soon.')}
+  </div>
+  <div><div class="cap">Tray right-click</div>${menu}</div>`;
+</script>
+</body>
+</html>
