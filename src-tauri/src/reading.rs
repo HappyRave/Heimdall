@@ -1,0 +1,60 @@
+use serde_json::Value;
+
+/// One recorded battery and weather sample, as kept in the history database.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reading {
+    /// Unix seconds when the app recorded it.
+    pub at: i64,
+    pub soc: i64,
+    pub range_km: i64,
+    pub charging: String,
+    pub plugged: bool,
+    pub kind: Option<String>,
+    pub power_kw: f64,
+    pub outside_c: Option<f64>,
+}
+
+impl Reading {
+    /// Builds a reading from a status snapshot, or `None` when it has no battery data.
+    pub fn from_status(at: i64, status: &Value) -> Option<Self> {
+        let b = &status["battery"];
+        Some(Self {
+            at,
+            soc: b["soc"].as_i64()?,
+            range_km: b["range_km"].as_i64().unwrap_or(0),
+            charging: b["charging"].as_str().unwrap_or("unspecified").to_string(),
+            plugged: b["plugged"].as_bool().unwrap_or(false),
+            kind: b["type"].as_str().map(String::from),
+            power_kw: b["power_kw"].as_f64().unwrap_or(0.0),
+            outside_c: status["outside_c"].as_f64(),
+        })
+    }
+
+    pub fn is_charging(&self) -> bool {
+        self.charging == "charging"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn from_a_full_status() {
+        let status = json!({
+            "outside_c": 1.8,
+            "battery": {"soc": 34, "range_km": 121, "charging": "charging", "plugged": true, "type": "AC", "power_kw": 11.0}
+        });
+        let r = Reading::from_status(100, &status).unwrap();
+        assert_eq!((r.at, r.soc, r.range_km, r.plugged), (100, 34, 121, true));
+        assert!(r.is_charging());
+        assert_eq!(r.kind.as_deref(), Some("AC"));
+        assert_eq!(r.outside_c, Some(1.8));
+    }
+
+    #[test]
+    fn no_battery_no_reading() {
+        assert!(Reading::from_status(1, &json!({"battery": null})).is_none());
+    }
+}
