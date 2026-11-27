@@ -1,0 +1,153 @@
+export type Seats = { fl: number; fr: number; rl: number; rr: number };
+
+export type Battery = {
+  soc: number;
+  range_km: number;
+  charging: string;
+  plugged: boolean;
+  type: 'AC' | 'DC' | null;
+  power_kw: number;
+  amps: number;
+  volts: number;
+  minutes_to_target: number;
+  target: number | null;
+  avg_use: number;
+  updated: number | null;
+};
+
+export type Climate = {
+  running: boolean;
+  starting: boolean;
+  minutes_left: number;
+  target_c: number | null;
+  cabin_c: number | null;
+  /** `null` where the car doesn't report a level, which is not the same as off. */
+  seats: { fl: number | null; fr: number | null; rl: number | null; rr: number | null };
+  wheel: number | null;
+};
+
+export type Status = {
+  online: boolean | null;
+  offline_reason: string | null;
+  battery: Battery | null;
+  climate: Climate | null;
+  locked: boolean | null;
+  openings: string[];
+  warnings: string[];
+  v12_ok: boolean | null;
+  outside_c: number | null;
+  usage: string | null;
+};
+
+export type Heat = Seats & { wheel: number };
+
+export type Notify = {
+  chargeDone: boolean;
+  chargeStopped: boolean;
+  leftOpen: boolean;
+  health: boolean;
+  climateReady: boolean;
+};
+
+export type Settings = {
+  carName: string;
+  refreshMinutes: number | null;
+  liveWhileCharging: boolean;
+  rearSeatsOpen: boolean;
+  startWithWindows: boolean;
+  heat: Heat;
+  notify: Notify;
+  capacityKwh: number;
+  pricePerKwh: number | null;
+};
+
+export type CarLocation = { lat: number; lon: number; heading: number; updated: number | null };
+
+/** `[lat, lon]` */
+export type MapPoint = [number, number];
+/** A road is one line; an area is one or more rings. */
+export type MapShape = MapPoint[][];
+export type NamedStreet = { name: string; major: boolean; line: MapPoint[] };
+export type MapData = {
+  building: MapShape[];
+  park: MapShape[];
+  water: MapShape[];
+  major: MapShape[];
+  minor: MapShape[];
+  service: MapShape[];
+  foot: MapShape[];
+  names: NamedStreet[];
+};
+
+export type ClimateTimer = { id: string; index: number; hour: number; minute: number; active: boolean; weekdays: number[] };
+
+export type Session = {
+  start: number;
+  end: number;
+  from: number;
+  to: number;
+  kwh: number;
+  cost: number | null;
+  kind: string | null;
+  peak_kw: number;
+  ongoing: boolean;
+};
+
+export type HistoryReport = {
+  since: number | null;
+  temps: [number, number][];
+  daily: { day: number; kwh: number }[];
+  sessions: Session[];
+  month_kwh: number;
+  month_cost: number | null;
+};
+
+export type Side = { front_left: boolean | null; front_right: boolean | null; rear_left: boolean | null; rear_right: boolean | null };
+export type Lid = { open: boolean; locked: boolean | null } | null;
+
+export type Sensors = {
+  status: Status;
+  body: { locked: boolean | null; doors: Side; windows: Side; hood: Lid; tailgate: Lid; sunroof: boolean | null; charge_lid: boolean | null } | null;
+  health: {
+    service_days: number;
+    service_km: number;
+    brake_fluid_ok: boolean | null;
+    coolant_ok: boolean | null;
+    washer_fluid_ok: boolean | null;
+    lights_checked: number;
+    lights_failed: string[];
+    v12_ok: boolean | null;
+    tyres_kpa: Record<string, number> | null;
+  } | null;
+  temps: { outside_c: number | null; cabin_c: number | null; battery_c: number | null };
+  distance: { odometer_km: number; trip_km: number; last_trip_km: number } | null;
+  charging: {
+    amp_limit: number | null;
+    amp_range: [number, number] | null;
+    timer: { start: string | null; stop: string | null; active: boolean } | null;
+  };
+  car: { model: string; year: string; software: string; usage: string | null } | null;
+};
+
+export type Snapshot = {
+  settings: Settings;
+  status: Status | null;
+  signedIn: boolean | null;
+  email: string | null;
+  live: boolean;
+};
+
+export type View = 'main' | 'map' | 'history' | 'sensors' | 'settings';
+
+export type CarCommand =
+  | 'climate_start'
+  | 'climate_stop'
+  | 'lock'
+  | 'unlock'
+  | 'flash'
+  | 'close_windows'
+  | 'set_target_soc'
+  | 'set_amp_limit'
+  | 'set_charge_timer'
+  | 'set_climate_timer'
+  | 'delete_climate_timer';

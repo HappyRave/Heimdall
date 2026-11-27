@@ -1,0 +1,145 @@
+:root {
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --num: Bahnschrift, 'Segoe UI', sans-serif;
+  --red: #ff4f45;
+  --tx: #ecebe7;
+  --tx2: #9b9da2;
+  --tx3: #6b6e74;
+  --line: rgba(255, 255, 255, 0.08);
+  --tile: rgba(255, 255, 255, 0.05);
+  --tile2: rgba(255, 255, 255, 0.1);
+  --gold: #d6a14b;
+  --goldt: #d6a14b;
+  --redt: #ff8a82;
+  --ok: #58c27d;
+  --seg: rgba(255, 255, 255, 0.08);
+  --segon: #f4f0e7;
+  --segglow: 0 0 6px rgba(255, 244, 222, 0.5);
+  --segchg: #f6dcae;
+  --bg: rgba(20, 21, 24, 0.62);
+  --bg-solid: #1c1e21;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --tx: #1b1c1f;
+    --tx2: #5c5f66;
+    --tx3: #8d9096;
+    --line: rgba(0, 0, 0, 0.08);
+    --tile: rgba(0, 0, 0, 0.04);
+    --tile2: rgba(0, 0, 0, 0.075);
+    --gold: #cf9a3e;
+    --goldt: #95641a;
+    --redt: #cf3328;
+    --ok: #2b8a4c;
+    --seg: rgba(0, 0, 0, 0.09);
+    --segon: #2a2b2f;
+    --segglow: none;
+    --segchg: #d6a14b;
+    --bg: rgba(250, 249, 246, 0.68);
+    --bg-solid: #f6f5f2;
+    color-scheme: light;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  background: transparent;
+  color: var(--tx);
+  font: 13px/1.4 var(--ui);
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+input {
+  font: inherit;
+  color: var(--tx);
+}
+
+.btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--tile2);
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.btn.gold {
+  background: var(--gold);
+  color: #1d160a;
+}
+
+.btn.red {
+  background: var(--red);
+  color: #200806;
+}
+
+.btn.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.gold-t {
+  color: var(--goldt);
+}
+
+.ib {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--tx2);
+}
+
+.ib:hover,
+.ib.cur {
+  background: var(--tile2);
+  color: var(--tx);
+}
+
+.warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--redt);
+  background: rgba(255, 79, 69, 0.1);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.grp {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx3);
+  margin: 12px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

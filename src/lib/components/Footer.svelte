@@ -1,0 +1,34 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+
+  let { v12ok, outside }: { v12ok: boolean | null; outside: number | null } = $props();
+</script>
+
+<div class="ft">
+  {#if v12ok !== null}
+    <span class:bad={!v12ok}><Icon name="batt" size={13} />12V {v12ok ? 'ok' : 'low'}</span>
+  {/if}
+  {#if outside !== null}
+    <span><Icon name="therm" size={13} />{Math.round(outside * 10) / 10}° outside</span>
+  {/if}
+</div>
+
+<style>
+  .ft {
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    color: var(--tx3);
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bad {
+    color: var(--redt);
+  }
+</style>
