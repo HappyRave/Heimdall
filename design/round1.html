@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Polestar Tray · design lab</title>
+<style>
+:root {
+  --tx: #ecebe7; --tx2: #9b9da2; --tx3: #62656b;
+  --line: rgba(255,255,255,.08); --tile: rgba(255,255,255,.045); --tile2: rgba(255,255,255,.09);
+  --gold: #d6a14b; --red: #ff4f45; --green: #58c27d;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --num: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: var(--tx); font: 13px/1.4 var(--ui); padding: 32px 40px 80px; max-width: 1240px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+/* -- Lab page chrome */
+h1 { font: 300 30px var(--disp); letter-spacing: -.01em; }
+.meta { color: var(--tx2); margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: var(--green); }
+.tag.pick { background: rgba(214,161,75,.18); color: var(--gold); }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; }
+.tag.ph { background: rgba(255,255,255,.08); color: var(--tx2); }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 28px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--tx2); margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; }
+.box q { color: var(--tx2); }
+section { margin: 44px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; background: var(--tile2); }
+.vh h2 { font: 400 22px var(--disp); }
+.idea { color: var(--tx2); margin: 6px 0 14px; max-width: 760px; }
+.stage { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; padding: 26px; border-radius: 14px;
+  background: radial-gradient(110% 90% at 12% 8%, #3a4c60 0%, transparent 55%), radial-gradient(80% 80% at 92% 95%, #5c3c27 0%, transparent 60%), linear-gradient(160deg, #1c222a, #111316); }
+.cap { font-size: 11px; color: rgba(255,255,255,.7); margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; }
+.trayrow { display: flex; gap: 22px; align-items: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.tb { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--tx2); }
+.tb .bar { background: #1f1f1f; height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 6px; border: 1px solid #2a2a2a; }
+.tb .zoom { background: #1f1f1f; border-radius: 8px; padding: 8px; border: 1px solid #2a2a2a; }
+.tip { background: #2b2b2b; border: 1px solid #3a3a3a; border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4); align-self: center; }
+
+/* -- Shared popup parts */
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.pop { width: 340px; background: rgba(22,23,26,.76); backdrop-filter: blur(36px) saturate(1.5); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.5); padding: 12px 16px 12px; position: relative; }
+.hd { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx2); }
+.hd .car { color: var(--tx); font-weight: 600; letter-spacing: .02em; }
+.hd .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.hd .dot.off { background: var(--tx3); }
+.hd .upd { margin-left: auto; }
+.ib { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--tx2); }
+.ib:hover { background: var(--tile2); color: var(--tx); }
+.warn { display: flex; gap: 8px; align-items: flex-start; color: #ff8a82; background: rgba(255,79,69,.09); border-radius: 6px; padding: 7px 10px; font-size: 12px; margin-top: 10px; }
+.warn svg { margin-top: 1px; }
+.btn { height: 30px; padding: 0 14px; border-radius: 6px; background: var(--tile2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.btn.gold { background: var(--gold); color: #1d160a; }
+.btn.red { background: var(--red); color: #200806; }
+.btn.ghost { background: transparent; border: 1px solid var(--line); }
+.btn.wait { color: var(--tx2); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--tile); color: var(--tx2); font-size: 11px; font-weight: 600; }
+.chip.on { color: var(--tx); background: rgba(214,161,75,.14); }
+.chip svg.i { width: 14px; height: 14px; }
+.lv { display: inline-flex; gap: 2px; }
+.lv b { width: 3px; height: 8px; border-radius: 1px; background: rgba(255,255,255,.14); }
+.lv b.on { background: var(--gold); }
+.slrow { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--tx2); }
+.slt { flex: 1; height: 4px; border-radius: 2px; background: var(--tile2); position: relative; }
+.slt i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--tx2); }
+.slt b { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--tx); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.slrow .v { color: var(--tx); font: 400 14px var(--num); width: 36px; text-align: right; }
+.ft { display: flex; gap: 14px; font-size: 11px; color: var(--tx3); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ft span { display: inline-flex; align-items: center; gap: 5px; }
+.ft svg.i { width: 13px; height: 13px; }
+.ft .bad { color: #ff8a82; }
+.ft .r { margin-left: auto; }
+.gold-t { color: var(--gold); }
+.red-t { color: #ff8a82; }
+.dim > :not(.hd) { opacity: .45; }
+.note { font-size: 12px; color: var(--tx2); margin-top: 10px; }
+
+/* -- A Void */
+.a-big { font: 200 78px/1 var(--disp); letter-spacing: -.035em; margin: 16px 0 2px; }
+.a-big span { font-size: 26px; color: var(--tx2); margin-left: 4px; font-weight: 300; letter-spacing: 0; }
+.a-sub { color: var(--tx2); display: flex; align-items: center; gap: 6px; }
+.a-track { position: relative; height: 2px; background: var(--line); margin: 14px 0 4px; }
+.a-track i { position: absolute; inset: 0 auto 0 0; background: var(--tx); }
+.a-track i.chg { background: var(--gold); box-shadow: 0 0 8px rgba(214,161,75,.6); }
+.a-track i.low { background: var(--red); }
+.a-track b { position: absolute; top: -4px; width: 1px; height: 10px; background: var(--tx2); }
+.a-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.a-row:first-child { margin-top: 10px; }
+.a-row .t { flex: 1; }
+.a-row .t b { display: block; font-weight: 600; }
+.a-row .t span { color: var(--tx2); font-size: 12px; }
+.a-row > svg.i { color: var(--tx2); }
+.a-row.on > svg.i { color: var(--gold); }
+.a-row.alert > svg.i, .a-row.alert .t b { color: #ff8a82; }
+.a-sub2 { padding: 0 0 11px 28px; margin-top: -4px; }
+.a-acts { display: flex; gap: 8px; padding-top: 11px; border-top: 1px solid var(--line); }
+.a-acts .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* -- B Light bar */
+.b-hero { display: flex; align-items: flex-end; justify-content: space-between; margin: 18px 0 12px; }
+.b-big { font: 300 66px/.85 var(--num); letter-spacing: -.01em; }
+.b-big span { font-size: 24px; color: var(--tx2); margin-left: 2px; }
+.b-side { text-align: right; color: var(--tx2); font-size: 12px; }
+.b-side b { display: block; font: 400 20px var(--num); color: var(--tx); margin-bottom: 2px; }
+.b-side .gold-t { display: inline-flex; align-items: center; gap: 4px; }
+.lbar { display: flex; gap: 2px; height: 12px; position: relative; }
+.lbar i { flex: 1; border-radius: 1px; background: rgba(255,255,255,.07); }
+.lbar i.on { background: #f4f0e7; box-shadow: 0 0 6px rgba(255,244,222,.5); }
+.lbar.low i.on { background: var(--red); box-shadow: 0 0 9px rgba(255,79,69,.75); }
+.lbar.chg i.on { background: #f6dcae; box-shadow: 0 0 7px rgba(214,161,75,.6); }
+.lbar i.sw { animation: sweep 2.4s infinite; }
+@keyframes sweep { 0%, 100% { background: rgba(214,161,75,.12); box-shadow: none; } 20% { background: var(--gold); box-shadow: 0 0 9px rgba(214,161,75,.8); } 45% { background: rgba(214,161,75,.12); } }
+.lbar .tg { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--tx2); border-radius: 1px; }
+.lbar.chg .tg { background: var(--gold); }
+.b-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+.tile { background: var(--tile); border: 1px solid transparent; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; min-height: 72px; text-align: left; }
+.tile:hover { background: var(--tile2); }
+.tile svg.i { color: var(--tx2); width: 18px; height: 18px; margin-bottom: 4px; }
+.tile b { font-weight: 600; font-size: 12px; }
+.tile span { color: var(--tx2); font-size: 11px; }
+.tile.on { border-color: rgba(214,161,75,.4); background: rgba(214,161,75,.09); }
+.tile.on svg.i { color: var(--gold); }
+.tile.alert { border-color: rgba(255,79,69,.4); background: rgba(255,79,69,.08); }
+.tile.alert svg.i, .tile.alert b { color: #ff8a82; }
+.tile.wide { grid-column: span 3; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; row-gap: 10px; min-height: 0; }
+.tile.wide svg.i { margin: 0; }
+.tile.wide .chips { grid-column: 1 / -1; }
+.b-sl { margin-top: 14px; }
+.sheet { margin-top: 14px; border-radius: 8px; padding: 14px; background: rgba(255,79,69,.07); border: 1px solid rgba(255,79,69,.35); }
+.sheet b { display: block; font-size: 14px; margin-bottom: 4px; }
+.sheet span { color: var(--tx2); font-size: 12px; }
+.sheet div { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.dots { display: inline-flex; gap: 3px; margin-left: 4px; }
+.dots b { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); animation: blink 1.2s infinite; }
+.dots b:nth-child(2) { animation-delay: .2s; } .dots b:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+/* -- C Top view */
+.c-car { display: block; width: 100%; margin: 10px 0 4px; }
+.c-num { display: flex; align-items: baseline; gap: 10px; }
+.c-num .n { font: 300 34px var(--num); }
+.c-num .n span { font-size: 16px; color: var(--tx2); }
+.c-num .k { font: 400 16px var(--num); color: var(--tx2); }
+.c-num .s { margin-left: auto; font-size: 12px; color: var(--tx2); display: inline-flex; align-items: center; gap: 4px; }
+.c-btns { display: flex; justify-content: space-between; margin-top: 14px; }
+.rb { width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--tx2); }
+.rb i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--line); color: var(--tx); }
+.rb:hover i { background: var(--tile2); }
+.rb.on i { background: rgba(214,161,75,.14); border-color: rgba(214,161,75,.5); color: var(--gold); }
+.rb.alert i { background: rgba(255,79,69,.1); border-color: rgba(255,79,69,.5); color: #ff8a82; }
+.rb.on { color: var(--gold); } .rb.alert { color: #ff8a82; }
+.c-clim { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--tx2); }
+.c-clim .chips { margin-left: auto; }
+
+/* -- Settings / sign-in */
+.st-h { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 12px; }
+.st-row { padding: 11px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.st-row .t { flex: 1; } .st-row .t span { display: block; color: var(--tx2); font-size: 11px; }
+.seg { display: flex; background: var(--tile); border-radius: 6px; padding: 2px; margin-top: 8px; }
+.seg b { flex: 1; text-align: center; padding: 5px 0; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--tx2); }
+.seg b.on { background: var(--gold); color: #1d160a; }
+.tog { width: 34px; height: 18px; border-radius: 9px; background: var(--tile2); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--tx2); }
+.tog.on { background: var(--gold); } .tog.on::after { left: 19px; background: #1d160a; }
+.fld { display: block; margin-top: 10px; font-size: 11px; color: var(--tx2); }
+.fld div { margin-top: 4px; height: 32px; border-radius: 6px; background: var(--tile); border: 1px solid var(--line); padding: 0 10px; display: flex; align-items: center; color: var(--tx); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Polestar Tray — design lab</h1>
+<div class="meta">Round 1 · 2026-11-27 · tray popup and tray icon ·
+  <span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>Decided so far</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Brief: <q>a beautiful design that suits the car</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Tauri + Svelte popup, Python sidecar for the car — <q>go with your picks</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · v1 actions: climate with seat and wheel heat, lock, unlock (with confirm), flash, close windows, charge limit; warning line; 12V health — <q>go with your picks</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Auto refresh <q>never (manual refresh only), 60min, 30 min, 10min (with the manual refresh always available)</q>; default 30 and a "Live while charging" switch (default on) — <q>go with your picks</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Round 1 verdict: <q>B, lightbar, but with A's circle tray icons</q>. A and C popups not chosen.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Climate temperature: <q>I think that the only climate temp we can set is 22</q> — so no temperature control; show the car's target.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Sensors: <q>I would be interested to see all the available sensors readouts</q>, including temperatures <q>(inside, battery, exterior, etc)</q> if the car reports them.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Seat heat: <q>Wheel and front seats visible right away, a little expand to see back seat too</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Theme: <q>follow windows</q> (light and dark)</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Car name: <q>Let me name it</q></li>
+  </ul>
+  <p class="note"><span class="tag ph">placeholder</span> All numbers, warnings and button copy below are sample data. Fonts are Windows' own (Segoe UI Variable, Bahnschrift), so the real app looks the same.</p>
+</div>
+
+<div id="variants"></div>
+
+<section>
+  <div class="vh"><span class="lab">B+</span><h2>Other states, drawn in B</h2></div>
+  <p class="idea">The screens every variant needs. Drawn once, in Claude's pick.</p>
+  <div class="stage" id="extra"></div>
+</section>
+
+<div class="box">
+  <h3>Open questions</h3>
+  <ol>
+    <li style="margin-left:18px"><span class="tag open">open</span> Which variant — or which parts of which?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Temperature: the car kept 22° when the spike asked for 21°. Show the car's target read-only (<span class="tag pick">Claude's pick</span>), or offer a temperature control that may be ignored?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Seat heat: front seats + wheel in the popup (<span class="tag pick">Claude's pick</span>), or rear seats too?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Always dark, like the car's cabin at night (<span class="tag pick">Claude's pick</span>), or follow the Windows light/dark theme?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> The API returns no model name. Fixed "Polestar 2" in the header, or let you name the car?</li>
+  </ol>
+</div>
+
+<script>
+const I = {
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
+  fan: '<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4C11.5 6 13 3.8 15.2 4.3s1.6 4-3.2 6.1M13.6 12c4.4-.5 6.6 1 6.1 3.2s-4 1.6-6.1-3.2M12 13.6c.5 4.4-1 6.6-3.2 6.1s-1.6-4 3.2-6.1M10.4 12C6 12.5 3.8 11 4.3 8.8s4-1.6 6.1 3.2"/>',
+  seat: '<path d="M8 4h3l1.5 9H18a1.5 1.5 0 0 1 1.5 1.5V16H9.5z"/><path d="M10 16l-1 4M17.5 16l1 4"/>',
+  wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4.3 10.5H10M14 10.5h5.7M12 14v6"/>',
+  flash: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  win: '<path d="M5 18V9.5L9.5 5H19v13z"/><path d="M12 15.5V10M9.8 12l2.2-2.2 2.2 2.2"/>',
+  bolt: '<path d="M13 3L6 13.5h5L10 21l7-10.5h-5z"/>',
+  refresh: '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  sliders: '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
+  warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  batt: '<rect x="3" y="7" width="18" height="12" rx="1.5"/><path d="M7 7V5M17 7V5M7 13h3M14 13h3M15.5 11.5v3"/>',
+  therm: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a3.5 3.5 0 1 1-4 0z"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+
+const S = {
+  parked: { name: 'Parked, full', soc: 100, range: 552, target: 100, plug: true, chg: 'done', locked: true,
+    climate: { on: false, temp: 22, left: 0 }, heat: { l: 0, r: 0, w: false }, warn: [], v12: 'ok', outside: 3, updated: '4 min ago' },
+  charging: { name: 'Fast charging, climate on', soc: 34, range: 188, target: 80, plug: true, chg: 'charging', kw: 142, type: 'DC', eta: '28 min', locked: true,
+    climate: { on: true, temp: 22, left: 18 }, heat: { l: 3, r: 0, w: true }, warn: [], v12: 'ok', outside: -4, updated: 'Live' },
+  alert: { name: 'Low, unlocked, warnings', soc: 12, range: 58, target: 90, plug: false, chg: 'idle', locked: false, winOpen: true, doorOpen: true,
+    climate: { on: false, temp: 22, left: 0 }, heat: { l: 0, r: 0, w: false }, warn: ['Rear left window open', 'Driver door ajar', 'Washer fluid low'], v12: 'low', outside: 7, updated: '1 min ago' },
+};
+const ORDER = ['parked', 'charging', 'alert'];
+const low = s => s.soc <= 15;
+const chargeLine = s => s.chg === 'charging' ? `<span class="gold-t">${ic('bolt')} ${s.kw} kW ${s.type} · ${s.eta} to ${s.target}%</span>`
+  : s.chg === 'done' && s.plug ? 'Charged · plugged in' : s.plug ? 'Plugged in' : 'Not plugged in';
+const climateLine = s => s.climate.on ? `On · ${s.climate.temp}° · ${s.climate.left} min left` : 'Off';
+const winLine = s => s.winOpen ? 'Rear left open' : 'All closed';
+
+const hd = (s, o = {}) => `<div class="hd"><span class="dot ${o.offline ? 'off' : ''}"></span><span class="car">Polestar 2</span>
+  <span class="upd">${o.offline ? 'Offline · seen 3 h ago' : s.updated}</span>
+  <button class="ib" title="Refresh">${ic('refresh')}</button><button class="ib" title="Settings">${ic('sliders')}</button></div>`;
+const warnLine = s => s.warn.length ? `<div class="warn">${ic('warn')}<span>${s.warn.join(' · ')}</span></div>` : '';
+const chip = (label, lvl) => `<span class="chip ${lvl ? 'on' : ''}">${ic('seat')}${label}<i class="lv">${[1, 2, 3].map(n => `<b class="${n <= lvl ? 'on' : ''}"></b>`).join('')}</i></span>`;
+const chips = s => `<div class="chips">${chip('Left', s.heat.l)}${chip('Right', s.heat.r)}<span class="chip ${s.heat.w ? 'on' : ''}">${ic('wheel')}Wheel</span></div>`;
+const slider = s => { const p = (s.target - 50) * 2; return `<div class="slrow"><span>Charge limit</span><div class="slt"><i style="width:${p}%"></i><b style="left:${p}%"></b></div><span class="v">${s.target}%</span></div>`; };
+const foot = s => `<div class="ft"><span class="${s.v12 === 'low' ? 'bad' : ''}">${ic('batt')}12V ${s.v12 === 'low' ? 'low' : 'ok'}</span><span>${ic('therm')}${s.outside}° outside</span></div>`;
+
+// -- A Void: big thin number, settings-style list
+function A(s) {
+  const fill = s.chg === 'charging' ? 'chg' : low(s) ? 'low' : '';
+  return `<div class="pop">${hd(s)}
+    <div class="a-big">${s.soc}<span>%</span></div>
+    <div class="a-sub">${s.range} km · ${chargeLine(s)}</div>
+    <div class="a-track"><i class="${fill}" style="width:${s.soc}%"></i><b style="left:${s.target}%"></b></div>
+    ${warnLine(s)}
+    <div class="a-row ${s.climate.on ? 'on' : ''}">${ic('fan')}<div class="t"><b>Climate</b><span>${climateLine(s)}</span></div><button class="btn ${s.climate.on ? '' : 'gold'}">${s.climate.on ? 'Stop' : 'Start'}</button></div>
+    <div class="a-sub2">${chips(s)}</div>
+    <div class="a-row ${s.locked ? '' : 'alert'}">${ic(s.locked ? 'lock' : 'unlock')}<div class="t"><b>${s.locked ? 'Locked' : 'Unlocked'}</b><span>${s.doorOpen ? 'Driver door ajar' : 'All doors closed'}</span></div><button class="btn">${s.locked ? 'Unlock' : 'Lock'}</button></div>
+    <div class="a-row" style="padding-bottom:13px">${ic('bolt')}<div class="t">${slider(s)}</div></div>
+    <div class="a-acts"><button class="btn ghost">${ic('flash')}Flash lights</button><button class="btn ghost ${s.winOpen ? 'red-t' : ''}">${ic('win')}Close windows</button></div>
+    ${foot(s)}</div>`;
+}
+
+// -- B Light bar: the battery as the rear light bar, tiles for actions
+function lightbar(s) {
+  const n = 48, on = Math.round(s.soc / 100 * n), tg = Math.round(s.target / 100 * n);
+  const chg = s.chg === 'charging';
+  let segs = '';
+  for (let k = 0; k < n; k++) {
+    const sweep = chg && k >= on && k < tg;
+    segs += `<i class="${k < on ? 'on' : sweep ? 'sw' : ''}" ${sweep ? `style="animation-delay:${(k - on) * 60}ms"` : ''}></i>`;
+  }
+  return `<div class="lbar ${chg ? 'chg' : low(s) ? 'low' : ''}">${segs}<span class="tg" style="left:${s.target}%"></span></div>`;
+}
+function B(s, o = {}) {
+  const climTile = `<div class="tile wide ${s.climate.on || o.pending ? 'on' : ''}">${ic('fan')}
+      <div><b>Climate</b><br><span>${o.pending ? 'Sent · waiting for the car<span class="dots"><b></b><b></b><b></b></span>' : climateLine(s)}</span></div>
+      <button class="btn ${o.pending ? 'wait' : s.climate.on ? '' : 'gold'}">${o.pending ? 'Starting' : s.climate.on ? 'Stop' : 'Start'}</button>${chips(s)}</div>`;
+  const tiles = `<div class="b-grid">${climTile}
+      <button class="tile ${s.locked ? '' : 'alert'}">${ic(s.locked ? 'lock' : 'unlock')}<b>${s.locked ? 'Locked' : 'Unlocked'}</b><span>Tap to ${s.locked ? 'unlock' : 'lock'}</span></button>
+      <button class="tile">${ic('flash')}<b>Flash</b><span>Find the car</span></button>
+      <button class="tile ${s.winOpen ? 'alert' : ''}">${ic('win')}<b>Windows</b><span>${winLine(s)}</span></button></div>`;
+  const confirm = `<div class="sheet"><b>Unlock Polestar 2?</b><span>The car unlocks wherever it is.</span>
+      <div><button class="btn ghost">Cancel</button><button class="btn red">Unlock</button></div></div>`;
+  return `<div class="pop ${o.offline ? 'dim' : ''}">${hd(s, o)}
+    <div class="b-hero"><div class="b-big">${s.soc}<span>%</span></div><div class="b-side"><b>${s.range} km</b>${chargeLine(s)}</div></div>
+    ${lightbar(s)}
+    ${warnLine(s)}
+    ${o.confirm ? confirm : tiles}
+    <div class="b-sl">${slider(s)}</div>
+    ${foot(s)}</div>`;
+}
+
+// -- C Top view: the car seen from above carries the state
+function carSvg(s) {
+  const chg = s.chg === 'charging';
+  const fillCol = chg ? 'rgba(214,161,75,.22)' : low(s) ? 'rgba(255,79,69,.22)' : 'rgba(255,255,255,.08)';
+  const fillW = 252 * s.soc / 100;
+  const body = 'M30 32 Q30 15 50 14 L228 13 Q266 14 279 34 Q286 60 279 86 Q266 106 228 107 L50 106 Q30 105 30 88 Z';
+  const lockCol = s.locked ? '#ecebe7' : '#ff8a82';
+  return `<svg class="c-car" viewBox="0 0 310 120">
+    <defs><clipPath id="body${s.soc}"><path d="${body}"/></clipPath><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+    <rect x="28" y="0" width="${fillW}" height="120" fill="${fillCol}" clip-path="url(#body${s.soc})"/>
+    <path d="${body}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+    <path d="M94 26 L194 24 Q222 27 226 60 Q222 93 194 96 L94 94 Q77 92 75 60 Q77 28 94 26 Z" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.3)"/>
+    <path d="M106 34 L186 33 Q192 60 186 87 L106 86 Q100 60 106 34 Z" fill="none" stroke="rgba(255,255,255,.22)"/>
+    ${s.climate.on ? '<path d="M106 34 L186 33 Q192 60 186 87 L106 86 Q100 60 106 34 Z" fill="rgba(214,161,75,.45)" filter="url(#glow)"/>' : ''}
+    <path d="M150 13 v4 M150 103 v4 M206 13 v4 M206 103 v4 M96 14 v4 M96 102 v4" stroke="rgba(255,255,255,.35)"/>
+    <path d="M200 13 q2 -7 10 -7 l2 7 M200 107 q2 7 10 7 l2 -7" fill="none" stroke="rgba(255,255,255,.4)"/>
+    <path d="M31.5 26 V94" stroke="#ff4f45" stroke-width="2" opacity=".85"/>
+    <path d="M272 26 l8 10 M272 94 l8 -10" stroke="rgba(255,255,255,.6)" stroke-width="1.6"/>
+    ${s.winOpen ? '<path d="M96 26 L148 25 L148 33.5 L106 34 Z" fill="rgba(255,79,69,.55)"/>' : ''}
+    ${s.doorOpen ? '<path d="M206 14 L160 1" stroke="#ff4f45" stroke-width="2"/>' : ''}
+    ${chg ? '<circle cx="44" cy="20" r="3" fill="#d6a14b"/><path d="M44 20 C36 6 20 4 4 2" fill="none" stroke="#d6a14b" stroke-width="1.5"/>' : ''}
+    <circle cx="146" cy="60" r="13" fill="rgba(22,23,26,.9)" stroke="${lockCol}" stroke-opacity=".6"/>
+    <g transform="translate(138 52) scale(.667)" stroke="${lockCol}" fill="none" stroke-width="2" stroke-linecap="round">${I[s.locked ? 'lock' : 'unlock']}</g>
+    ${s.climate.on ? `<text x="168" y="64" fill="#d6a14b" font-family="Bahnschrift" font-size="12">${s.climate.temp}°</text>` : ''}
+  </svg>`;
+}
+function C(s) {
+  return `<div class="pop">${hd(s)}${carSvg(s)}
+    <div class="c-num"><span class="n">${s.soc}<span>%</span></span><span class="k">${s.range} km</span><span class="s">${chargeLine(s)}</span></div>
+    ${warnLine(s)}
+    <div class="c-btns">
+      <button class="rb ${s.climate.on ? 'on' : ''}"><i>${ic('fan')}</i>${s.climate.on ? `Climate ${s.climate.left}′` : 'Climate'}</button>
+      <button class="rb ${s.locked ? '' : 'alert'}"><i>${ic(s.locked ? 'lock' : 'unlock')}</i>${s.locked ? 'Unlock' : 'Lock'}</button>
+      <button class="rb"><i>${ic('flash')}</i>Flash</button>
+      <button class="rb ${s.winOpen ? 'alert' : ''}"><i>${ic('win')}</i>Windows</button>
+    </div>
+    <div class="c-clim">Heat${chips(s)}</div>
+    <div class="b-sl">${slider(s)}</div>
+    ${foot(s)}</div>`;
+}
+
+// -- Tray icons, drawn at 16 px
+const col = s => s.offline ? '#8a8a8a' : s.chg === 'charging' ? '#d6a14b' : low(s) ? '#ff4f45' : '#f2f0ea';
+function trayA(s) {
+  const c = 2 * Math.PI * 6, d = s.offline ? '' : `stroke-dasharray="${c * s.soc / 100} ${c}"`;
+  return `<circle cx="8" cy="8" r="6" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2"/>
+    <circle cx="8" cy="8" r="6" fill="none" stroke="${col(s)}" stroke-width="2" ${s.offline ? 'stroke-dasharray="2 2"' : d} transform="rotate(-90 8 8)"/>
+    ${s.chg === 'charging' ? '<path d="M8.7 4.6L6 8.7h2l-.6 2.8 2.6-4.1H8z" fill="#d6a14b"/>' : ''}`;
+}
+function trayB(s) {
+  const lit = s.offline ? 0 : Math.ceil(s.soc / 20);
+  let r = '';
+  for (let k = 0; k < 5; k++) { r += `<rect x="${1.5 + k * 2.7}" y="6" width="2.1" height="4" rx=".4" fill="${k < lit ? col(s) : 'rgba(255,255,255,.18)'}"/>`; }
+  return r + (s.offline ? '<path d="M3 13h10" stroke="#8a8a8a" stroke-dasharray="1.5 1.5"/>' : '');
+}
+function trayC(s) {
+  const w = s.offline ? 0 : 13 * s.soc / 100;
+  return `<clipPath id="tc${s.soc}${s.offline ? 'o' : ''}${s.chg}"><path d="M2 5.5 Q2 4 3.5 4 H12 Q14.5 4 14.5 8 Q14.5 12 12 12 H3.5 Q2 12 2 10.5Z"/></clipPath>
+    <rect x="1.5" y="3" width="${w}" height="10" fill="${col(s)}" opacity=".9" clip-path="url(#tc${s.soc}${s.offline ? 'o' : ''}${s.chg})"/>
+    <path d="M2 5.5 Q2 4 3.5 4 H12 Q14.5 4 14.5 8 Q14.5 12 12 12 H3.5 Q2 12 2 10.5Z" fill="none" stroke="${col(s)}" stroke-width="1"/>
+    <path d="M6 5.5 H10.5 M6 10.5 H10.5" stroke="#1f1f1f" stroke-width="1"/>`;
+}
+const TRAY = [['Full', S.parked], ['Charging', S.charging], ['Low', S.alert], ['Offline', { ...S.parked, offline: true }]];
+function trayRow(fn) {
+  return `<div class="trayrow">${TRAY.map(([label, s]) => `<div class="tb">
+      <div class="zoom"><svg width="64" height="64" viewBox="0 0 16 16">${fn(s)}</svg></div>
+      <div class="bar"><svg width="16" height="16" viewBox="0 0 16 16">${fn(s)}</svg><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 10l5-5 5 5" stroke="#bbb" fill="none" stroke-width="1.2"/></svg></div>${label} · 64 px / real 16 px</div>`).join('')}
+    <div class="tip">Polestar 2 · 34% · 142 kW · 28 min to 80% <span class="tag ph">placeholder</span></div></div>`;
+}
+
+const V = [
+  ['A', 'Void', A, trayA, false, 'Pure Scandinavian minimalism: one huge thin number, a hairline gauge, then the controls as a quiet settings list. Gold only for what is active. Tray icon: a ring that fills.'],
+  ['B', 'Light bar', B, trayB, true, "The battery gauge is the car's own full-width rear light bar: 48 glowing segments, red when low like the tail light, and a gold sweep toward the charge limit while charging. Controls are tiles that light up gold when active and red when something needs you. Tray icon: a five-cell mini light bar."],
+  ['C', 'Top view', C, trayC, false, 'The car seen from above carries the state: battery fills the body from the rear, an open window or door shows red on the car itself, the cabin glows when climate runs, the cable appears at the charge port. Round buttons below. Tray icon: a tiny car silhouette that fills.'],
+];
+document.getElementById('variants').innerHTML = V.map(([lab, name, fn, tray, pick, idea]) => `<section>
+  <div class="vh"><span class="lab">${lab}</span><h2>${name}</h2>${pick ? `<span class="tag dec">chosen</span>` : lab === 'A' ? '<span class="tag dec">tray icon chosen</span> <span class="tag ph">popup not chosen</span>' : '<span class="tag ph">not chosen</span>'}</div>
+  <p class="idea">${idea}</p>
+  <div class="stage">${ORDER.map(k => `<div><div class="cap">${S[k].name}</div>${fn(S[k])}</div>`).join('')}</div>
+  ${trayRow(tray)}</section>`).join('');
+
+const settings = `<div class="pop"><div class="st-h"><button class="ib">${ic('back')}</button>Settings</div>
+  <div class="st-row" style="display:block"><div class="t">Auto refresh<span>The refresh button always works.</span></div><div class="seg"><b>Never</b><b>60 min</b><b class="on">30 min</b><b>10 min</b></div></div>
+  <div class="st-row"><div class="t">Live while charging<span>Keeps a live connection only while the car charges.</span></div><span class="tog on"></span></div>
+  <div class="st-row"><div class="t">Start with Windows <span class="tag prop" style="display:inline-block">proposal</span></div><span class="tog"></span></div>
+  <div class="st-row"><div class="t">Polestar ID<span>you@example.com</span></div><button class="btn ghost">Sign out</button></div></div>`;
+const signin = `<div class="pop"><div class="st-h">Sign in with Polestar ID</div>
+  <label class="fld">Email<div>you@example.com</div></label>
+  <label class="fld">Password<div>••••••••••••</div></label>
+  <button class="btn gold" style="width:100%;margin-top:14px">Sign in</button>
+  <p class="note">Kept in Windows Credential Manager, never in a file.</p></div>`;
+document.getElementById('extra').innerHTML = [
+  ['Unlock confirm', B(S.parked, { confirm: true })],
+  ['Command sent, waiting', B({ ...S.parked, soc: 81, range: 446, chg: 'idle', plug: false, updated: 'Just now' }, { pending: true })],
+  ['Car offline', B(S.parked, { offline: true })],
+  ['Settings', settings],
+  ['First run', signin],
+].map(([cap, html]) => `<div><div class="cap">${cap}</div>${html}</div>`).join('');
+</script>
+</body>
+</html>
