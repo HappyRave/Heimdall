@@ -87,7 +87,6 @@ pub fn run() {
             commands::sign_in,
             commands::sign_out,
             commands::save_settings,
-            commands::fit,
             commands::hide,
         ])
         .run(tauri::generate_context!())

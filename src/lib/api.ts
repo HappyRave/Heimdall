@@ -14,6 +14,5 @@ export const api = {
   signIn: (email: string, password: string) => invoke<void>('sign_in', { email, password }),
   signOut: () => invoke<void>('sign_out'),
   saveSettings: (settings: Settings) => invoke<Settings>('save_settings', { settings }),
-  fit: (height: number) => invoke<void>('fit', { height }),
   hide: () => invoke<void>('hide'),
 };

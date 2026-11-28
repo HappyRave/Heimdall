@@ -158,12 +158,6 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
     Ok(settings)
 }
 
-/// Sizes the popup to its content and keeps it anchored to the tray, in one step.
-#[tauri::command]
-pub fn fit(app: AppHandle, window: WebviewWindow, height: f64) {
-    tray::place_popup(&app, &window, Some(height));
-}
-
 #[tauri::command]
 pub fn hide(app: AppHandle, window: WebviewWindow) {
     tray::hide_popup(&app, &window);

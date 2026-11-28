@@ -21,9 +21,10 @@
   let { location, tracker, now, onerror }: { location: CarLocation | null; tracker: CommandTracker; now: number; onerror: (e: string) => void } =
     $props();
 
-  const W = 308;
-  const H = 220;
-  const SIZE = { width: W, height: H };
+  // The map fills the space the page leaves it; measured, so these are only the first frame's size.
+  let W = $state(308);
+  let H = $state(220);
+  const SIZE = $derived({ width: W, height: H });
   const LABELS = 3;
   const AREAS = ['park', 'water', 'building'] as const;
   const ROADS = [
@@ -163,7 +164,7 @@
 </script>
 
 {#if location}
-  <div class="map">
+  <div class="map" bind:clientWidth={W} bind:clientHeight={H}>
     <svg
       bind:this={svg}
       viewBox="0 0 {W} {H}"
@@ -243,8 +244,7 @@
     --m-label: #9a9da3;
     --m-gold: #d6a14b;
     position: relative;
-    width: 308px;
-    height: 220px;
+    flex: 1 0 220px;
     overflow: hidden;
     border-radius: 8px;
     margin-top: 12px;

@@ -29,9 +29,26 @@ pub fn place(tray: Area, popup: (i32, i32), work: Area, gap: i32) -> (i32, i32) 
     (x, y.max(work.y + gap))
 }
 
+/// The popup's height: `want`, cut down to what fits in the `work` area with `gap` above and below.
+pub fn fit_height(want: i32, work: Area, gap: i32) -> i32 {
+    want.min(work.h - 2 * gap)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fit_height_keeps_the_full_height_when_it_fits() {
+        let work = Area { h: 1032, ..SCREEN };
+        assert_eq!(fit_height(580, work, GAP), 580);
+    }
+
+    #[test]
+    fn fit_height_shrinks_to_a_small_work_area() {
+        let work = Area { h: 566, ..SCREEN };
+        assert_eq!(fit_height(580, work, GAP), 566 - 24);
+    }
 
     const SCREEN: Area = Area {
         x: 0,

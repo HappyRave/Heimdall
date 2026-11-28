@@ -26,12 +26,7 @@
   let refreshing = $state(false);
   let banner = $state<string | null>(null);
   let now = $state(Date.now());
-  let root: HTMLElement;
   const tracker = new CommandTracker();
-  const PAD = 12;
-  // Same as the window's maximum content height in tray.rs; taller pages scroll.
-  const MAX_HEIGHT = 720;
-  let tall = $state(false);
 
   const status = $derived(snap?.status ?? null);
   const live = $derived(!!snap?.settings.liveWhileCharging && status?.battery?.charging === 'charging');
@@ -109,29 +104,23 @@
       listen<string>('error', (e) => (banner = e.payload)),
     ];
     const tick = setInterval(() => (now = Date.now()), 30_000);
-    const resize = new ResizeObserver(() => {
-      const height = Math.ceil(root.getBoundingClientRect().height) + 2 * PAD;
-      tall = height > MAX_HEIGHT;
-      api.fit(height);
-    });
-    resize.observe(root);
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && api.hide();
     window.addEventListener('keydown', onKey);
     return () => {
       unlisten.forEach((p) => p.then((off) => off()));
       clearInterval(tick);
-      resize.disconnect();
       window.removeEventListener('keydown', onKey);
     };
   });
 </script>
 
-<main class:tall><div bind:this={root}>
+<main>
   {#if snap === null || snap.signedIn === null}
-    <p class="note">Connecting to the car…</p>
+    <div class="page"><p class="note">Connecting to the car…</p></div>
   {:else if !snap.signedIn}
-    <SignInView />
+    <div class="page"><SignInView /></div>
   {:else}
+    <div class="top">
     <Header
       name={snap.settings.carName}
       online={status?.online ?? null}
@@ -142,6 +131,8 @@
       onview={show}
     />
     <Tabs {view} busy={pending} onview={show} />
+    </div>
+    <div class="page">
     {#if error}
       <button class="warn err" onclick={() => ((banner = null), (tracker.error = null))} title="Dismiss">
         <Icon name="warn" /><span>{error}</span><Icon name="close" size={14} />
@@ -160,26 +151,40 @@
     {:else}
       <p class="note">Reading the car…</p>
     {/if}
+    </div>
   {/if}
-</div></main>
+</main>
 
 <style>
-  /* Top-anchored on purpose: on a resize WebView2 shows its previous frame pinned to the window's
-     top for a moment, so this is the layout that frame already matches. Pages taller than the
-     window's maximum scroll. */
+  /* The window never resizes: header and tabs stay put, the page under them scrolls, and short
+     pages stretch to fill it. */
   main {
     background: var(--bg);
     height: 100vh;
-    overflow: hidden;
-    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
   }
-  main.tall {
+  .top {
+    padding: 0 16px;
+  }
+  /* The gutter is always kept, so pages are the same width whether they scroll or not. */
+  .page {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 10px 12px 16px;
+    scrollbar-gutter: stable;
   }
-  main::-webkit-scrollbar {
+  .page > :global(*) {
+    flex-shrink: 0;
+  }
+  .page::-webkit-scrollbar {
     width: 6px;
   }
-  main::-webkit-scrollbar-thumb {
+  .page::-webkit-scrollbar-thumb {
     background: var(--tile2);
     border-radius: 3px;
   }

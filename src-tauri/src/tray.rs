@@ -2,7 +2,7 @@ use crate::{
     alerts::Alert,
     app_state::AppState,
     car_sync::{self, TRAY_ID},
-    popup_position::{Area, place},
+    popup_position::{Area, fit_height, place},
     tray_menu::TrayMenu,
     window_bounds::set_bounds,
 };
@@ -14,10 +14,10 @@ use tauri::{
 };
 
 pub const POPUP: &str = "main";
-/// Popup content size in logical px; it scrolls past the maximum.
+/// Popup content size in logical px. Fixed: acrylic misdraws while a window resizes, so it is only
+/// sized while hidden, and pages scroll inside it.
 const POPUP_WIDTH: f64 = 340.0;
-const POPUP_MIN_HEIGHT: f64 = 100.0;
-const POPUP_MAX_HEIGHT: f64 = 720.0;
+const POPUP_HEIGHT: f64 = 580.0;
 /// A tray click this soon after the popup hid itself on blur is the click that blurred it.
 const REOPEN_GUARD: Duration = Duration::from_millis(400);
 /// Space between the popup and the taskbar, like Windows' own flyouts, in logical pixels.
@@ -38,9 +38,9 @@ fn remember_tray(app: &AppHandle, rect: &Rect) {
         .expect("tray_rect lock") = Some(area);
 }
 
-/// Moves the popup next to the tray icon, inside the work area of the tray's monitor, and gives it
-/// a new content height (logical px) in the same step when `height` is set.
-pub fn place_popup(app: &AppHandle, window: &WebviewWindow, height: Option<f64>) {
+/// Sizes the popup and moves it next to the tray icon, inside the work area of the tray's monitor,
+/// shorter when that area can't fit its full height. Call it only while the popup is hidden.
+fn place_popup(app: &AppHandle, window: &WebviewWindow) {
     let tray = *app
         .state::<AppState>()
         .tray_rect
@@ -78,13 +78,6 @@ pub fn place_popup(app: &AppHandle, window: &WebviewWindow, height: Option<f64>)
         outer.width as i32 - inner.width as i32,
         outer.height as i32 - inner.height as i32,
     );
-    let (w, h) = match height {
-        Some(h) => (
-            (POPUP_WIDTH * scale).round() as i32 + frame_w,
-            (h.clamp(POPUP_MIN_HEIGHT, POPUP_MAX_HEIGHT) * scale).round() as i32 + frame_h,
-        ),
-        None => (outer.width as i32, outer.height as i32),
-    };
     let wa = monitor.work_area();
     let work = Area {
         x: wa.position.x,
@@ -93,6 +86,8 @@ pub fn place_popup(app: &AppHandle, window: &WebviewWindow, height: Option<f64>)
         h: wa.size.height as i32,
     };
     let gap = (GAP * scale).round() as i32;
+    let w = (POPUP_WIDTH * scale).round() as i32 + frame_w;
+    let h = fit_height((POPUP_HEIGHT * scale).round() as i32 + frame_h, work, gap);
     // Until the tray icon has been hovered or clicked its position is unknown: resize in place.
     let (x, y) = tray.map_or((pos.x, pos.y), |t| place(t, (w, h), work, gap));
     if let Err(e) = set_bounds(window, x, y, w, h) {
@@ -207,7 +202,7 @@ pub fn toggle_popup(app: &AppHandle) {
     if just_hidden {
         return;
     }
-    place_popup(app, &window, None);
+    place_popup(app, &window);
     if let Err(e) = window.show().and_then(|()| window.set_focus()) {
         eprintln!("Can't show the popup: {e}");
         return;

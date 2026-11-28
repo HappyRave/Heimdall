@@ -4,6 +4,7 @@
   let { v12ok, outside }: { v12ok: boolean | null; outside: number | null } = $props();
 </script>
 
+<div class="push"></div>
 <div class="ft">
   {#if v12ok !== null}
     <span class:bad={!v12ok}><Icon name="batt" size={13} />12V {v12ok ? 'ok' : 'low'}</span>
@@ -14,12 +15,15 @@
 </div>
 
 <style>
+  /* Keeps the footer at the bottom of a page with room to spare. */
+  .push {
+    flex: 1 0 12px;
+  }
   .ft {
     display: flex;
     gap: 14px;
     font-size: 11px;
     color: var(--tx3);
-    margin-top: 12px;
     padding-top: 10px;
     border-top: 1px solid var(--line);
   }

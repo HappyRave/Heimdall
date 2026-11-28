@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Polestar Tray · design lab</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 40px 80px; max-width: 1360px; }
+button { font: inherit; color: inherit; border: 0; background: none; }
+a { color: #d6a14b; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; } .tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; } .tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; } .tag.rej { background: rgba(255,255,255,.06); color: #77797e; text-decoration: line-through; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
+section { margin: 40px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.09); }
+.vh h2 { font: 400 22px var(--disp); }
+.idea { color: #9b9da2; margin: 6px 0 14px; max-width: 880px; }
+.stage { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; padding: 22px 26px; border-radius: 14px; background: #15171a; margin-bottom: 10px; }
+.stage.lt { background: #e9e7e2; }
+.cap { font-size: 11px; margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.65); }
+.lt .cap, .cap.lt { color: rgba(0,0,0,.55); }
+
+.pop { --tx: #ecebe7; --tx2: #9b9da2; --tx3: #62656b; --line: rgba(255,255,255,.08); --tile: rgba(255,255,255,.045); --tile2: rgba(255,255,255,.09); --gold: #d6a14b; --ok: #58c27d; --badge: rgba(27,29,32,.88);
+  width: 340px; color: var(--tx); background: rgba(24,25,28,.96); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.5); padding: 12px 16px; }
+.pop.lt { --tx: #1b1c1f; --tx2: #5c5f66; --tx3: #8d9096; --line: rgba(0,0,0,.08); --tile: rgba(0,0,0,.035); --tile2: rgba(0,0,0,.07); --gold: #cf9a3e; --ok: #2b8a4c; --badge: rgba(250,249,246,.9);
+  background: rgba(250,249,246,.97); border-color: rgba(0,0,0,.08); box-shadow: 0 24px 60px rgba(40,30,20,.18); }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hd { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); }
+.hd .car { color: var(--tx); font-weight: 600; } .hd .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); } .hd .upd { margin-left: auto; }
+.ib { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--tx2); }
+.tabs { display: flex; gap: 2px; background: var(--tile); border-radius: 7px; padding: 2px; margin-top: 10px; }
+.tabs b { flex: 1; text-align: center; padding: 5px 0; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--tx2); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.tabs b.on { background: var(--tile2); color: var(--tx); } .tabs svg.i { width: 14px; height: 14px; }
+.btn { height: 30px; padding: 0 14px; border-radius: 6px; background: var(--tile2); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
+.row { display: flex; gap: 6px; margin-top: 8px; }
+.note { font-size: 11px; color: var(--tx3); margin-top: 8px; }
+
+.card { position: relative; width: 308px; height: 220px; border-radius: 8px; overflow: hidden; flex: none; }
+.card > svg, .card > canvas, .card > .tiles { position: absolute; inset: 0; }
+.card .tiles img { position: absolute; width: 128px; height: 128px; }
+.card .badge { position: absolute; left: 8px; top: 8px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--badge); color: var(--tx2); border: 1px solid var(--line); }
+.card .attr { position: absolute; right: 4px; bottom: 3px; font-size: 9px; padding: 0 4px; border-radius: 3px; background: var(--badge); color: var(--tx3); }
+.cardwrap { --tx2: #9b9da2; --tx3: #6b6e74; --line: rgba(255,255,255,.08); --badge: rgba(27,29,32,.88); }
+.cardwrap.lt { --tx2: #5c5f66; --tx3: #8d9096; --line: rgba(0,0,0,.08); --badge: rgba(250,249,246,.9); }
+</style>
+</head>
+<body>
+<h1>Polestar Tray — design lab</h1>
+<div class="meta">Round 4 · 2026-11-27 · the minimap · <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a><br>
+<span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>Where this round starts</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Map data from OpenStreetMap, no API key — after Carto turned out to need one (<q>Yes, use OSM</q>).</li>
+    <li><span class="tag rej">rejected</span> 2026-11-27 · OSM tiles with a plain CSS greyscale / invert filter: <q>dark maps is a bit too dark. And I'm not too fond of the actual look from the simple css adjustment.</q></li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Brief: <q>explore nicer, more fitting ways of presenting this map</q>.</li>
+    <li><span class="tag dec">decided</span> 2026-11-27 · Round 4 verdict: <q>go with your picks, build M2</q> — M2 Drawn; street data from the public Overpass API, once per new parking spot, cached on disk; two or three street names; faint building footprints. M1, M3, M4 not chosen. Came along: the "Google Maps" button label.</li>
+  </ul>
+  <p style="color:#9b9da2;margin-top:8px"><span class="tag ph">placeholder</span> Sample spot: Place Flagey and the Ixelles ponds, Brussels — a public place, not your car. Same 308 × 220 card and scale as the app. Real OSM tiles and real OSM street data, fetched once for this page.</p>
+</div>
+
+<div id="variants"></div>
+
+<div class="box">
+  <h3>Open questions</h3>
+  <ol>
+    <li style="margin-left:18px"><span class="tag open">open</span> Which variant — or which parts of which?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> M2/M3 draw from OSM street data, fetched from the public Overpass API once per new parking spot and kept on disk. Fine for a handful of users under its fair-use rules (<span class="tag pick">Claude's pick</span>); it does mean one more outside service besides Polestar.</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Street names on the map: two or three main streets (<span class="tag pick">Claude's pick</span>), all, or none?</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Buildings: faint footprints (<span class="tag pick">Claude's pick</span>), or streets, water and parks only?</li>
+  </ol>
+</div>
+
+<script type="module">
+const LAT = 50.8270, LON = 4.3718, HEADING = 35, W = 308, H = 220, Z = 16, TILE = 256;
+const I = {
+  car: '<path d="M4 16v-3.5l2-5h12l2 5V16z"/><path d="M4 12.5h16M7 16v2M17 16v2"/>',
+  map: '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  gauge: '<path d="M6.3 18.2a8 8 0 1 1 11.4 0"/><path d="M12 12.5l3.2-3.2"/><circle cx="12" cy="12.5" r="1.3"/>',
+  refresh: '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  sliders: '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
+  ext: '<path d="M14 4h6v6M20 4l-8 8M18 14v5H5V6h5"/>',
+  flash: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+
+// -- Projection, same Web Mercator maths as the app
+function proj(lat, lon, z = Z, size = TILE) {
+  const n = 2 ** z * size, r = lat * Math.PI / 180;
+  return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
+}
+const [CX, CY] = proj(LAT, LON);
+const px = (lat, lon) => { const [x, y] = proj(lat, lon); return [x - CX + W / 2, y - CY + H / 2]; };
+
+// -- OSM data, sorted into layers
+const osm = await (await fetch('lab-data/osm.json')).json();
+const ROAD = { primary: 'major', secondary: 'major', tertiary: 'major', residential: 'minor', living_street: 'minor', unclassified: 'minor', service: 'service', pedestrian: 'foot', footway: 'foot', path: 'foot', cycleway: 'foot', steps: 'foot' };
+const layers = { building: [], park: [], water: [], major: [], minor: [], service: [], foot: [] };
+const named = [];
+const pathOf = (geom, close) => geom.map((p, i) => { const [x, y] = px(p.lat, p.lon); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join('') + (close ? 'Z' : '');
+for (const el of osm.elements) {
+  const t = el.tags || {};
+  if (el.type === 'relation') {
+    const d = el.members.filter(m => m.geometry).map(m => pathOf(m.geometry, true)).join('');
+    (t.natural === 'water' ? layers.water : layers.park).push(d);
+    continue;
+  }
+  if (!el.geometry) continue;
+  if (t.building) layers.building.push(pathOf(el.geometry, true));
+  else if (t.natural === 'water') layers.water.push(pathOf(el.geometry, true));
+  else if (t.leisure || t.landuse) layers.park.push(pathOf(el.geometry, true));
+  else if (ROAD[t.highway]) {
+    layers[ROAD[t.highway]].push(pathOf(el.geometry, false));
+    if (t.name && ROAD[t.highway] !== 'foot') named.push({ name: t.name, cls: ROAD[t.highway], geom: el.geometry });
+  }
+}
+
+// Longest stretches inside the view of the main named streets, for labels.
+function labels(count) {
+  const byName = new Map();
+  for (const w of named) {
+    // Stay clear of the edges, the "Parked" badge (top left) and the attribution (bottom right).
+    const free = ([x, y]) => x > 10 && x < W - 10 && y > 10 && y < H - 24 && !(x < 120 && y < 34);
+    const pts = w.geom.map(p => px(p.lat, p.lon)).filter(free);
+    if (pts.length < 2) continue;
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const score = len * (w.cls === 'major' ? 1.6 : 1);
+    const textLen = w.name.split(' - ')[0].length * 5.2 + 24;
+    if (len > textLen && (!byName.has(w.name) || byName.get(w.name).score < score)) byName.set(w.name, { name: w.name, pts, score });
+  }
+  return [...byName.values()].sort((a, b) => b.score - a.score).slice(0, count).map(l => {
+    const p = l.pts[0][0] > l.pts[l.pts.length - 1][0] ? [...l.pts].reverse() : l.pts;
+    return { name: l.name.split(' - ')[0], d: p.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('') };
+  });
+}
+
+// -- Shared pin: halo, heading cone, dot
+const pin = (gold, edge) => `<g transform="translate(${W / 2} ${H / 2})">
+  <defs><radialGradient id="cone${edge.slice(1)}" cx="0" cy="0" r="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${gold}" stop-opacity=".55"/><stop offset="1" stop-color="${gold}" stop-opacity="0"/></radialGradient></defs>
+  <path d="M0 0 L ${46 * Math.sin(-0.42)} ${-46 * Math.cos(-0.42)} A 46 46 0 0 1 ${46 * Math.sin(0.42)} ${-46 * Math.cos(0.42)} Z" fill="url(#cone${edge.slice(1)})" transform="rotate(${HEADING})"/>
+  <circle r="15" fill="${gold}" opacity=".16"/><circle r="6.5" fill="${gold}" stroke="${edge}" stroke-width="2.5"/></g>`;
+const overlay = `<span class="badge">Parked 2 h ago</span><span class="attr">© OpenStreetMap contributors</span>`;
+
+// -- M2 Drawn: our own palette, filled map style
+const PAL = {
+  dark: { bg: '#1c1e21', building: '#24272b', park: '#1f2823', water: '#16222d', foot: '#2e3237', service: '#363a40', minor: '#41454c', major: '#565b63', label: '#9a9da3', halo: '#1c1e21', gold: '#d6a14b' },
+  light: { bg: '#eeece7', building: '#e1ddd5', park: '#dce5d3', water: '#c6d6e1', foot: '#d9d5cd', service: '#fbfaf7', minor: '#ffffff', major: '#ffffff', casing: '#d3cec4', label: '#6c6f76', halo: '#eeece7', gold: '#c78f32' },
+};
+const WIDTH = { foot: 1, service: 2.2, minor: 4.2, major: 6.5 };
+function drawn(mode, { buildings = true, names = 3 } = {}) {
+  const p = PAL[mode];
+  const fills = `<path d="${layers.park.join('')}" fill="${p.park}" fill-rule="evenodd"/><path d="${layers.water.join('')}" fill="${p.water}" fill-rule="evenodd"/>${buildings ? `<path d="${layers.building.join('')}" fill="${p.building}"/>` : ''}`;
+  const casing = p.casing ? ['minor', 'major'].map(c => `<path d="${layers[c].join('')}" fill="none" stroke="${p.casing}" stroke-width="${WIDTH[c] + 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') : '';
+  const roads = ['foot', 'service', 'minor', 'major'].map(c => `<path d="${layers[c].join('')}" fill="none" stroke="${p[c]}" stroke-width="${WIDTH[c]}" stroke-linecap="round" stroke-linejoin="round"${c === 'foot' ? ' stroke-dasharray="2 2"' : ''}/>`).join('');
+  const text = labels(names).map((l, i) => `<path id="lb${mode}${i}" d="${l.d}" fill="none"/><text font-size="9" font-family="Segoe UI" letter-spacing=".4" fill="${p.label}" stroke="${p.halo}" stroke-width="2.5" paint-order="stroke"><textPath href="#lb${mode}${i}" startOffset="50%" text-anchor="middle">${l.name}</textPath></text>`).join('');
+  return `<div class="card" style="background:${p.bg}"><svg viewBox="0 0 ${W} ${H}">${fills}${casing}${roads}${text}${pin(p.gold, p.bg)}</svg>${overlay}</div>`;
+}
+
+// -- M3 Blueprint: hairline outlines only
+function blueprint(mode) {
+  const dark = mode === 'dark', bg = dark ? '#16181b' : '#f2f1ee', ink = dark ? 'rgba(236,235,231,' : 'rgba(27,28,31,';
+  const outline = c => `<path d="${layers[c].join('')}" fill="none" stroke="${ink}.55)" stroke-width="${WIDTH[c] + 2}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const knock = c => `<path d="${layers[c].join('')}" fill="none" stroke="${bg}" stroke-width="${WIDTH[c]}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<div class="card" style="background:${bg}"><svg viewBox="0 0 ${W} ${H}">
+    <path d="${layers.building.join('')}" fill="none" stroke="${ink}.14)" stroke-width=".6"/>
+    <path d="${layers.water.join('')}" fill="${ink}.035)" stroke="${ink}.35)" stroke-width=".8" stroke-dasharray="3 2" fill-rule="evenodd"/>
+    <path d="${layers.park.join('')}" fill="none" stroke="${ink}.25)" stroke-width=".8" stroke-dasharray="1 2" fill-rule="evenodd"/>
+    <path d="${layers.foot.join('')}" fill="none" stroke="${ink}.2)" stroke-width=".7"/>
+    ${['service', 'minor', 'major'].map(outline).join('')}${['service', 'minor', 'major'].map(knock).join('')}
+    ${pin(dark ? '#d6a14b' : '#c78f32', bg)}</svg>${overlay}</div>`;
+}
+
+// -- M1 Toned tiles: OSM tiles remapped through a tone curve into the popup's palette
+const tilesHtml = (() => {
+  const [tx0, ty0] = proj(LAT, LON, Z + 1, 128); const ox = tx0 - W / 2, oy = ty0 - H / 2; let h = '';
+  for (let ty = Math.floor(oy / 128); ty <= Math.floor((oy + H - 1) / 128); ty++)
+    for (let tx = Math.floor(ox / 128); tx <= Math.floor((ox + W - 1) / 128); tx++)
+      h += `<img src="lab-data/tiles/${tx}-${ty}.png" style="left:${tx * 128 - ox}px;top:${ty * 128 - oy}px">`;
+  return h;
+})();
+// Luminance in 0.05 steps -> output. Dark: land (~0.94) to near-black, roads (1.0) lifted to grey, text (~0.2) light.
+const CURVE = {
+  dark: [0.78, 0.76, 0.72, 0.66, 0.6, 0.54, 0.47, 0.4, 0.33, 0.27, 0.22, 0.19, 0.17, 0.165, 0.16, 0.165, 0.17, 0.165, 0.15, 0.135, 0.36],
+  light: [0.34, 0.37, 0.41, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.74, 0.78, 0.81, 0.84, 0.86, 0.88, 0.89, 0.875, 0.89, 0.915, 0.93, 1],
+};
+const filterDefs = `<svg width="0" height="0" style="position:absolute"><defs>${Object.entries(CURVE).map(([m, v]) => `
+  <filter id="tone-${m}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/>
+  <feComponentTransfer><feFuncR type="table" tableValues="${v.join(' ')}"/><feFuncG type="table" tableValues="${v.map(x => x * (m === 'dark' ? 1.02 : 1)).join(' ')}"/><feFuncB type="table" tableValues="${v.map(x => Math.min(1, x * (m === 'dark' ? 1.1 : 1.01))).join(' ')}"/></feComponentTransfer></filter>`).join('')}</defs></svg>`;
+document.body.insertAdjacentHTML('beforeend', filterDefs);
+const toned = mode => `<div class="card"><div class="tiles" style="filter:url(#tone-${mode})">${tilesHtml}</div><svg viewBox="0 0 ${W} ${H}">${pin(mode === 'dark' ? '#d6a14b' : '#c78f32', mode === 'dark' ? '#202226' : '#eeece7')}</svg>${overlay}</div>`;
+
+// -- M4 LED dots: streets sampled onto a dot grid, like the light bar
+function dots(mode, canvas) {
+  const dark = mode === 'dark', scale = 2, pitch = 4;
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const g = src.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+  for (const [c, a] of [['service', .45], ['minor', .75], ['major', 1]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = WIDTH[c] + 1; g.stroke(new Path2D(layers[c].join(''))); }
+  g.fillStyle = 'rgba(0,0,255,1)'; g.fill(new Path2D(layers.water.join('')), 'evenodd');
+  const data = g.getImageData(0, 0, W, H).data;
+  canvas.width = W * scale; canvas.height = H * scale; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const o = canvas.getContext('2d'); o.scale(scale, scale);
+  o.fillStyle = dark ? '#141517' : '#f1f0ec'; o.fillRect(0, 0, W, H);
+  for (let y = pitch / 2; y < H; y += pitch) for (let x = pitch / 2; x < W; x += pitch) {
+    const i = (Math.floor(y) * W + Math.floor(x)) * 4, road = data[i] / 255, water = data[i + 2] > 200 && data[i] < 50;
+    const near = Math.max(0, 1 - Math.hypot(x - W / 2, y - H / 2) / 190);
+    let col, a;
+    if (road > .1) { a = (.25 + .75 * road) * (.45 + .55 * near); col = dark ? `rgba(244,240,231,${a})` : `rgba(42,43,47,${a * .9})`; }
+    else if (water) { col = dark ? 'rgba(90,130,170,.35)' : 'rgba(80,120,160,.3)'; }
+    else { col = dark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; }
+    o.fillStyle = col; o.beginPath(); o.arc(x, y, road > .1 ? 1.25 : 0.9, 0, Math.PI * 2); o.fill();
+  }
+}
+const dotsCard = mode => `<div class="card"><canvas data-dots="${mode}"></canvas><svg viewBox="0 0 ${W} ${H}">${pin(mode === 'dark' ? '#d6a14b' : '#c78f32', mode === 'dark' ? '#141517' : '#f1f0ec')}</svg>${overlay}</div>`;
+
+// -- The Map tab around a card
+const popup = (mode, card) => `<div class="pop ${mode === 'light' ? 'lt' : ''}">
+  <div class="hd"><span class="dot"></span><span class="car">Ghost</span><span class="upd">4 min ago</span><button class="ib">${ic('refresh')}</button><button class="ib">${ic('sliders')}</button></div>
+  <div class="tabs">${[['car', 'Car'], ['map', 'Map'], ['chart', 'History'], ['gauge', 'Sensors']].map(([i, l]) => `<b class="${l === 'Map' ? 'on' : ''}">${ic(i)}${l}</b>`).join('')}</div>
+  <div style="margin-top:12px">${card}</div>
+  <div class="row"><button class="btn">${ic('ext')}Google Maps</button><button class="btn">${ic('flash')}Flash</button></div>
+  <p class="note">Last parked position the car reported. Updates on refresh.</p></div>`;
+
+const V = [
+  ['M1', 'Toned tiles', false, 'Keep OSM\'s own map tiles, but run them through a hand-tuned tone curve instead of a plain invert: land near-black, streets lifted to grey, labels light, a faint cool tint. Keeps every OSM label and icon — which is also its weakness: OSM\'s standard style is busy at this size.', toned],
+  ['M2', 'Drawn', true, 'Draw the map ourselves from OSM street data: streets by importance, water, parks and faint buildings in the popup\'s exact palette, two or three street names, crisp at any scaling. Looks native in both themes and reads at a glance. Costs a one-off data request per parking spot (see question 2).', drawn],
+  ['M3', 'Blueprint', false, 'Same street data, outlines only — streets as double hairlines, buildings as faint traces, water dashed. Quiet and technical; echoes the top-view car drawing from round 1.', blueprint],
+  ['M4', 'Light-bar dots', false, 'Streets sampled onto a dot grid, lit like the rear light bar and brightest around the car. Most on-brand and unmistakably this app, but abstract: no names, harder to recognise a place.', dotsCard],
+];
+document.getElementById('variants').innerHTML = V.map(([lab, name, pick, idea, fn]) => `<section>
+  <div class="vh"><span class="lab">${lab}</span><h2>${name}</h2>${pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}</div>
+  <p class="idea">${idea}</p>
+  <div class="stage">
+    <div class="cardwrap"><div class="cap">Dark</div>${fn('dark')}</div>
+    ${pick ? `<div><div class="cap">In the Map tab · dark</div>${popup('dark', fn('dark'))}</div>` : ''}
+  </div>
+  <div class="stage lt">
+    <div class="cardwrap lt"><div class="cap lt">Light</div>${fn('light')}</div>
+    ${pick ? `<div><div class="cap lt">In the Map tab · light</div>${popup('light', fn('light'))}</div>` : ''}
+  </div></section>`).join('') + `<section>
+  <div class="vh"><span class="lab">M2</span><h2>Drawn — options</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">For questions 3 and 4: the same drawn map with no street names, and without buildings.</p>
+  <div class="stage"><div class="cardwrap"><div class="cap">No names · dark</div>${drawn('dark', { names: 0 })}</div><div class="cardwrap"><div class="cap">No buildings · dark</div>${drawn('dark', { buildings: false })}</div></div>
+  <div class="stage lt"><div class="cardwrap lt"><div class="cap lt">No names · light</div>${drawn('light', { names: 0 })}</div><div class="cardwrap lt"><div class="cap lt">No buildings · light</div>${drawn('light', { buildings: false })}</div></div></section>`;
+document.querySelectorAll('canvas[data-dots]').forEach(c => dots(c.dataset.dots, c));
+</script>
+</body>
+</html>
