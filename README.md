@@ -1,0 +1,88 @@
+<div align="center">
+  <img src="design/icon.svg" width="84" alt="Heimdall">
+  <h1>Heimdall</h1>
+  <p>A Windows system-tray companion for the Polestar 2.</p>
+  <p>
+    <a href="https://github.com/HappyRave/Heimdall/releases/latest">Latest release</a> ·
+    <a href="https://github.com/HappyRave/Heimdall/issues">Issues</a>
+  </p>
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/car.png" width="200" alt="Car view">
+  <img src="docs/screenshots/map.png" width="200" alt="Map view">
+  <img src="docs/screenshots/history.png" width="200" alt="History view">
+  <img src="docs/screenshots/sensors.png" width="200" alt="Sensors view">
+</p>
+
+## Features
+
+- **System-tray ring & quick actions** — Live state-of-charge arc around the tray icon (`normal`, `charging`, `low`, `offline`) that adapts automatically to light and dark Windows taskbars, with hover summary and a right-click menu for climate, lock, flash, refresh, and updates.
+- **Car view** — Battery percentage, range, charging status/power/ETA, climate preconditioning with per-seat and steering-wheel heat presets, recurring climate timers, lock/unlock, flash lights, and close windows.
+- **Interactive vector map** — Car position and heading rendered locally from cached [OpenFreeMap](https://openfreemap.org/) vector tiles (`© OpenMapTiles · Data from OpenStreetMap`) with one-click Google Maps handoff and light flash.
+- **History** — Local SQLite logging of 7-day energy consumption, AC/DC charging sessions with peak power, monthly kWh totals, and optional electricity cost estimates.
+- **Sensors & health** — Charge limit, amp limit, and charge timer controls; 24h / 7d outside, cabin, and battery temperature chart; doors, windows, hood, tailgate, and charge lid state; tyre pressures, fluid & light checks, 12V battery health, service countdown, odometer, and car software version.
+- **Windows notifications** — Per-alert toggles for charge complete, charge stopped, car left unlocked or open, vehicle health warnings, climate ready, and app updates.
+- **Signed auto-updates** — In-app update checks and installation via GitHub Releases from the popup banner, tray menu, and **Settings → About**.
+
+## Installation
+
+Download `Heimdall_<version>_x64-setup.exe` from [Releases](https://github.com/HappyRave/Heimdall/releases/latest) (Windows 10/11, 64-bit). The NSIS installer writes per-user under `%LOCALAPPDATA%` without requiring administrator rights.
+
+> **SmartScreen note:** The Windows installer is not Authenticode-signed, so Windows SmartScreen may warn on first run (**More info → Run anyway**). In-app updates are Ed25519-signed and verified against the embedded public key before installation.
+
+## Privacy & storage
+
+- Connects directly to Polestar's API via [`unofficial-polestar-api`](https://github.com/pypolestar/polestar_api) — no intermediary server or telemetry.
+- Polestar ID credentials and refresh tokens are stored in Windows Credential Manager (`Heimdall`).
+- Settings (`settings.json`), charging/temperature history (`history.sqlite`), and cached map tiles stay locally under the user AppData directory (`dev.max.heimdall`).
+
+## Architecture
+
+- **Frontend** — Svelte 5 / SvelteKit static bundle (`src/`).
+- **Host** — Tauri v2 / Rust tray lifecycle, SQLite history store, OpenFreeMap vector tile cache, Windows notifications, and updater (`src-tauri/`).
+- **Car sidecar** — Python service wrapping `unofficial-polestar-api` over JSON lines, frozen with PyInstaller `--onedir` (`sidecar/`).
+
+## Development
+
+### Prerequisites
+
+- Windows 10 or 11 (64-bit)
+- Node.js 22+ and `pnpm`
+- Rust (stable toolchain)
+- Python 3.12+ (developed on 3.14)
+
+### Setup
+
+```powershell
+pnpm install
+python -m venv .venv
+.\.venv\Scripts\pip install -r sidecar\requirements.txt
+```
+
+### Run & test
+
+```powershell
+pnpm tauri dev
+```
+
+```powershell
+pnpm check
+pnpm test
+cargo test --manifest-path src-tauri/Cargo.toml
+.\.venv\Scripts\pytest sidecar
+```
+
+### Local release build
+
+```powershell
+.\tools\build-release.ps1 -Unsigned
+```
+
+Omit `-Unsigned` to sign updater artifacts with `TAURI_SIGNING_PRIVATE_KEY` (defaults to `$env:USERPROFILE\.tauri\heimdall.key`).
+
+## Disclaimer & License
+
+Unofficial community project — not affiliated with or endorsed by Polestar. Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors via OpenFreeMap / OpenMapTiles.
+
+Released under the MIT License.
