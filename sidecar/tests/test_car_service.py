@@ -138,7 +138,7 @@ async def test_charge_timer_parses_times():
 
 async def test_parked_location():
     h = await signed_in()
-    assert await h.service.location() == {"lat": 50.85, "lon": 4.35, "heading": 35, "updated": 1795780000}
+    assert await h.service.location() == {"lat": 50.85, "lon": 4.35, "heading": 35, "altitude": 52, "speed": 3, "updated": 1795780000}
 
 
 async def test_new_climate_timer_takes_the_first_free_index():

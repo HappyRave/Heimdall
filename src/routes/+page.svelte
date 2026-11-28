@@ -76,6 +76,11 @@
     pending = null;
   }
 
+  // The Car tab shows where the car is parked, so the position is read each time the popup opens.
+  function loadLocation() {
+    api.location().then((l) => (location = l)).catch((e) => (banner = String(e)));
+  }
+
   async function save(s: Settings) {
     try {
       await api.saveSettings(s);
@@ -85,7 +90,13 @@
   }
 
   onMount(() => {
-    api.snapshot().then((s) => (snap = s)).catch((e) => (banner = String(e)));
+    api
+      .snapshot()
+      .then((s) => {
+        snap = s;
+        if (s.signedIn) loadLocation();
+      })
+      .catch((e) => (banner = String(e)));
     const unlisten = [
       listen<Status>('status', (e) => {
         if (snap) snap.status = e.payload;
@@ -93,6 +104,7 @@
       }),
       listen<{ signedIn: boolean; email: string | null }>('session', (e) => {
         if (snap) Object.assign(snap, e.payload);
+        if (e.payload.signedIn) loadLocation();
       }),
       listen<Settings>('settings', (e) => {
         if (snap) snap.settings = e.payload;
@@ -100,6 +112,7 @@
       listen('opened', () => {
         view = 'main';
         now = Date.now();
+        if (snap?.signedIn) loadLocation();
       }),
       listen<string>('error', (e) => (banner = e.payload)),
     ];
@@ -139,7 +152,7 @@
       </button>
     {/if}
     {#if view === 'sensors'}
-      <SensorsView {sensors} {tracker} temps={report?.temps ?? []} {now} />
+      <SensorsView {sensors} {tracker} temps={report?.temps ?? []} {location} {now} />
     {:else if view === 'history' && report}
       <HistoryView {report} {now} />
     {:else if view === 'map' && location !== undefined}
@@ -147,7 +160,7 @@
     {:else if view === 'settings'}
       <SettingsView settings={snap.settings} email={snap.email} onsave={save} onsignout={() => api.signOut().catch((e) => (banner = String(e)))} />
     {:else if status}
-      <MainView {status} settings={snap.settings} {tracker} onsettings={save} />
+      <MainView {status} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />
     {:else}
       <p class="note">Reading the car…</p>
     {/if}

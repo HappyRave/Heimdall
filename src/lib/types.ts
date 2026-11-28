@@ -61,7 +61,8 @@ export type Settings = {
   pricePerKwh: number | null;
 };
 
-export type CarLocation = { lat: number; lon: number; heading: number; updated: number | null };
+/** `heading`, `altitude` and `speed` read 0 when the car doesn't report them. */
+export type CarLocation = { lat: number; lon: number; heading: number; altitude: number; speed: number; updated: number | null };
 
 /** `[lat, lon]` */
 export type MapPoint = [number, number];

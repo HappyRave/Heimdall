@@ -159,6 +159,8 @@ def location(loc: Location | None) -> dict | None:
         "lat": loc.coordinate.latitude,
         "lon": loc.coordinate.longitude,
         "heading": loc.heading,
+        "altitude": loc.altitude,
+        "speed": loc.speed,
         "updated": None if loc.timestamp is None else loc.timestamp.seconds,
     }
 

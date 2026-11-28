@@ -4,6 +4,7 @@ import {
   MAX_PAN_M,
   MAX_ZOOM,
   MIN_ZOOM,
+  hasHeading,
   layerPath,
   limit,
   panBy,
@@ -20,6 +21,20 @@ import type { MapPoint } from './types';
 const CAR: MapPoint = [50.827, 4.3718];
 const HOME = { lat: CAR[0], lon: CAR[1], zoom: HOME_ZOOM };
 const SIZE = { width: 308, height: 220 };
+
+describe('hasHeading', () => {
+  const loc = { lat: CAR[0], lon: CAR[1], heading: 0, altitude: 0, speed: 0, updated: null };
+
+  it('is false when heading, altitude and speed are all unreported', () => {
+    expect(hasHeading(loc)).toBe(false);
+  });
+
+  it('is true when any of them is reported, even a heading of due north', () => {
+    expect(hasHeading({ ...loc, heading: 35 })).toBe(true);
+    expect(hasHeading({ ...loc, altitude: 52 })).toBe(true);
+    expect(hasHeading({ ...loc, speed: 3 })).toBe(true);
+  });
+});
 
 describe('projection', () => {
   it('matches the standard slippy-map tile for Brussels at zoom 16', () => {

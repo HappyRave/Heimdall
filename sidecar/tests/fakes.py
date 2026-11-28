@@ -146,7 +146,7 @@ class FakeCar:
         return ChargeTimerResponse(response_status=ResponseStatus(status=ResponseStatusCode.SUCCESS))
 
     async def get_parked_location(self):
-        return Location(timestamp=Timestamp(seconds=1795780000), coordinate=Coordinate(longitude=4.35, latitude=50.85), heading=35)
+        return Location(timestamp=Timestamp(seconds=1795780000), coordinate=Coordinate(longitude=4.35, latitude=50.85), heading=35, altitude=52, speed=3)
 
     async def get_climate_timers(self):
         return self.timers

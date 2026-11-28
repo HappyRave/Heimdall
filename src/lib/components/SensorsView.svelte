@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CommandTracker } from '$lib/command-tracker.svelte';
-  import { grouped, temp } from '$lib/format';
-  import type { Sensors, Side } from '$lib/types';
+  import { ago, grouped, temp } from '$lib/format';
+  import type { CarLocation, Sensors, Side } from '$lib/types';
   import Icon from './Icon.svelte';
   import RangeRow from './RangeRow.svelte';
   import TempChart from './TempChart.svelte';
@@ -11,8 +11,10 @@
     sensors,
     tracker,
     temps,
+    location,
     now,
-  }: { sensors: Sensors | null; tracker: CommandTracker; temps: [number, number][]; now: number } = $props();
+  }: { sensors: Sensors | null; tracker: CommandTracker; temps: [number, number][]; location: CarLocation | null | undefined; now: number } =
+    $props();
 
   let ampDraft = $state<number | null>(null);
   let limitDraft = $state<number | null>(null);
@@ -133,6 +135,16 @@
       <div><span>Odometer</span><b>{grouped(sensors.distance.odometer_km)}<small>km</small></b></div>
       <div><span>Trip</span><b>{grouped(sensors.distance.trip_km)}<small>km</small></b></div>
       <div class="w"><span>Last trip</span><b>{grouped(sensors.distance.last_trip_km)}<small>km</small></b></div>
+    </div>
+  {/if}
+
+  {#if location}
+    <div class="grp"><Icon name="map" size={13} />Position</div>
+    <div class="kv">
+      <div class="w"><span>Coordinates · {ago(location.updated, now).toLowerCase()}</span><b>{location.lat.toFixed(5)}, {location.lon.toFixed(5)}</b></div>
+      <div><span>Altitude</span><b>{location.altitude}<small>m</small></b></div>
+      <div><span>Heading</span><b>{location.heading}<small>°</small></b></div>
+      <div><span>Speed</span><b>{location.speed}<small>km/h</small></b></div>
     </div>
   {/if}
 

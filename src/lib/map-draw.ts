@@ -1,4 +1,9 @@
-import type { MapPoint, MapShape } from './types';
+import type { CarLocation, MapPoint, MapShape } from './types';
+
+/** Whether the heading is worth drawing: a car that leaves heading, altitude and speed all at 0 reports none of them. */
+export function hasHeading(loc: CarLocation): boolean {
+  return loc.heading !== 0 || loc.altitude !== 0 || loc.speed !== 0;
+}
 
 const TILE = 256;
 /** The scale the map opens at: Web Mercator zoom 16, about 1.5 m per px here. */

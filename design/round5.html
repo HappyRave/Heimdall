@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · design lab</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 24px 80px; max-width: 1900px; }
+a { color: #d6a14b; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; } .tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; } .tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; max-width: 1100px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
+.box p { color: #9b9da2; margin-top: 8px; }
+section { margin: 40px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.09); }
+.vh h2 { font: 400 22px var(--disp); }
+.idea { color: #9b9da2; margin: 6px 0 14px; max-width: 980px; }
+.stage { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; padding: 16px; border-radius: 14px; background: #2b3a4a linear-gradient(135deg, #34485c, #1d2630); margin-bottom: 10px; }
+.cap { font-size: 11px; margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.7); display: flex; gap: 6px; align-items: center; }
+.win { width: 340px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.45); position: relative; }
+.win img { display: block; width: 340px; }
+.win.scroll::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(transparent, rgba(28,30,33,.9)); }
+.sc { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(0,0,0,.35); color: #c9c9c4; text-transform: none; letter-spacing: 0; }
+table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+td, th { padding: 3px 14px 3px 0; text-align: left; } th { color: #9b9da2; font-weight: 600; }
+td.n { font-family: var(--num); text-align: right; }
+.screens { display: flex; gap: 26px; align-items: flex-end; margin-top: 6px; }
+.screens figure { text-align: center; color: #9b9da2; font-size: 11px; }
+</style>
+</head>
+<body>
+<h1>Heimdall — design lab</h1>
+<div class="meta">Round 5 · 2026-11-28 · fixed-height popup · <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a><br>
+<span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>Where this round starts</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Brief: <q>I'd like heimdall to adopt a fixed height view</q> — because acrylic <q>has a lot of pitfalls, notably when resizing the window</q>.</li>
+    <li>Today the popup fits each tab: the page measures itself and the window resizes between 100 and 720 px. Natural height of each tab, measured from the real UI:
+      <table>
+        <tr><th>Tab</th><th>Height</th><th></th></tr>
+        <tr><td>Map</td><td class="n">385</td><td></td></tr>
+        <tr><td>Car</td><td class="n">455</td><td>idle, rear seats closed</td></tr>
+        <tr><td>Car</td><td class="n">534</td><td>rear seats + timer open, charging</td></tr>
+        <tr><td>Car</td><td class="n">~575</td><td>same, plus an error banner</td></tr>
+        <tr><td>History</td><td class="n">729</td><td>6 charging sessions</td></tr>
+        <tr><td>Settings</td><td class="n">911</td><td></td></tr>
+        <tr><td>Sensors</td><td class="n">1305</td><td>already scrolls today</td></tr>
+      </table>
+    </li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Round 5 verdict: <q>F2 · 580 stretched</q>. F1 and F3 not chosen. Came along: header and tabs pinned, only the page below scrolls.</li>
+    <li><span class="tag prop">proposal</span> In every variant: width stays 340; the header and tabs stay pinned and only the page below them scrolls; the window gets its size once and is never resized while open.</li>
+  </ul>
+  <p><span class="tag ph">placeholder</span> Screens are the real Svelte UI in a browser with sample data (car "Ghost", 72 %, charging), shown at 1:1. The map is blank because the sample has no street data. Dark theme only; acrylic can't show in a browser, so the background is the solid fallback colour.</p>
+</div>
+
+<div class="box">
+  <h3>On a 1080p screen</h3>
+  <div class="screens" id="screens"></div>
+</div>
+
+<div id="variants"></div>
+
+<div class="box">
+  <h3>Open questions</h3>
+  <ol>
+    <li style="margin-left:18px"><span class="tag dec">decided</span> 2026-11-28 · Height: 580 px — <q>F2 · 580 stretched</q>.</li>
+    <li style="margin-left:18px"><span class="tag dec">decided</span> 2026-11-28 · Spare space on short tabs: stretch the content — taller map, Car footer at the bottom (same answer).</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Small screens (e.g. a 1366 × 768 laptop at 125 %) have less room than 580 + taskbar. Shrink the popup to the work area when it opens, while it is still hidden, so acrylic never sees a live resize (<span class="tag pick">Claude's pick</span>)? Or keep it fixed and let it be cut off?</li>
+  </ol>
+</div>
+
+<script>
+const TABS = ['car', 'map', 'history', 'sensors', 'settings'];
+const NATURAL = { car: 534, map: 385, history: 729, sensors: 1305, settings: 911 };
+const NAME = { car: 'Car', map: 'Map', history: 'History', sensors: 'Sensors', settings: 'Settings' };
+const win = (h, file, label) => {
+  const scrolls = NATURAL[file.split('-')[1]] > h;
+  return `<div><div class="cap">${label}${scrolls ? '<span class="sc">scrolls</span>' : ''}</div><div class="win${scrolls ? ' scroll' : ''}"><img src="round5/${file}.jpg" width="340" height="${h}" alt="${label} at ${h} px"></div></div>`;
+};
+const V = [
+  ['F1', 'Compact · 460 px', false, 460, 'Smallest footprint, close to the Car tab when idle. The Car tab scrolls as soon as the rear seats are open or the car is charging: the charge limit and the footer drop below the fold. History, Sensors and Settings show about one screen and scroll.', TABS.map(t => win(460, `460-${t}`, NAME[t]))],
+  ['F2', 'Mid · 580 px, stretched', true, 580, 'Tall enough for the Car tab in every state, error banner included, so the home tab never scrolls. Spare space on short tabs goes to the content: the map grows to fill the window and the 12V / outside footer sits at the bottom. History, Sensors and Settings scroll under the pinned header.', TABS.map(t => win(580, `580-${t}`, NAME[t]))],
+  ['F3', 'Tall · 720 px', false, 720, 'Today\'s maximum. History just fits (9 px over); only Sensors and Settings scroll. Short tabs are mostly empty space unless stretched — here the map grows to over 500 px. Takes 70 % of a 1080p screen\'s height for a tray popup.', TABS.map(t => win(720, `720-${t}`, NAME[t]))],
+];
+document.getElementById('variants').innerHTML = V.map(([lab, name, pick, h, idea, wins]) => `<section>
+  <div class="vh"><span class="lab">${lab}</span><h2>${name}</h2>${pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}</div>
+  <p class="idea">${idea}</p>
+  <div class="stage">${wins.join('')}</div>
+  ${lab === 'F2' ? `<p class="idea" style="margin-top:14px">For question 2 — the same 580 px without stretching: the Car footer stays under the charge limit, and the Map tab keeps its 220 px map with empty space below.</p>
+  <div class="stage">${win(580, '580-car-plain', 'Car · not stretched')}${win(580, '580-map-plain', 'Map · not stretched')}${win(720, '720-map-plain', 'Map · 720, not stretched')}</div>` : ''}
+</section>`).join('');
+
+// Work area of a 1920 × 1080 screen with a 48 px taskbar, scaled down, with each popup in its corner.
+const S = 0.18, WA = 1032;
+document.getElementById('screens').innerHTML = [['F1', 460], ['F2', 580], ['F3', 720]].map(([lab, h]) => `<figure>
+  <svg width="${1920 * S}" height="${1080 * S}" viewBox="0 0 1920 1080"><rect width="1920" height="1080" rx="16" fill="#1d2630"/><rect y="${WA}" width="1920" height="48" fill="#111417"/>
+  <rect x="${1920 - 340 - 12}" y="${WA - h - 12}" width="340" height="${h}" rx="10" fill="#2a2d31" stroke="#d6a14b" stroke-width="4"/>
+  <text x="${1920 - 182}" y="${WA - h / 2}" fill="#ecebe7" font-size="56" text-anchor="middle" font-family="Bahnschrift">${h}</text></svg>
+  <figcaption>${lab} · ${Math.round(h / WA * 100)} % of the work area</figcaption></figure>`).join('');
+</script>
+</body>
+</html>

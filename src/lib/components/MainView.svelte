@@ -1,22 +1,29 @@
 <script lang="ts">
   import type { CommandTracker } from '$lib/command-tracker.svelte';
   import { alerts, chargeLine, windowsLine } from '$lib/format';
-  import type { Heat, Settings, Status } from '$lib/types';
+  import type { CarLocation, Heat, Settings, Status } from '$lib/types';
   import ClimateTile from './ClimateTile.svelte';
   import Footer from './Footer.svelte';
   import Icon from './Icon.svelte';
   import LightBar from './LightBar.svelte';
+  import MapCanvas from './MapCanvas.svelte';
 
   let {
     status,
     settings,
     tracker,
+    location,
+    now,
     onsettings,
+    onmap,
   }: {
     status: Status;
     settings: Settings;
     tracker: CommandTracker;
+    location: CarLocation | null | undefined;
+    now: number;
     onsettings: (s: Settings) => void;
+    onmap: () => void;
   } = $props();
 
   let confirmUnlock = $state(false);
@@ -99,6 +106,10 @@
       <span>{tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : windowsLine(status))}</span>
     </button>
   </div>
+{/if}
+
+{#if location}
+  <MapCanvas {location} {now} onopen={onmap} />
 {/if}
 
 <Footer v12ok={status.v12_ok} outside={status.outside_c} />
