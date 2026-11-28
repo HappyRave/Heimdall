@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  import type { MapData } from '$lib/types';
+
+  // Tiles already read, shared by every map so a newly opened one draws at once.
+  const read = new Map<string, MapData>();
+</script>
+
 <script lang="ts">
   import { SvelteMap } from 'svelte/reactivity';
   import { api } from '$lib/api';
@@ -15,7 +22,7 @@
     type View,
   } from '$lib/map-draw';
   import { pickLabels } from '$lib/map-labels';
-  import type { CarLocation, MapData, MapPoint, NamedStreet } from '$lib/types';
+  import type { CarLocation, MapPoint, NamedStreet } from '$lib/types';
   import Icon from './Icon.svelte';
 
   // With `onopen` the map is a fixed strip that opens the Map tab when clicked; without it, it fills
@@ -51,7 +58,10 @@
   let drag = $state<{ x: number; y: number; from: View } | null>(null);
   let svg = $state<SVGSVGElement>();
 
-  const car = $derived<MapPoint>([location.lat, location.lon]);
+  // Through plain numbers, so a fresh read of the same spot doesn't reset the map.
+  const lat = $derived(location.lat);
+  const lon = $derived(location.lon);
+  const car = $derived<MapPoint>([lat, lon]);
   const world = $derived(worldPlacer(car));
 
   $effect(() => {
@@ -80,10 +90,16 @@
     for (const t of tilesForView(view, SIZE)) {
       const key = `${t.z}/${t.x}/${t.y}`;
       if (tiles.has(key) || pending.has(key)) continue;
+      const known = read.get(key);
+      if (known) {
+        tiles.set(key, toPaths(known, t.z, place));
+        continue;
+      }
       pending.add(key);
       loading++;
       api.mapTile(t.z, t.x, t.y).then(
         (d) => {
+          read.set(key, d);
           if (world === place) tiles.set(key, toPaths(d, t.z, place));
           failed = null;
         },
