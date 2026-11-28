@@ -5,7 +5,7 @@ use std::{
     process::Stdio,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -74,7 +74,7 @@ pub fn launch_command() -> Result<Command, String> {
         c
     } else {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let sidecar = exe.with_file_name(RELEASE_EXE);
+        let sidecar = exe.with_file_name("sidecar").join(RELEASE_EXE);
         if !sidecar.exists() {
             return Err(format!("Car service not found at {}", sidecar.display()));
         }
@@ -105,9 +105,30 @@ async fn each_line(pipe: impl AsyncRead + Unpin, name: &str, mut on_line: impl F
 /// One running sidecar process, spoken to with JSON lines over stdin/stdout. It exits on its
 /// own when its stdin closes, which happens when the app quits.
 struct Process {
+    pid: Option<u32>,
+    shutting_down: AtomicBool,
     stdin: tokio::sync::Mutex<ChildStdin>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
     next_id: AtomicU64,
+}
+
+#[cfg(windows)]
+fn terminate_pid(pid: u32) {
+    use windows::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{
+            OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess,
+            WaitForSingleObject,
+        },
+    };
+    // SAFETY: `pid` came from `Child::id()`; we open, terminate, wait briefly, and close it.
+    unsafe {
+        if let Ok(handle) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
+            let _ = TerminateProcess(handle, 0);
+            let _ = WaitForSingleObject(handle, 2000);
+            let _ = CloseHandle(handle);
+        }
+    }
 }
 
 impl Process {
@@ -118,12 +139,15 @@ impl Process {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("Can't start the car service: {e}"))?;
+        let pid = child.id();
         let (Some(stdout), Some(stderr), Some(stdin)) =
             (child.stdout.take(), child.stderr.take(), child.stdin.take())
         else {
             return Err("The car service started without its pipes".into());
         };
         let me = Arc::new(Self {
+            pid,
+            shutting_down: AtomicBool::new(false),
             stdin: tokio::sync::Mutex::new(stdin),
             pending: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
@@ -160,13 +184,23 @@ impl Process {
                 .await
                 .map_or_else(|e| e.to_string(), |s| s.to_string());
             eprintln!("Sidecar exited: {status}");
-            on_event("sidecar_exited", json!({ "status": status }));
+            if !reader.shutting_down.load(Ordering::Acquire) {
+                on_event("sidecar_exited", json!({ "status": status }));
+            }
         });
 
         tauri::async_runtime::spawn(each_line(stderr, "log", |line| {
             eprintln!("[sidecar] {line}");
         }));
         Ok(me)
+    }
+
+    fn kill(&self) {
+        self.shutting_down.store(true, Ordering::Release);
+        #[cfg(windows)]
+        if let Some(pid) = self.pid {
+            terminate_pid(pid);
+        }
     }
 
     async fn request(&self, cmd: &str, args: Value) -> Reply {
@@ -237,6 +271,12 @@ impl Sidecar {
     pub async fn request(&self, cmd: &str, args: Value) -> Reply {
         let process = self.process.lock().expect("process lock").clone();
         process.request(cmd, args).await
+    }
+
+    /// Terminates the running sidecar process immediately before exit or upgrade.
+    pub fn kill(&self) {
+        let process = self.process.lock().expect("process lock").clone();
+        process.kill();
     }
 }
 

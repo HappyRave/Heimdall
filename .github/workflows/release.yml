@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Verify versions match
+        shell: pwsh
+        run: |
+          $pkg = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $tauri = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $cargoText = Get-Content -Raw src-tauri/Cargo.toml
+          if ($cargoText -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw "Missing Cargo.toml version" }
+          $cargo = $matches[1]
+          if ($pkg -ne $tauri -or $pkg -ne $cargo) {
+            throw "Version mismatch: package.json=$pkg, tauri.conf.json=$tauri, Cargo.toml=$cargo"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$pkg") {
+            throw "Tag $($env:GITHUB_REF_NAME) does not match v$pkg"
+          }
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          python -m pip install -r sidecar/requirements.txt pyinstaller
+
+      - name: Run tests and checks
+        run: |
+          pnpm check
+          pnpm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Run Python sidecar tests
+        working-directory: sidecar
+        run: pytest
+
+      - name: Freeze Python sidecar
+        working-directory: sidecar
+        run: pyinstaller --noconfirm --clean polestar-sidecar.spec
+
+      - name: Build and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Heimdall v__VERSION__
+          releaseBody: See the assets to download Heimdall for Windows.
+          releaseDraft: false
+          prerelease: false
+          args: --config src-tauri/tauri.release.conf.json

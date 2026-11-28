@@ -13,6 +13,8 @@ vite.config.ts.timestamp-*
 .venv/
 __pycache__/
 .pytest_cache/
+sidecar/build/
+sidecar/dist/
 
 # Raw readings from a real car
 /dump/

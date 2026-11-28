@@ -7,7 +7,7 @@ use std::{
 use tokio::sync::Mutex;
 
 const TILEJSON: &str = "https://tiles.openfreemap.org/planet";
-const USER_AGENT: &str = "Heimdall/0.1 (Windows tray app)";
+const USER_AGENT: &str = concat!("Heimdall/", env!("CARGO_PKG_VERSION"), " (Windows tray app)");
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// Coarser tiles keep a zoomed-out view to a few downloads; 14 is OpenFreeMap's deepest.
 pub const MIN_ZOOM: u32 = 12;

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · design lab — app icons</title>
+<style>
+:root {
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --num: Bahnschrift, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.45 var(--ui); padding: 32px 24px 80px; max-width: 1700px; }
+a { color: #d6a14b; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; }
+.tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; max-width: 1100px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; }
+.box p { color: #9b9da2; margin-top: 8px; }
+.stage { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; padding: 20px; border-radius: 14px; background: #212c38 linear-gradient(135deg, #2b3a4a, #171e26); margin: 8px 0 24px; }
+.card { background: rgba(11,12,14,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.vh { display: flex; align-items: center; gap: 10px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.vh h2 { font: 400 18px var(--disp); }
+.previews { display: flex; flex-direction: column; gap: 8px; }
+.strip { border-radius: 9px; padding: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.strip.dark { background: #16181d; border: 1px solid rgba(255,255,255,.07); }
+.strip.light { background: #eceef2; border: 1px solid rgba(0,0,0,.08); color: #3a3d45; }
+.sz { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.sz span { font: 500 10px var(--num); color: #8c9099; }
+.strip.light .sz span { color: #5c6068; }
+.idea { color: #c9cbd0; font-size: 12px; }
+.idea b { color: #ecebe7; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Heimdall — app icon propositions</h1>
+<div class="meta">Round 7 · 2026-11-28 · Windows installer, Start Menu &amp; taskbar icon ·
+  <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a> · <a href="round5.html">Round 5</a> · <a href="round6.html">Round 6</a><br>
+  <span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag open">open</span>
+</div>
+
+<div class="box">
+  <h3>Where this round starts</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Replacing the stock Tauri icon across the NSIS installer, Add/Remove Programs, Start Menu, and desktop shortcut.</li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Picked <b>I1 · Ring &amp; Star</b>, with the yellow segment touching and continuing from the 8:35 end of the white arc.</li>
+  </ul>
+  <p>Each proposition is shown on both dark Windows (Start Menu / dark taskbar) and light Windows (File Explorer / light taskbar) at <b>128 px</b>, <b>64 px</b>, <b>32 px</b>, and <b>16 px</b>.</p>
+</div>
+
+<div class="stage" id="variants"></div>
+
+<script>
+const svg = (id, inner) => `
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22252b"/>
+      <stop offset="100%" stop-color="#131519"/>
+    </linearGradient>
+    <linearGradient id="gold-${id}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eab963"/>
+      <stop offset="100%" stop-color="#c48a32"/>
+    </linearGradient>
+    <linearGradient id="ivory-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#faf8f3"/>
+      <stop offset="100%" stop-color="#dedad0"/>
+    </linearGradient>
+  </defs>
+  ${inner(id)}
+</svg>`;
+
+const squircle = (id, fill) => `
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="${fill}"/>
+  <rect x="13" y="13" width="230" height="230" rx="53" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>`;
+
+const ICONS = [
+  [
+    'i1',
+    'I1 · Ring & Star',
+    true,
+    '<b>Echoes the tray ring + Polestar’s north star.</b> Two rounded arcs with tangent semicircular caps — warm ivory into Swedish gold — frame a razor-sharp 4-point star on obsidian.',
+    svg('i1', (id) => `
+      ${squircle(id, `url(#bg-${id})`)}
+      <circle cx="128" cy="128" r="70" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="18"/>
+      <path d="M 128 58 A 70 70 0 1 1 59.53 142.55" fill="none" stroke="url(#ivory-${id})" stroke-width="18" stroke-linecap="round"/>
+      <path d="M 58.08 124.61 A 70 70 0 0 1 83.00 74.38" fill="none" stroke="url(#gold-${id})" stroke-width="18" stroke-linecap="round"/>
+      <path d="M 128 84 L 138 118 L 172 128 L 138 138 L 128 172 L 118 138 L 84 128 L 118 118 Z" fill="url(#ivory-${id})"/>
+      <circle cx="128" cy="128" r="6" fill="#d6a14b"/>
+    `),
+  ],
+  [
+    'i2',
+    'I2 · Light Blade',
+    false,
+    '<b>The popup’s 50-segment light bar as a badge.</b> A horizontal segmented LED blade spans an obsidian tile, with warm ivory segments stepping into Swedish gold at the tip.',
+    svg('i2', (id) => {
+      const bars = [
+        [38, '#f2f0ea', 0.35],
+        [64, '#f2f0ea', 0.55],
+        [90, '#f2f0ea', 0.8],
+        [116, '#f4f0e7', 1],
+        [142, '#f4f0e7', 1],
+        [168, '#d6a14b', 1],
+        [194, '#eab963', 1],
+      ].map(([x, c, op]) => `<rect x="${x}" y="110" width="20" height="36" rx="4" fill="${c}" fill-opacity="${op}"/>`).join('');
+      return `
+        ${squircle(id, `url(#bg-${id})`)}
+        <rect x="28" y="96" width="200" height="64" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+        ${bars}
+        <rect x="164" y="102" width="58" height="52" rx="12" fill="rgba(214,161,75,0.14)"/>
+      `;
+    }),
+  ],
+  [
+    'i3',
+    "I3 · Watchman's H",
+    false,
+    '<b>Architectural monogram.</b> Two crisp Scandinavian ivory pillars bridged by a Swedish gold light-bar beam. Strongest silhouette at 16 px in Explorer and taskbar lists.',
+    svg('i3', (id) => `
+      ${squircle(id, `url(#bg-${id})`)}
+      <rect x="64" y="58" width="30" height="140" rx="7" fill="url(#ivory-${id})"/>
+      <rect x="162" y="58" width="30" height="140" rx="7" fill="url(#ivory-${id})"/>
+      <rect x="102" y="113" width="52" height="30" rx="6" fill="url(#gold-${id})"/>
+    `),
+  ],
+  [
+    'i4',
+    'I4 · Bifrost Prism',
+    false,
+    '<b>Geometric watchtower chevron.</b> Interlocking Nordic facets in warm ivory and slate, crowned by a Swedish gold keystone.',
+    svg('i4', (id) => `
+      ${squircle(id, `url(#bg-${id})`)}
+      <polygon points="128,46 154,76 128,106 102,76" fill="url(#gold-${id})"/>
+      <polygon points="128,112 200,192 164,192 128,150 92,192 56,192" fill="url(#ivory-${id})"/>
+      <polygon points="128,166 154,196 102,196" fill="#7c8089"/>
+    `),
+  ],
+  [
+    'i5',
+    'I5 · Telemetry Dial',
+    false,
+    '<b>Precision instrument gauge.</b> A 240° gauge arc with calibrated ticks and a Swedish gold indicator needle — leans into the live car telemetry theme.',
+    svg('i5', (id) => `
+      ${squircle(id, `url(#bg-${id})`)}
+      <circle cx="128" cy="134" r="78" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.09)" stroke-width="3"/>
+      <path d="M 73 189 A 78 78 0 1 1 183 189" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="14" stroke-linecap="round"/>
+      <path d="M 73 189 A 78 78 0 1 1 183 79" fill="none" stroke="url(#gold-${id})" stroke-width="14" stroke-linecap="round"/>
+      <line x1="128" y1="134" x2="173" y2="89" stroke="url(#ivory-${id})" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="128" cy="134" r="14" fill="url(#gold-${id})"/>
+      <circle cx="128" cy="134" r="5" fill="#16181d"/>
+    `),
+  ],
+  [
+    'i6',
+    'I6 · Swedish Gold',
+    false,
+    '<b>High-contrast gold tile.</b> Reverses the palette: a brushed Swedish gold squircle with an obsidian sentinel ring &amp; beacon so the app pops on dark Windows taskbars.',
+    svg('i6', (id) => `
+      <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#gold-${id})"/>
+      <rect x="13" y="13" width="230" height="230" rx="53" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+      <circle cx="128" cy="128" r="68" fill="none" stroke="rgba(22,23,26,0.22)" stroke-width="20"/>
+      <path d="M 128 60 A 68 68 0 1 1 62 146" fill="none" stroke="#18191d" stroke-width="20" stroke-linecap="round"/>
+      <path d="M 128 90 L 137 119 L 166 128 L 137 137 L 128 166 L 119 137 L 90 128 L 119 119 Z" fill="#18191d"/>
+    `),
+  ],
+];
+
+const sizeBox = (markup, px) => `
+  <div class="sz">
+    <div style="width:${px}px;height:${px}px">${markup}</div>
+    <span>${px}</span>
+  </div>`;
+
+document.getElementById('variants').innerHTML = ICONS.map(([id, name, pick, idea, markup]) => `
+  <div class="card">
+    <div class="vh">
+      <span class="lab">${id.toUpperCase()}</span>
+      <h2>${name.replace(/^I\d · /, '')}</h2>
+      ${pick ? `<span class="tag pick">Claude's pick</span>` : `<span class="tag prop">proposal</span>`}
+    </div>
+    <div class="previews">
+      <div class="strip dark">
+        ${[128, 64, 32, 16].map((s) => sizeBox(markup, s)).join('')}
+      </div>
+      <div class="strip light">
+        ${[64, 32, 16].map((s) => sizeBox(markup, s)).join('')}
+        <span style="font-size:11px;align-self:center;margin-left:auto">Light Explorer / Taskbar</span>
+      </div>
+    </div>
+    <p class="idea">${idea}</p>
+  </div>
+`).join('');
+</script>
+</body>
+</html>

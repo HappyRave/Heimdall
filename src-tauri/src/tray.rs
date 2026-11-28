@@ -214,7 +214,10 @@ fn on_menu(app: &AppHandle, id: &str) {
                 toggle_popup(app);
             }
         }
-        "quit" => app.exit(0),
+        "quit" => {
+            st.sidecar.kill();
+            app.exit(0);
+        }
         other => eprintln!("Unknown tray menu item {other}"),
     }
 }

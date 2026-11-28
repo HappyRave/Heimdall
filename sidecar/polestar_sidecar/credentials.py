@@ -4,7 +4,7 @@ import json
 
 import keyring
 
-SERVICE = "PolestarTray"
+SERVICE = "Heimdall"
 ACCOUNT = "polestar-id"
 
 
