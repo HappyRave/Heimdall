@@ -17,7 +17,7 @@
   import MapView from '$lib/components/MapView.svelte';
   import Tabs from '$lib/components/Tabs.svelte';
   import { ago, localDayStarts } from '$lib/format';
-  import type { CarLocation, HistoryReport, Sensors, Settings, Snapshot, Status, View } from '$lib/types';
+  import type { CarLocation, HistoryReport, Sensors, Settings, Snapshot, Status, UpdateState, View } from '$lib/types';
 
   let snap = $state<Snapshot | null>(null);
   let view = $state<View>('main');
@@ -28,6 +28,7 @@
   let pending = $state<View | null>(null);
   let refreshing = $state(false);
   let banner = $state<string | null>(null);
+  let dismissedUpdate = $state<string | null>(null);
   let now = $state(Date.now());
   const tracker = new CommandTracker();
   let body: HTMLElement;
@@ -124,6 +125,19 @@
     }
   }
 
+  function checkUpdate() {
+    api
+      .checkUpdate()
+      .then((u) => {
+        if (snap) snap.update = u;
+      })
+      .catch((e) => (banner = String(e)));
+  }
+
+  function installUpdate() {
+    api.installUpdate().catch((e) => (banner = String(e)));
+  }
+
   onMount(() => {
     api
       .snapshot()
@@ -146,6 +160,9 @@
       }),
       listen<boolean>('live', (e) => {
         if (snap) snap.live = e.payload;
+      }),
+      listen<UpdateState>('update', (e) => {
+        if (snap) snap.update = e.payload;
       }),
       listen('opened', () => {
         view = 'main';
@@ -198,6 +215,20 @@
         <Icon name="warn" /><span>{error}</span><Icon name="close" size={14} />
       </button>
     {/if}
+    {#if snap.update.state === 'available' && dismissedUpdate !== snap.update.version}
+      {@const nextVer = snap.update.version}
+      <div class="upd-bar" transition:slide={{ duration: ms(MOTION.fold) }}>
+        <Icon name="download" size={14} />
+        <span>Heimdall v{nextVer} available</span>
+        <button class="btn gold" onclick={installUpdate}>Install</button>
+        <button class="ib" title="Dismiss" onclick={() => (dismissedUpdate = nextVer)}><Icon name="close" size={13} /></button>
+      </div>
+    {:else if snap.update.state === 'downloading'}
+      <div class="upd-bar" transition:slide={{ duration: ms(MOTION.fold) }}>
+        <Icon name="download" size={14} />
+        <span>Downloading v{snap.update.version}{snap.update.percent === null ? '…' : ` (${snap.update.percent}%)`}</span>
+      </div>
+    {/if}
     {#key view}
     <div class="view" in:fly={{ x: 14 * dir, duration: justOpened() ? 0 : ms(MOTION.tab), easing: cubicOut }}>
     {#if view === 'sensors'}
@@ -207,7 +238,16 @@
     {:else if view === 'map' && location !== undefined}
       <MapView {location} {tracker} {now} onerror={(e) => (banner = e)} />
     {:else if view === 'settings'}
-      <SettingsView settings={snap.settings} email={snap.email} onsave={save} onsignout={() => api.signOut().catch((e) => (banner = String(e)))} />
+      <SettingsView
+        settings={snap.settings}
+        email={snap.email}
+        version={snap.version}
+        update={snap.update}
+        onsave={save}
+        onsignout={() => api.signOut().catch((e) => (banner = String(e)))}
+        oncheckupdate={checkUpdate}
+        oninstallupdate={installUpdate}
+      />
     {:else if status}
       <MainView {status} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />
     {:else}
@@ -274,5 +314,28 @@
   }
   .err span {
     flex: 1;
+  }
+  .upd-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--gold-wash);
+    border: 1px solid rgba(214, 161, 75, 0.35);
+    border-radius: 6px;
+    padding: 6px 8px 6px 10px;
+    font-size: 12px;
+    margin-top: 10px;
+    color: var(--tx);
+  }
+  .upd-bar > :global(svg) {
+    color: var(--goldt);
+    flex: none;
+  }
+  .upd-bar span {
+    flex: 1;
+  }
+  .upd-bar .btn {
+    height: 24px;
+    padding: 0 10px;
   }
 </style>

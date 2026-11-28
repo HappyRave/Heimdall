@@ -19,6 +19,7 @@ mod taskbar_theme;
 mod tray;
 mod tray_menu;
 mod tray_summary;
+mod updater;
 mod window_bounds;
 
 use app_state::AppState;
@@ -46,6 +47,7 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         settings_path,
         taskbar_theme::taskbar_is_light(),
     ));
+    app.manage(updater::Updater::new());
     tray::create(app.handle())?;
 
     let popup = app
@@ -66,6 +68,7 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
     tauri::async_runtime::spawn(car_sync::start(app.handle().clone()));
     tauri::async_runtime::spawn(scheduler::run(app.handle().clone()));
+    tauri::async_runtime::spawn(updater::run(app.handle().clone()));
     Ok(())
 }
 
@@ -81,6 +84,7 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Err(e) = setup(app) {
                 fatal::fail_to_start(&e.to_string());
@@ -89,6 +93,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::check_update,
+            commands::install_update,
             commands::refresh,
             commands::sensors,
             commands::location,

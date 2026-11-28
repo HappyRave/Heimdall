@@ -47,7 +47,16 @@ export type Notify = {
   leftOpen: boolean;
   health: boolean;
   climateReady: boolean;
+  appUpdate: boolean;
 };
+
+export type UpdateState =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'available'; version: string; notes: string | null }
+  | { state: 'downloading'; version: string; percent: number | null }
+  | { state: 'upToDate' }
+  | { state: 'error'; message: string };
 
 export type Settings = {
   carName: string;
@@ -131,6 +140,8 @@ export type Sensors = {
 };
 
 export type Snapshot = {
+  version: string;
+  update: UpdateState;
   settings: Settings;
   status: Status | null;
   signedIn: boolean | null;

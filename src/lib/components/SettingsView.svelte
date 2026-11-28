@@ -1,14 +1,27 @@
 <script lang="ts">
-  import type { Notify, Settings } from '$lib/types';
+  import type { Notify, Settings, UpdateState } from '$lib/types';
   import Icon from './Icon.svelte';
   import Toggle from './Toggle.svelte';
 
   let {
     settings,
     email,
+    version,
+    update,
     onsave,
     onsignout,
-  }: { settings: Settings; email: string | null; onsave: (s: Settings) => void; onsignout: () => void } = $props();
+    oncheckupdate,
+    oninstallupdate,
+  }: {
+    settings: Settings;
+    email: string | null;
+    version: string;
+    update: UpdateState;
+    onsave: (s: Settings) => void;
+    onsignout: () => void;
+    oncheckupdate: () => void;
+    oninstallupdate: () => void;
+  } = $props();
 
   const CHOICES: [number | null, string][] = [
     [null, 'Never'],
@@ -23,6 +36,7 @@
     ['leftOpen', 'Left unlocked or open', 'Parked for 10 min with the car unlocked, or a door or window open'],
     ['health', 'Car health', '12V low, service due, fluid or bulb warnings'],
     ['climateReady', 'Climate on', 'When climate starts, from the app or a timer'],
+    ['appUpdate', 'App updates', 'When a new version of Heimdall is ready'],
   ];
 
   function rename(value: string) {
@@ -96,6 +110,33 @@
   <label class="num">
     <input class="field" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
+</div>
+
+<div class="grp"><Icon name="download" size={13} />About</div>
+<div class="row">
+  <div class="t">
+    Heimdall v{version}
+    <span>
+      {#if update.state === 'checking'}Checking for updates…
+      {:else if update.state === 'available'}v{update.version} ready to install
+      {:else if update.state === 'downloading'}Downloading v{update.version}{update.percent === null ? '…' : ` (${update.percent}%)`}
+      {:else if update.state === 'upToDate'}Up to date
+      {:else if update.state === 'error'}{update.message}
+      {:else}Checks GitHub Releases automatically
+      {/if}
+    </span>
+  </div>
+  {#if update.state === 'available'}
+    <button class="btn gold" onclick={oninstallupdate}>Install v{update.version}</button>
+  {:else}
+    <button
+      class="btn ghost"
+      disabled={update.state === 'checking' || update.state === 'downloading'}
+      onclick={oncheckupdate}
+    >
+      {update.state === 'checking' ? 'Checking…' : update.state === 'downloading' ? 'Downloading…' : 'Check for updates'}
+    </button>
+  {/if}
 </div>
 
 <style>

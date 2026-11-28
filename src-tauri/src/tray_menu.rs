@@ -8,6 +8,7 @@ pub struct TrayMenu {
     pub menu: Menu<Wry>,
     summary: MenuItem<Wry>,
     climate: MenuItem<Wry>,
+    update: MenuItem<Wry>,
 }
 
 impl TrayMenu {
@@ -18,6 +19,7 @@ impl TrayMenu {
         let flash = MenuItem::with_id(app, "flash", "Flash lights", true, None::<&str>)?;
         let refresh = MenuItem::with_id(app, "refresh", "Refresh", true, None::<&str>)?;
         let open = MenuItem::with_id(app, "open", "Open Heimdall", true, None::<&str>)?;
+        let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
         let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
         let sep = || PredefinedMenuItem::separator(app);
         let menu = Menu::with_items(
@@ -31,6 +33,7 @@ impl TrayMenu {
                 &sep()?,
                 &refresh,
                 &open,
+                &update,
                 &sep()?,
                 &quit,
             ],
@@ -39,6 +42,7 @@ impl TrayMenu {
             menu,
             summary,
             climate,
+            update,
         })
     }
 
@@ -52,6 +56,16 @@ impl TrayMenu {
             "Start climate"
         };
         if let Err(e) = self.climate.set_text(label) {
+            eprintln!("Can't update the tray menu: {e}");
+        }
+    }
+
+    pub fn show_update(&self, version: Option<&str>) {
+        let label = match version {
+            Some(v) => format!("Install update v{v}"),
+            None => "Check for updates".to_string(),
+        };
+        if let Err(e) = self.update.set_text(&label) {
             eprintln!("Can't update the tray menu: {e}");
         }
     }

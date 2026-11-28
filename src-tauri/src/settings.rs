@@ -36,6 +36,7 @@ pub struct Notify {
     pub left_open: bool,
     pub health: bool,
     pub climate_ready: bool,
+    pub app_update: bool,
 }
 
 impl Default for Notify {
@@ -46,6 +47,7 @@ impl Default for Notify {
             left_open: true,
             health: true,
             climate_ready: false,
+            app_update: true,
         }
     }
 }
@@ -300,7 +302,7 @@ mod tests {
     #[test]
     fn notification_defaults_leave_climate_ready_off() {
         let n = Notify::default();
-        assert!(n.charge_done && n.charge_stopped && n.left_open && n.health);
+        assert!(n.charge_done && n.charge_stopped && n.left_open && n.health && n.app_update);
         assert!(!n.climate_ready);
     }
 }

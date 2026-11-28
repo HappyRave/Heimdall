@@ -5,6 +5,7 @@ use crate::{
     map_data::MapData,
     settings::Settings,
     tray,
+    updater::{self, UpdateState, Updater},
 };
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
@@ -27,16 +28,28 @@ const CAR_COMMANDS: [&str; 11] = [
 
 /// Everything the popup needs to draw itself when it loads.
 #[tauri::command]
-pub fn snapshot(state: State<'_, AppState>) -> Value {
+pub fn snapshot(state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
     let settings = state.settings.lock().expect("settings lock").clone();
     let s = state.session();
     json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "update": updater.state(),
         "settings": settings,
         "status": s.status,
         "signedIn": s.signed_in,
         "email": s.email,
         "live": s.live,
     })
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> UpdateState {
+    updater::check(&app, true).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    updater::install(&app).await
 }
 
 #[tauri::command]

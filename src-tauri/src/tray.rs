@@ -6,6 +6,7 @@ use crate::{
     ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
     tray_menu::TrayMenu,
     tray_summary::{TraySummary, summarize},
+    updater::{self, UpdateState, Updater},
     window_bounds::set_bounds,
 };
 use serde_json::{Value, json};
@@ -214,11 +215,71 @@ fn on_menu(app: &AppHandle, id: &str) {
                 toggle_popup(app);
             }
         }
+        "update" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if app.state::<Updater>().has_pending().await {
+                    if let Err(e) = updater::install(&app).await {
+                        car_sync::notify(
+                            &app,
+                            &Alert {
+                                title: "Update failed".into(),
+                                body: e,
+                            },
+                        );
+                    }
+                } else {
+                    match updater::check(&app, true).await {
+                        UpdateState::Available { version, .. } => {
+                            car_sync::notify(
+                                &app,
+                                &Alert {
+                                    title: format!("Heimdall v{version} is available"),
+                                    body: "Open Heimdall or right-click the tray icon to install."
+                                        .into(),
+                                },
+                            );
+                        }
+                        UpdateState::UpToDate => {
+                            car_sync::notify(
+                                &app,
+                                &Alert {
+                                    title: "Heimdall is up to date".into(),
+                                    body: format!("You're on v{}.", env!("CARGO_PKG_VERSION")),
+                                },
+                            );
+                        }
+                        UpdateState::Error { message } => {
+                            car_sync::notify(
+                                &app,
+                                &Alert {
+                                    title: "Update check failed".into(),
+                                    body: message,
+                                },
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+            });
+        }
         "quit" => {
             st.sidecar.kill();
             app.exit(0);
         }
         other => eprintln!("Unknown tray menu item {other}"),
+    }
+}
+
+pub fn update_available(app: &AppHandle, version: Option<&str>) {
+    if let Some(menu) = app
+        .state::<AppState>()
+        .tray_menu
+        .lock()
+        .expect("tray_menu lock")
+        .as_ref()
+    {
+        menu.show_update(version);
     }
 }
 
