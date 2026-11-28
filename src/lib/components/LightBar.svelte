@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOW_SOC } from '$lib/format';
   import { fitBar } from '$lib/lightbar';
+  import { MOTION, justOpened, ms, popup } from '$lib/motion.svelte';
 
   let { soc, target, charging }: { soc: number; target: number | null; charging: boolean } = $props();
 
@@ -11,6 +12,21 @@
   const fit = $derived(fitBar(width, dpr, SEGMENTS));
   const lit = $derived(Math.round((soc / 100) * SEGMENTS));
   const goal = $derived(target === null ? lit : Math.round((target / 100) * SEGMENTS));
+  let bar: HTMLElement;
+
+  // As the popup opens, the lit segments wake up left to right.
+  $effect(() => {
+    void popup.openedAt;
+    if (!justOpened() || ms(1) === 0) return;
+    bar.querySelectorAll('i.on').forEach((seg, k) =>
+      seg.animate([{ opacity: 0.12 }, { opacity: 1 }], {
+        duration: MOTION.segment,
+        delay: k * MOTION.segmentStep,
+        fill: 'backwards',
+        easing: 'ease-out',
+      }),
+    );
+  });
 </script>
 
 <svelte:window onresize={() => (dpr = window.devicePixelRatio)} />
@@ -20,6 +36,7 @@
   class:chg={charging}
   class:low={!charging && soc <= LOW_SOC}
   bind:clientWidth={width}
+  bind:this={bar}
   style:gap="{fit.gap}px"
   style:padding-left="{fit.pad}px"
 >

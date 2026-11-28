@@ -223,6 +223,8 @@ pub fn toggle_popup(app: &AppHandle) {
     }
 }
 
+/// Hides the window and tells the page to blank itself: the page keeps drawing while hidden, so
+/// the frame shown when the window comes back is blank instead of the old page.
 pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
     if let Err(e) = window.hide() {
         eprintln!("Can't hide the popup: {e}");
@@ -231,4 +233,7 @@ pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
         .hidden_at
         .lock()
         .expect("hidden_at lock") = Some(Instant::now());
+    if let Err(e) = app.emit("hiding", ()) {
+        eprintln!("Can't tell the popup it is hiding: {e}");
+    }
 }

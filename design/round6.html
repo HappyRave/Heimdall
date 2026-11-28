@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · design lab</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 24px 80px; max-width: 1900px; }
+a { color: #d6a14b; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; } .tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; } .tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; max-width: 1100px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
+.box p { color: #9b9da2; margin-top: 8px; }
+.stage { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; padding: 20px; border-radius: 14px; background: #2b3a4a linear-gradient(135deg, #34485c, #1d2630); margin: 8px 0 24px; }
+.card { width: 340px; }
+.vh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.vh h2 { font: 400 18px var(--disp); }
+.win { width: 340px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.win img { display: block; width: 340px; height: 580px; }
+.idea { color: #c9cbd0; margin-top: 10px; font-size: 12px; }
+.idea b { color: #ecebe7; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Heimdall — design lab</h1>
+<div class="meta">Round 6 · 2026-11-28 · filling the Car tab · <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a> · <a href="round5.html">Round 5</a><br>
+<span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>Where this round starts</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Round 5: fixed 580 px popup, short pages stretch (<q>F2 · 580 stretched</q>).</li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Charge limit off the Car tab, to Sensors, 40–100 % in steps of 10 (<q>I think the charge limit shouldn't be on the main view, or at least not that easily accessible</q>).</li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Brief: <q>I think the main view is a bit too empty, how could fill that better?</q> — about 150 px sit empty above the footer.</li>
+  </ul>
+  <p><span class="tag ph">placeholder</span> Screens are the real UI with sample data (Mako, 75 %, idle, rear seats closed), dark theme, solid background instead of acrylic. The new parts are drawn into it, not built: G1's map is a hand-drawn stand-in for the real drawn map, and G2/G4's numbers are samples.</p>
+</div>
+
+<div class="stage" id="variants"></div>
+
+<div class="box">
+  <h3>Open questions</h3>
+  <ol>
+    <li style="margin-left:18px"><span class="tag dec">decided</span> 2026-11-28 · Round 6 verdict: <q>G1 · Parked here</q>. G2, G3, G4 not chosen.</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> With the rear seats open, the space shrinks by about 80 px. Should the new block then push the Car tab into scrolling (Claude's pick: yes, the block goes below the fold — the controls stay put), or hide?</li>
+  </ol>
+</div>
+
+<script>
+const V = [
+  ['now', 'Today', null, 'For reference: the Car tab as it is now.'],
+  ['g1', 'G1 · Parked here', true, '<b>A strip of the drawn map</b> around the car, with "Parked 3 h ago". Tapping it opens the Map tab. Answers the most common glance question that the tab doesn\'t yet answer — where is it? — and reuses the drawn map. Costs a map read when the popup opens (cached on disk per parking spot).'],
+  ['g2', 'G2 · At a glance', false, '<b>Three small readouts</b>: cabin temperature, average use, energy this week with a 7-day spark. All data the app already has. Fills the space with numbers; useful, but none of them is something you open the popup for.'],
+  ['g3', 'G3 · Roomier', false, '<b>No new content</b>: bigger charge number, taller light bar, taller climate card and tiles. Calmest option, keeps the tab about the car\'s controls. Reads more like a phone screen; the tiles get empty space inside instead.'],
+  ['g4', 'G4 · Next up', false, '<b>What happens next</b>: the next climate timer, the charge timer, and the last charge. Brings the timer out from behind the expand arrow. Duplicates the timer row when the rear seats are open.'],
+];
+document.getElementById('variants').innerHTML = V.map(([f, name, pick, idea]) => `<div class="card">
+  <div class="vh">${f === 'now' ? '' : `<span class="lab">${f.toUpperCase()}</span>`}<h2>${name.replace(/^G\d · /, '')}</h2>${pick === null ? '' : pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}</div>
+  <div class="win"><img src="round6/${f}.jpg" alt="${name}"></div>
+  <p class="idea">${idea}</p></div>`).join('');
+</script>
+</body>
+</html>

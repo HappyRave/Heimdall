@@ -2,7 +2,10 @@
   import '../app.css';
   import { listen } from '@tauri-apps/api/event';
   import { onMount } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { fly, slide } from 'svelte/transition';
   import { api } from '$lib/api';
+  import { MOTION, justOpened, ms, popup } from '$lib/motion.svelte';
   import { CommandTracker } from '$lib/command-tracker.svelte';
   import Header from '$lib/components/Header.svelte';
   import Icon from '$lib/components/Icon.svelte';
@@ -27,6 +30,28 @@
   let banner = $state<string | null>(null);
   let now = $state(Date.now());
   const tracker = new CommandTracker();
+  let body: HTMLElement;
+
+  // A new page slides in from the side of the tab you moved towards.
+  const ORDER: View[] = ['main', 'map', 'history', 'sensors', 'settings'];
+  let prev: View = 'main';
+  const dir = $derived.by(() => {
+    const d = Math.sign(ORDER.indexOf(view) - ORDER.indexOf(prev)) || 1;
+    prev = view;
+    return d;
+  });
+
+  // The window and its acrylic appear at once; the content settles onto them. The page blanks
+  // itself as the window hides ('hiding'), so the frame Windows shows on reopening is empty,
+  // never the old page.
+  function rise() {
+    popup.openedAt = performance.now();
+    body.style.opacity = '';
+    body.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], {
+      duration: ms(MOTION.open),
+      easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)',
+    });
+  }
 
   const status = $derived(snap?.status ?? null);
   const live = $derived(!!snap?.settings.liveWhileCharging && status?.battery?.charging === 'charging');
@@ -112,7 +137,12 @@
       listen('opened', () => {
         view = 'main';
         now = Date.now();
+        rise();
         if (snap?.signedIn) loadLocation();
+      }),
+      listen('hiding', () => {
+        body.style.opacity = '0';
+        view = 'main';
       }),
       listen<string>('error', (e) => (banner = e.payload)),
     ];
@@ -127,7 +157,7 @@
   });
 </script>
 
-<main>
+<main><div class="body" bind:this={body}>
   {#if snap === null || snap.signedIn === null}
     <div class="page"><p class="note">Connecting to the car…</p></div>
   {:else if !snap.signedIn}
@@ -147,10 +177,12 @@
     </div>
     <div class="page">
     {#if error}
-      <button class="warn err" onclick={() => ((banner = null), (tracker.error = null))} title="Dismiss">
+      <button class="warn err" transition:slide={{ duration: ms(MOTION.fold) }} onclick={() => ((banner = null), (tracker.error = null))} title="Dismiss">
         <Icon name="warn" /><span>{error}</span><Icon name="close" size={14} />
       </button>
     {/if}
+    {#key view}
+    <div class="view" in:fly={{ x: 14 * dir, duration: justOpened() ? 0 : ms(MOTION.tab), easing: cubicOut }}>
     {#if view === 'sensors'}
       <SensorsView {sensors} {tracker} temps={report?.temps ?? []} {location} {now} />
     {:else if view === 'history' && report}
@@ -165,8 +197,10 @@
       <p class="note">Reading the car…</p>
     {/if}
     </div>
+    {/key}
+    </div>
   {/if}
-</main>
+</div></main>
 
 <style>
   /* The window never resizes: header and tabs stay put, the page under them scrolls, and short
@@ -177,6 +211,12 @@
     display: flex;
     flex-direction: column;
     padding-top: 12px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   .top {
     padding: 0 16px;
@@ -191,8 +231,14 @@
     padding: 0 10px 12px 16px;
     scrollbar-gutter: stable;
   }
-  .page > :global(*) {
+  .page > :global(*),
+  .view > :global(*) {
     flex-shrink: 0;
+  }
+  .view {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
   }
   .page::-webkit-scrollbar {
     width: 6px;

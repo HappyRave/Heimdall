@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { cubicOut } from 'svelte/easing';
+  import { Tween } from 'svelte/motion';
+  import { fly } from 'svelte/transition';
   import type { CommandTracker } from '$lib/command-tracker.svelte';
+  import { MOTION, justOpened, ms } from '$lib/motion.svelte';
   import { alerts, chargeLine, windowsLine } from '$lib/format';
   import type { CarLocation, Heat, Settings, Status } from '$lib/types';
   import ClimateTile from './ClimateTile.svelte';
@@ -37,6 +41,24 @@
     tracker.run('climate', 'climate_start', { seats: { fl: h.fl, fr: h.fr, rl: h.rl, rr: h.rr }, wheel: h.wheel });
   }
 
+  // Charge and range count to a new value when a refresh changes them, never just because the
+  // popup or the tab opened.
+  const soc = new Tween(0, { easing: cubicOut });
+  const range = new Tween(0, { easing: cubicOut });
+  let counted = false;
+  $effect.pre(() => {
+    if (!b) return;
+    const duration = counted && !justOpened() ? ms(MOTION.count) : 0;
+    soc.set(b.soc, { duration });
+    range.set(b.range_km, { duration });
+    counted = true;
+  });
+
+  const lockLine = $derived(status.locked === null ? 'Lock' : status.locked ? 'Locked' : 'Unlocked');
+  const lockHint = $derived(tracker.label('lock') ?? (status.locked ? 'Tap to unlock' : 'Tap to lock'));
+  const windowsHint = $derived(tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : windowsLine(status)));
+  const swap = () => ({ y: 4, duration: ms(MOTION.swap), easing: cubicOut });
+
   async function unlock() {
     confirmUnlock = false;
     await tracker.run('lock', 'unlock');
@@ -45,13 +67,13 @@
 
 {#if b}
   <div class="hero">
-    <div class="big">{b.soc}<span>%</span></div>
+    <div class="big">{Math.round(soc.current)}<span>%</span></div>
     <div class="side">
-      <b>{b.range_km} km</b>
+      <b>{Math.round(range.current)} km</b>
       <span class:gold-t={charging}>{#if charging}<Icon name="bolt" size={14} />{/if}{chargeLine(b)}</span>
     </div>
   </div>
-  <LightBar soc={b.soc} target={b.target} {charging} />
+  <LightBar soc={Math.round(soc.current)} target={b.target} {charging} />
 {:else}
   <p class="empty">The car hasn't reported its battery yet.</p>
 {/if}
@@ -89,8 +111,8 @@
       onclick={() => (status.locked ? (confirmUnlock = true) : tracker.run('lock', 'lock'))}
     >
       <Icon name={status.locked === false ? 'unlock' : 'lock'} size={18} />
-      <b>{status.locked === null ? 'Lock' : status.locked ? 'Locked' : 'Unlocked'}</b>
-      <span>{tracker.label('lock') ?? (status.locked ? 'Tap to unlock' : 'Tap to lock')}</span>
+      {#key lockLine}<b in:fly={swap()}>{lockLine}</b>{/key}
+      {#key lockHint}<span in:fly={swap()}>{lockHint}</span>{/key}
     </button>
     <button class="tile" disabled={!!tracker.pending.flash} onclick={() => tracker.run('flash', 'flash')}>
       <Icon name="flash" size={18} /><b>Flash</b>
@@ -103,7 +125,7 @@
       onclick={() => tracker.run('windows', 'close_windows')}
     >
       <Icon name="win" size={18} /><b>Windows</b>
-      <span>{tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : windowsLine(status))}</span>
+      {#key windowsHint}<span in:fly={swap()}>{windowsHint}</span>{/key}
     </button>
   </div>
 {/if}
@@ -170,6 +192,15 @@
   }
   .tile:hover:not(:disabled) {
     background: var(--tile2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile,
+    .tile b {
+      transition:
+        background 260ms,
+        border-color 260ms,
+        color 260ms;
+    }
   }
   .tile:disabled {
     opacity: 1;

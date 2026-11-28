@@ -1,6 +1,8 @@
 <script lang="ts">
   import { climateLine } from '$lib/format';
   import { shownHeat } from '$lib/heat';
+  import { MOTION, ms } from '$lib/motion.svelte';
+  import { slide } from 'svelte/transition';
   import type { Climate, Heat } from '$lib/types';
   import type { CommandTracker } from '$lib/command-tracker.svelte';
   import HeatChip from './HeatChip.svelte';
@@ -49,10 +51,10 @@
     <HeatChip label="Left" level={shown.fl} disabled={active} onclick={() => cycle('fl')} />
     <HeatChip label="Right" level={shown.fr} disabled={active} onclick={() => cycle('fr')} />
     <HeatChip label="Wheel" icon="wheel" level={shown.wheel} disabled={active} onclick={() => cycle('wheel')} />
-    <button class="chip more" onclick={onrear} title="Rear seats and timer" aria-label="Rear seats and timer"><Icon name={rearOpen ? 'up' : 'down'} size={14} /></button>
+    <button class="chip more" class:open={rearOpen} onclick={onrear} title="Rear seats and timer" aria-label="Rear seats and timer"><Icon name="down" size={14} /></button>
   </div>
   {#if rearOpen}
-    <div class="more">
+    <div class="more" transition:slide={{ duration: ms(MOTION.fold) }}>
       <div class="chips rear">
         <HeatChip label="Rear left" level={shown.rl} disabled={active} onclick={() => cycle('rl')} />
         <HeatChip label="Rear right" level={shown.rr} disabled={active} onclick={() => cycle('rr')} />
@@ -124,6 +126,20 @@
     width: 26px;
     padding: 0;
     justify-content: center;
+  }
+  .chip.more.open :global(svg) {
+    transform: rotate(180deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .chip.more :global(svg) {
+      transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .tile {
+      transition:
+        background 260ms,
+        border-color 260ms,
+        color 260ms;
+    }
   }
   .dots {
     display: inline-flex;

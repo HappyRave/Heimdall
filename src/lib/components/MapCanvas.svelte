@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { api } from '$lib/api';
   import { ago } from '$lib/format';
@@ -53,7 +54,7 @@
   const pending = new Set<string>();
   let loading = $state(0);
   let failed = $state<string | null>(null);
-  let view = $state<View | null>(null);
+  let view = $state<View | null>(untrack(() => ({ lat: location.lat, lon: location.lon, zoom: HOME_ZOOM })));
   let shownZoom = $state(tileZoom(HOME_ZOOM));
   let drag = $state<{ x: number; y: number; from: View } | null>(null);
   let svg = $state<SVGSVGElement>();
@@ -64,9 +65,13 @@
   const car = $derived<MapPoint>([lat, lon]);
   const world = $derived(worldPlacer(car));
 
+  let placed = untrack(() => `${lat},${lon}`);
   $effect(() => {
+    const at = `${lat},${lon}`;
+    if (at === placed) return;
+    placed = at;
     tiles.clear();
-    view = { lat: car[0], lon: car[1], zoom: HOME_ZOOM };
+    view = { lat, lon, zoom: HOME_ZOOM };
   });
 
   function toPaths(d: MapData, z: number, place: (p: MapPoint) => [number, number]): TilePaths {
@@ -82,6 +87,16 @@
       names: d.names,
     };
   }
+
+  // Tiles read before are drawn in the very first frame, so a map reopened on the same spot
+  // doesn't fade in again.
+  untrack(() => {
+    if (!view) return;
+    for (const t of tilesForView(view, SIZE)) {
+      const known = read.get(`${t.z}/${t.x}/${t.y}`);
+      if (known) tiles.set(`${t.z}/${t.x}/${t.y}`, toPaths(known, t.z, world));
+    }
+  });
 
   // Fetches the tiles the view needs; each tile is asked for once, then kept for this visit.
   $effect(() => {
@@ -203,6 +218,7 @@
         <stop offset="1" stop-color="var(--m-gold)" stop-opacity="0" />
       </radialGradient>
     </defs>
+    <g class="streets" class:empty={shown.length === 0}>
     <g {transform}>
       {#each AREAS as layer}<path d={joined(layer)} class={layer} fill-rule="evenodd" />{/each}
       {#each ROADS as [layer, width]}
@@ -218,6 +234,7 @@
       <path id="street{i}" d={l.d} fill="none" />
       <text class="label"><textPath href="#street{i}" startOffset="50%" text-anchor="middle">{l.name}</textPath></text>
     {/each}
+    </g>
     <g transform="translate({pin[0]} {pin[1]})">
       {#if hasHeading(location)}
         <path d="M0 0 L {coneTip(-1)} A 46 46 0 0 1 {coneTip(1)} Z" fill="url(#cone)" transform="rotate({location.heading})" />
@@ -287,6 +304,14 @@
   }
   .strip svg {
     cursor: pointer;
+  }
+  .streets.empty {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .streets {
+      transition: opacity 320ms ease-out;
+    }
   }
   .park {
     fill: var(--m-park);

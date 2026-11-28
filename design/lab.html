@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <title>Heimdall · design lab</title>
 <style>
-:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; }
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif;
+  --ease-out: cubic-bezier(.1, .9, .2, 1); --ease: cubic-bezier(.2, .8, .2, 1); }
 * { box-sizing: border-box; margin: 0; }
-body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 24px 80px; max-width: 1900px; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.4 var(--ui); padding: 32px 24px 80px; max-width: 1500px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 a { color: #d6a14b; }
 h1 { font: 300 30px var(--disp); }
 .meta { color: #9b9da2; margin: 4px 0 20px; }
@@ -16,56 +18,214 @@ h1 { font: 300 30px var(--disp); }
 .tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
 .box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; max-width: 1100px; }
 .box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
-.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
-.box p { color: #9b9da2; margin-top: 8px; }
-.stage { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; padding: 20px; border-radius: 14px; background: #2b3a4a linear-gradient(135deg, #34485c, #1d2630); margin: 8px 0 24px; }
-.card { width: 340px; }
-.vh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.12); }
-.vh h2 { font: 400 18px var(--disp); }
-.win { width: 340px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
-.win img { display: block; width: 340px; height: 580px; }
-.idea { color: #c9cbd0; margin-top: 10px; font-size: 12px; }
-.idea b { color: #ecebe7; font-weight: 600; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; } .box p { color: #9b9da2; margin-top: 8px; }
+section { margin: 34px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.09); }
+.vh h2 { font: 400 22px var(--disp); }
+.vh .replay { margin-left: 8px; font-size: 12px; color: #d6a14b; }
+.idea { color: #9b9da2; margin: 6px 0 12px; max-width: 980px; }
+/* A stand-in desktop behind the popups, so the translucent background reads like acrylic. */
+.stage { display: flex; gap: 28px; flex-wrap: wrap; padding: 22px 26px; border-radius: 14px; background: radial-gradient(circle at 20% 30%, #6d2f8f, transparent 55%), radial-gradient(circle at 80% 70%, #2c3f8f, transparent 50%), #1a1030; }
+.cap { font-size: 11px; margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+
+.pop { --tx: #ecebe7; --tx2: #9b9da2; --tx3: #6b6e74; --line: rgba(255,255,255,.08); --tile: rgba(255,255,255,.05); --tile2: rgba(255,255,255,.1); --gold: #d6a14b; --ok: #58c27d; --seg: rgba(255,255,255,.08); --segon: #f4f0e7;
+  width: 340px; height: 300px; color: var(--tx); background: rgba(20,21,24,.62); backdrop-filter: blur(30px) saturate(1.4); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.5); padding: 12px 16px; overflow: hidden; position: relative; }
+.pop.hidden { visibility: hidden; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hd { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); }
+.hd .car { color: var(--tx); font-weight: 600; } .hd .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); } .hd .upd { margin-left: auto; }
+.ib { width: 26px; height: 26px; display: grid; place-items: center; color: var(--tx2); }
+.tabs { display: flex; background: var(--tile); border-radius: 7px; padding: 2px; margin-top: 10px; position: relative; }
+.tabs b { flex: 1; position: relative; z-index: 1; text-align: center; padding: 5px 0; font-size: 12px; font-weight: 600; color: var(--tx2); display: flex; align-items: center; justify-content: center; gap: 5px; transition: color 200ms; }
+.tabs b.on { color: var(--tx); } .tabs svg.i { width: 14px; height: 14px; }
+.tabs .pill { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 4); border-radius: 5px; background: var(--tile2); }
+.glide .pill { transition: transform 240ms var(--ease); }
+.hero { display: flex; align-items: flex-end; margin-top: 12px; }
+.big { font: 200 64px/1 var(--num); letter-spacing: -2px; } .big span { font-size: 22px; color: var(--tx2); margin-left: 2px; }
+.side { margin-left: auto; text-align: right; } .side b { display: block; font: 600 19px var(--num); } .side span { font-size: 12px; color: var(--tx2); }
+.lbar { display: flex; gap: 2px; height: 12px; margin-top: 10px; padding-left: 5px; }
+.lbar i { width: 4px; flex: none; border-radius: 1px; background: var(--seg); }
+.lbar i.on { background: var(--segon); box-shadow: 0 0 6px rgba(255,244,222,.5); }
+.fill .lbar i.on { animation: seg 160ms ease-out both; }
+@keyframes seg { from { background: var(--seg); box-shadow: none; } }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+.tile { background: var(--tile); border: 1px solid transparent; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-height: 76px; text-align: left; }
+.tile svg.i { color: var(--tx2); width: 18px; height: 18px; margin-bottom: 8px; }
+.tile b { font-size: 13px; } .tile span { font-size: 11px; color: var(--tx2); }
+.tile.alert { background: rgba(255,79,69,.12); border-color: rgba(255,79,69,.3); } .tile.alert svg.i { color: #ff8a82; }
+.ease .tile { transition: background 260ms, border-color 260ms; } .ease .tile svg.i { transition: color 260ms; }
+.ease .tile .swap { animation: swap 260ms var(--ease) both; }
+@keyframes swap { from { opacity: 0; transform: translateY(4px); } }
+.body { margin-top: 0; }
+.rise .body { animation: rise 280ms var(--ease-out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.in-r { animation: in-r 220ms var(--ease) both; } .in-l { animation: in-l 220ms var(--ease) both; }
+@keyframes in-r { from { opacity: 0; transform: translateX(14px); } } @keyframes in-l { from { opacity: 0; transform: translateX(-14px); } }
+.climate { background: var(--tile); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+.climate .row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx2); }
+.climate .row b { color: var(--tx); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 13px; background: var(--tile); font-size: 12px; color: var(--tx2); margin: 8px 4px 0 0; }
+.more { margin-left: auto; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: var(--tile); color: var(--tx2); }
+.more svg.i { transition: transform 240ms var(--ease); } .opened .more svg.i { transform: rotate(180deg); }
+.fold { display: grid; grid-template-rows: 0fr; }
+.fold > div { overflow: hidden; }
+.opened .fold { grid-template-rows: 1fr; }
+.slide .fold { transition: grid-template-rows 240ms var(--ease); } .slide .fold > div { transition: opacity 200ms; opacity: 0; } .slide.opened .fold > div { opacity: 1; }
+.warn { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255,79,69,.12); color: #ff8a82; margin-top: 10px; }
+.map { position: relative; height: 128px; border-radius: 8px; overflow: hidden; margin-top: 12px; background: #1c1e21; }
+.map .streets { position: absolute; inset: 0; }
+.fadein .map .streets { transition: opacity 320ms ease-out; }
+.map .streets.off { opacity: 0; }
+.map .badge { position: absolute; left: 8px; top: 8px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1c1e21; border: 1px solid var(--line); color: var(--tx2); }
+.panel { height: 214px; }
+.ph { border-radius: 8px; background: var(--tile); }
+.bars { display: flex; align-items: flex-end; gap: 10px; height: 90px; padding: 10px; margin-top: 12px; border-radius: 8px; background: var(--tile); }
+.bars i { flex: 1; border-radius: 3px; background: var(--tile2); } .bars i:last-child { background: var(--gold); }
 </style>
 </head>
 <body>
 <h1>Heimdall — design lab</h1>
-<div class="meta">Round 6 · 2026-11-28 · filling the Car tab · <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a> · <a href="round5.html">Round 5</a><br>
+<div class="meta">Round 7 · 2026-11-28 · animations · <a href="round1.html">1</a> · <a href="round2.html">2</a> · <a href="round3.html">3</a> · <a href="round4.html">4</a> · <a href="round5.html">5</a> · <a href="round6.html">6</a><br>
 <span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
 
 <div class="box">
   <h3>Where this round starts</h3>
   <ul>
-    <li><span class="tag dec">decided</span> 2026-11-28 · Round 5: fixed 580 px popup, short pages stretch (<q>F2 · 580 stretched</q>).</li>
-    <li><span class="tag dec">decided</span> 2026-11-28 · Charge limit off the Car tab, to Sensors, 40–100 % in steps of 10 (<q>I think the charge limit shouldn't be on the main view, or at least not that easily accessible</q>).</li>
-    <li><span class="tag dec">decided</span> 2026-11-28 · Brief: <q>I think the main view is a bit too empty, how could fill that better?</q> — about 150 px sit empty above the footer.</li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Brief: <q>Is it possible to bring in some nice smooth animations and transitions without upsetting acrylic too much?</q> — then <q>yes go ahead</q> to a round of them.</li>
+    <li><span class="tag dec">decided</span> 2026-11-28 · Round 5: the window never resizes while open, so acrylic only ever sees content move inside it.</li>
+    <li><span class="tag pick">Claude's pick</span> for every animation: only <code>transform</code> and <code>opacity</code> (plus one height fold in A6), no <code>backdrop-filter</code> in the app, and all of it off when Windows' "Animation effects" is off.</li>
   </ul>
-  <p><span class="tag ph">placeholder</span> Screens are the real UI with sample data (Mako, 75 %, idle, rear seats closed), dark theme, solid background instead of acrylic. The new parts are drawn into it, not built: G1's map is a hand-drawn stand-in for the real drawn map, and G2/G4's numbers are samples.</p>
+  <p><span class="tag ph">placeholder</span> These are drawn popups, not the app: same sizes and colours, cropped to 300 px. The blur behind them stands in for acrylic and only exists on this page. Every demo loops; click its title to replay. Durations are first guesses (150–320 ms).</p>
 </div>
 
-<div class="stage" id="variants"></div>
+<div id="demos"></div>
 
 <div class="box">
   <h3>Open questions</h3>
   <ol>
-    <li style="margin-left:18px"><span class="tag dec">decided</span> 2026-11-28 · Round 6 verdict: <q>G1 · Parked here</q>. G2, G3, G4 not chosen.</li>
-    <li style="margin-left:18px"><span class="tag open">open</span> With the rear seats open, the space shrinks by about 80 px. Should the new block then push the Car tab into scrolling (Claude's pick: yes, the block goes below the fold — the controls stay put), or hide?</li>
+    <li style="margin-left:18px"><span class="tag dec">decided</span> 2026-11-28 · Round 7 verdict: <q>your picks, A4 only on refresh</q> — A1, A2, A3, A5, A6, A7, and A4 only when a refresh changes the numbers, never on opening.</li>
+    <li style="margin-left:18px"><span class="tag open">open</span> Speed: not answered; built at the durations shown here.</li>
   </ol>
 </div>
 
 <script>
-const V = [
-  ['now', 'Today', null, 'For reference: the Car tab as it is now.'],
-  ['g1', 'G1 · Parked here', true, '<b>A strip of the drawn map</b> around the car, with "Parked 3 h ago". Tapping it opens the Map tab. Answers the most common glance question that the tab doesn\'t yet answer — where is it? — and reuses the drawn map. Costs a map read when the popup opens (cached on disk per parking spot).'],
-  ['g2', 'G2 · At a glance', false, '<b>Three small readouts</b>: cabin temperature, average use, energy this week with a 7-day spark. All data the app already has. Fills the space with numbers; useful, but none of them is something you open the popup for.'],
-  ['g3', 'G3 · Roomier', false, '<b>No new content</b>: bigger charge number, taller light bar, taller climate card and tiles. Calmest option, keeps the tab about the car\'s controls. Reads more like a phone screen; the tiles get empty space inside instead.'],
-  ['g4', 'G4 · Next up', false, '<b>What happens next</b>: the next climate timer, the charge timer, and the last charge. Brings the timer out from behind the expand arrow. Duplicates the timer row when the rear seats are open.'],
+const I = {
+  car: '<path d="M4 16v-3.5l2-5h12l2 5V16z"/><path d="M4 12.5h16M7 16v2M17 16v2"/>',
+  map: '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  gauge: '<path d="M6.3 18.2a8 8 0 1 1 11.4 0"/><path d="M12 12.5l3.2-3.2"/><circle cx="12" cy="12.5" r="1.3"/>',
+  refresh: '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  sliders: '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
+  flash: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  win: '<path d="M5 18V9.5L9.5 5H19v13z"/><path d="M12 15.5V10M9.8 12l2.2-2.2 2.2 2.2"/>',
+  fan: '<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4C11.5 6 13 3.8 15.2 4.3s1.6 4-3.2 6.1M13.6 12c4.4-.5 6.6 1 6.1 3.2s-4 1.6-6.1-3.2M12 13.6c.5 4.4-1 6.6-3.2 6.1s-1.6-4 3.2-6.1M10.4 12C6 12.5 3.8 11 4.3 8.8s4-1.6 6.1 3.2"/>',
+  seat: '<path d="M8 4h3l1.5 9H18a1.5 1.5 0 0 1 1.5 1.5V16H9.5z"/><path d="M10 16l-1 4M17.5 16l1 4"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+  warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+const TABS = [['car', 'Car'], ['map', 'Map'], ['chart', 'History'], ['gauge', 'Sensors']];
+const hd = '<div class="hd"><span class="dot"></span><span class="car">Mako</span><span class="upd">3 min ago</span><span class="ib">' + ic('refresh') + '</span><span class="ib">' + ic('sliders') + '</span></div>';
+const tabs = on => `<div class="tabs"><span class="pill" style="transform:translateX(${on * 100}%)"></span>${TABS.map(([i, l], k) => `<b class="${k === on ? 'on' : ''}">${ic(i)}${l}</b>`).join('')}</div>`;
+const lbar = soc => `<div class="lbar">${Array.from({ length: 50 }, (_, k) => `<i class="${k < Math.round(soc / 2) ? 'on' : ''}" style="animation-delay:${k * 7}ms"></i>`).join('')}</div>`;
+const hero = soc => `<div class="hero"><div class="big"><b class="soc" style="font-weight:200">${soc}</b><span>%</span></div><div class="side"><b><span class="km" style="font:inherit;color:inherit;margin:0">${Math.round(soc * 3.6)}</span> km</b><span>Not plugged in</span></div></div>`;
+const tile = (icon, b, s, alert) => `<div class="tile${alert ? ' alert' : ''}">${ic(icon)}<b>${b}</b><span>${s}</span></div>`;
+const tilesRow = locked => `<div class="grid"><div class="tile lock${locked ? '' : ' alert'}">${ic(locked ? 'lock' : 'unlock')}<b class="swap">${locked ? 'Locked' : 'Unlocked'}</b><span class="swap">${locked ? 'Tap to unlock' : 'Tap to lock'}</span></div>${tile('flash', 'Flash', 'Find the car')}${tile('win', 'Windows', 'All closed')}</div>`;
+const carBody = soc => hero(soc) + lbar(soc) + tilesRow(true);
+const streets = `<svg class="streets" viewBox="0 0 308 128" preserveAspectRatio="xMidYMid slice"><path d="M188 0h120v52c-30 6-62 2-92-12-14-7-24-20-28-40z" fill="#1f2823"/><path d="M232 18c16-6 40 0 46 14s-10 22-30 20-30-24-16-34z" fill="#16222d"/><g fill="#24272b"><rect x="18" y="12" width="40" height="22" rx="2"/><rect x="66" y="12" width="34" height="22" rx="2"/><rect x="18" y="84" width="58" height="30" rx="2"/><rect x="118" y="86" width="44" height="28" rx="2"/><rect x="200" y="84" width="40" height="30" rx="2"/><rect x="250" y="86" width="50" height="28" rx="2"/></g><g fill="none" stroke-linecap="round"><path d="M0 74h308" stroke="#565b63" stroke-width="6.5"/><path d="M108 0v128M186 54v74M0 44h108" stroke="#41454c" stroke-width="4.2"/></g></svg>`;
+const mapStrip = `<div class="map">${streets}<svg viewBox="0 0 308 128" style="position:absolute;inset:0"><circle cx="154" cy="74" r="13" fill="#d6a14b" opacity=".16"/><circle cx="154" cy="74" r="6" fill="#d6a14b" stroke="#1c1e21" stroke-width="2.5"/></svg><span class="badge">Parked 3 h ago</span></div>`;
+const panels = [carBody(75), `<div class="ph" style="height:150px;margin-top:12px"></div><div style="display:flex;gap:6px;margin-top:8px"><div class="ph" style="flex:1;height:30px"></div><div class="ph" style="flex:1;height:30px"></div></div>`, `<div class="bars">${[40, 0, 60, 30, 0, 75, 20].map(h => `<i style="height:${Math.max(2, h)}%"></i>`).join('')}</div><div class="ph" style="height:52px;margin-top:8px"></div>`, `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px">${'<div class="ph" style="height:44px"></div>'.repeat(6)}</div>`];
+const climate = `<div class="climate"><div class="row">${ic('fan')}<div><b>Climate</b><br>Off · runs at 22°</div><button class="more">${ic('down')}</button></div><div>${['Left', 'Right', 'Wheel'].map(s => `<span class="chip">${ic('seat')}${s}</span>`).join('')}</div><div class="fold"><div><span class="chip">${ic('seat')}Rear left</span><span class="chip">${ic('seat')}Rear right</span></div></div></div>`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const restart = el => { const c = el.className; el.className = ''; void el.offsetWidth; el.className = c; };
+
+// Each demo: [label, title, pick, idea, html(proposed), run(el, proposed)]
+const D = [
+  ['A1', 'Popup opens', true, 'The window and its acrylic appear at once, as now; the content rises 10 px and fades in over 280 ms, the way Windows 11 flyouts settle. Nothing about the window moves.',
+    () => `<div class="body">${hd}${tabs(0)}${carBody(75)}</div>`,
+    async (el, on) => { el.classList.add('hidden'); el.classList.toggle('rise', on); await wait(500); el.classList.remove('hidden'); if (on) restart(el); }],
+  ['A2', 'Tab switch', true, 'The highlight glides to the new tab, and the new page fades in with a 14 px nudge from the side you moved towards. The old page goes at once, so nothing overlaps.',
+    () => `${hd}<div class="tabhost">${tabs(0)}</div><div class="panel"></div>`,
+    async (el, on) => {
+      el.classList.toggle('glide', on);
+      let cur = 0;
+      const show = (k, from) => { const p = el.querySelector('.panel'); p.innerHTML = panels[k]; if (on) { p.className = 'panel ' + (k > from ? 'in-r' : 'in-l'); restart(p); } };
+      show(0, 0);
+      for (const k of [1, 2, 3, 0]) {
+        await wait(900);
+        el.querySelector('.pill').style.transform = `translateX(${k * 100}%)`;
+        el.querySelectorAll('.tabs b').forEach((b, j) => b.classList.toggle('on', j === k));
+        show(k, cur); cur = k;
+      }
+    }],
+  ['A3', 'Light bar fills', true, 'When the popup opens, the segments light up left to right to the charge level, 7 ms apart (about 260 ms to 75 %). Echoes the car\'s own light bar waking up.',
+    () => `${hd}${tabs(0)}${carBody(75)}`,
+    async (el, on) => { el.classList.toggle('fill', on); if (on) restart(el.querySelector('.lbar')); }],
+  ['A4', 'Numbers count', false, 'After a refresh, the charge and range count to their new values over 600 ms, and the new segments light up. Fun after a refresh; could feel showy if it also plays on every open.',
+    () => `${hd}${tabs(0)}${carBody(72)}`,
+    async (el, on) => {
+      el.querySelector('.soc').textContent = 72; el.querySelector('.km').textContent = 259;
+      el.querySelector('.lbar').outerHTML = lbar(72);
+      await wait(600);
+      el.querySelector('.lbar').outerHTML = lbar(75);
+      el.classList.toggle('fill', on);
+      if (!on) { el.querySelector('.soc').textContent = 75; el.querySelector('.km').textContent = 270; return; }
+      el.querySelectorAll('.lbar i').forEach((s, k) => { s.style.animationDelay = `${Math.max(0, k - 36) * 40}ms`; if (k < 36) s.style.animation = 'none'; });
+      const t0 = performance.now();
+      const step = t => { const p = Math.min(1, (t - t0) / 600), e = 1 - (1 - p) ** 3; el.querySelector('.soc').textContent = Math.round(72 + 3 * e); el.querySelector('.km').textContent = Math.round(259 + 11 * e); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }],
+  ['A5', 'Tiles change state', true, 'When the car reports a change (here: unlocked), the tile eases into its new colour and the new text slides up 4 px, instead of snapping.',
+    () => `${hd}${tabs(0)}${hero(75)}${lbar(75)}${tilesRow(true)}`,
+    async (el, on) => {
+      el.classList.toggle('ease', on);
+      for (const locked of [false, true]) {
+        await wait(1100);
+        const t = el.querySelector('.tile.lock');
+        t.classList.toggle('alert', !locked);
+        t.querySelector('svg').outerHTML = ic(locked ? 'lock' : 'unlock');
+        t.querySelector('b').textContent = locked ? 'Locked' : 'Unlocked';
+        t.querySelector('span').textContent = locked ? 'Tap to unlock' : 'Tap to lock';
+        if (on) t.querySelectorAll('.swap').forEach(restart);
+      }
+    }],
+  ['A6', 'Expand and banners', true, 'The rear seats row folds open over 240 ms and the arrow turns, instead of popping in. Error banners would open the same way. This is the one height animation: it moves the tiles below, which is cheap at this size.',
+    () => `${hd}${tabs(0)}${climate}${tilesRow(true)}`,
+    async (el, on) => {
+      el.classList.toggle('slide', on);
+      await wait(700); el.classList.add('opened');
+      await wait(1400); el.classList.remove('opened');
+    }],
+  ['A7', 'Map arrives', true, 'The parked dot shows at once; when the streets arrive they fade in over 320 ms instead of appearing in one frame.',
+    () => `${hd}${tabs(0)}${tilesRow(true)}${mapStrip}`,
+    async (el, on) => {
+      el.classList.toggle('fadein', on);
+      const s = el.querySelector('.streets');
+      s.style.transition = 'none'; s.classList.add('off'); void s.offsetWidth; s.style.transition = '';
+      await wait(700); s.classList.remove('off');
+    }],
 ];
-document.getElementById('variants').innerHTML = V.map(([f, name, pick, idea]) => `<div class="card">
-  <div class="vh">${f === 'now' ? '' : `<span class="lab">${f.toUpperCase()}</span>`}<h2>${name.replace(/^G\d · /, '')}</h2>${pick === null ? '' : pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}</div>
-  <div class="win"><img src="round6/${f}.jpg" alt="${name}"></div>
-  <p class="idea">${idea}</p></div>`).join('');
+
+document.getElementById('demos').innerHTML = D.map(([lab, title, pick, idea]) => `<section id="${lab}">
+  <div class="vh"><span class="lab">${lab}</span><h2>${title}</h2>${pick ? '<span class="tag pick">Claude\'s pick</span>' : '<span class="tag prop">proposal</span>'}<button class="replay" data-lab="${lab}">Replay ↻</button></div>
+  <p class="idea">${idea}</p>
+  <div class="stage"><div><div class="cap">Now</div><div class="pop now"></div></div><div><div class="cap">Proposed</div><div class="pop new"></div></div></div></section>`).join('');
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function play(lab) {
+  const [, , , , html, run] = D.find(d => d[0] === lab);
+  const sec = document.getElementById(lab);
+  // Fresh nodes each time, so a run still going from the last play only changes detached copies.
+  const fresh = cls => { const old = sec.querySelector('.pop.' + cls), el = document.createElement('div'); el.className = 'pop ' + cls; el.innerHTML = html(); old.replaceWith(el); return el; };
+  const now = fresh('now'), neu = fresh('new');
+  await Promise.all([run(now, false), run(neu, !reduced)]);
+}
+document.addEventListener('click', e => { const b = e.target.closest('.replay'); if (b) play(b.dataset.lab); });
+// Loop every demo, a few seconds apart.
+D.forEach(([lab], i) => { const loop = async () => { await play(lab); await wait(1800); loop(); }; setTimeout(loop, i * 150); });
 </script>
 </body>
 </html>
