@@ -14,29 +14,34 @@
   const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   let timers = $state<ClimateTimer[] | null>(null);
-  let failed = $state(false);
+  let failed = $state<string | null>(null);
   let draft = $state<{ time: string; days: number[] } | null>(null);
+  let reload: ReturnType<typeof setTimeout> | undefined;
 
   const timer = $derived(timers?.slice().sort((a, b) => a.index - b.index)[0] ?? null);
-  const busy = $derived(tracker.label('timer'));
+  const busy = $derived(tracker.label('climateTimer'));
 
   async function load() {
     try {
       timers = await api.climateTimers();
-      failed = false;
-    } catch {
-      failed = true;
+      failed = null;
+    } catch (e) {
+      failed = String(e);
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    load();
+    return () => clearTimeout(reload);
+  });
 
   async function send(next: ClimateTimer | null, cmd: 'set_climate_timer' | 'delete_climate_timer', args: Record<string, unknown>) {
-    if (await tracker.run('timer', cmd, args)) {
+    if (await tracker.run('climateTimer', cmd, args)) {
       const rest = (timers ?? []).filter((t) => t.id !== (next ?? timer)?.id);
       timers = next ? [next, ...rest] : rest;
       draft = null;
-      setTimeout(load, RELOAD_MS);
+      clearTimeout(reload);
+      reload = setTimeout(load, RELOAD_MS);
     }
   }
 
@@ -60,7 +65,7 @@
 {#if draft}
   <div class="tmr editing">
     <Icon name="clock" size={15} />
-    <input type="time" bind:value={draft.time} />
+    <input class="field" type="time" bind:value={draft.time} />
     <div class="days">
       {#each DAYS as label, i}<button class:on={draft.days.includes(i + 1)} onclick={() => flip(i + 1)}>{label}</button>{/each}
     </div>
@@ -74,13 +79,13 @@
 {:else}
   <div class="tmr">
     <Icon name="clock" size={15} />
-    {#if timers === null && !failed}
+    {#if timers === null && failed === null}
       <span class="t">Reading climate timers…</span>
     {:else if timer}
       <button class="t" onclick={edit}><b>Ready at {hhmm(timer.hour, timer.minute)}</b>{busy ?? weekdaysLabel(timer.weekdays)}</button>
-      <Toggle on={timer.active} disabled={!!busy} onchange={toggle} />
-    {:else if failed}
-      <span class="t">Climate timers unavailable</span>
+      <Toggle label="Climate timer" on={timer.active} disabled={!!busy} onchange={toggle} />
+    {:else if failed !== null}
+      <span class="t" title={failed}>Climate timers unavailable</span>
     {:else}
       <button class="t" onclick={edit}>No climate timer · <u>add one</u></button>
     {/if}
@@ -121,9 +126,7 @@
   }
   input {
     font: 400 16px var(--num);
-    background: var(--tile);
-    border: 1px solid var(--gold);
-    border-radius: 6px;
+    border-color: var(--gold);
     padding: 1px 6px;
   }
   .days {

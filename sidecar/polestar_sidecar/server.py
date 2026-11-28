@@ -32,7 +32,13 @@ class Server:
         self._out.flush()
 
     async def handle(self, line: str) -> dict:
-        request = json.loads(line)
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError as e:
+            log.error("Unreadable request %r: %s", line, e)
+            return {"id": None, "ok": False, "error": f"Unreadable request: {e}"}
+        if not isinstance(request, dict):
+            return {"id": None, "ok": False, "error": "A request must be a JSON object"}
         rid, cmd, args = request.get("id"), request.get("cmd"), request.get("args") or {}
         if cmd not in COMMANDS:
             return {"id": rid, "ok": False, "error": f"Unknown command {cmd!r}"}
@@ -45,7 +51,13 @@ class Server:
             return {"id": rid, "ok": False, "error": f"{type(e).__name__}: {e}"}
 
     async def _serve(self, line: str) -> None:
-        self._write(await self.handle(line))
+        reply = await self.handle(line)
+        try:
+            self._write(reply)
+        except (TypeError, ValueError) as e:
+            # The answer can't be sent as JSON; still answer, or the app would wait for nothing.
+            log.exception("Can't send the answer to request %s", reply.get("id"))
+            self._write({"id": reply.get("id"), "ok": False, "error": f"Unsendable answer: {e}"})
 
     async def run(self, stdin: TextIO = sys.stdin) -> None:
         while line := await asyncio.to_thread(stdin.readline):
@@ -54,5 +66,6 @@ class Server:
             task = asyncio.create_task(self._serve(line))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
+        # The app closed the pipe: it is quitting.
         await asyncio.gather(*self._tasks)
-        await self.service.live(False)
+        await self.service.close()

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
+
   let {
     label,
     value,
@@ -19,9 +21,28 @@
     commit: (v: number) => void;
   } = $props();
 
+  // Arrow keys change the value one step per press; the car gets it once the presses stop.
+  const KEY_SETTLE_MS = 600;
+
   let draft = $state<number | null>(null);
+  let byKey = false;
+  let settle: ReturnType<typeof setTimeout> | undefined;
   const shown = $derived(draft ?? value);
   const pct = $derived(((shown - min) / (max - min)) * 100);
+
+  function send(v: number) {
+    draft = null;
+    if (v !== value) commit(v);
+  }
+
+  function onchange(e: Event & { currentTarget: HTMLInputElement }) {
+    const v = Number(e.currentTarget.value);
+    clearTimeout(settle);
+    if (byKey) settle = setTimeout(() => send(v), KEY_SETTLE_MS);
+    else send(v);
+  }
+
+  onDestroy(() => clearTimeout(settle));
 </script>
 
 <div class="row">
@@ -35,11 +56,9 @@
       {disabled}
       value={shown}
       oninput={(e) => (draft = Number(e.currentTarget.value))}
-      onchange={(e) => {
-        const v = Number(e.currentTarget.value);
-        draft = null;
-        if (v !== value) commit(v);
-      }}
+      onkeydown={() => (byKey = true)}
+      onpointerdown={() => (byKey = false)}
+      {onchange}
     />
   </div>
   <span class="v">{shown}{unit}</span>

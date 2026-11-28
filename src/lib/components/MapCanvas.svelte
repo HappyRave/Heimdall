@@ -1,8 +1,16 @@
 <script lang="ts" module>
   import type { MapData } from '$lib/types';
 
-  // Tiles already read, shared by every map so a newly opened one draws at once.
+  // Tiles already read, shared by every map so a newly opened one draws at once. Kept to the most
+  // recently used, since the app runs for days while the car moves.
   const read = new Map<string, MapData>();
+  const READ_CAP = 64;
+
+  function remember(key: string, d: MapData) {
+    read.delete(key);
+    read.set(key, d);
+    if (read.size > READ_CAP) read.delete(read.keys().next().value as string);
+  }
 </script>
 
 <script lang="ts">
@@ -88,42 +96,53 @@
     };
   }
 
-  // Tiles read before are drawn in the very first frame, so a map reopened on the same spot
-  // doesn't fade in again.
-  untrack(() => {
-    if (!view) return;
-    for (const t of tilesForView(view, SIZE)) {
-      const known = read.get(`${t.z}/${t.x}/${t.y}`);
-      if (known) tiles.set(`${t.z}/${t.x}/${t.y}`, toPaths(known, t.z, world));
-    }
-  });
-
-  // Fetches the tiles the view needs; each tile is asked for once, then kept for this visit.
-  $effect(() => {
-    if (!view) return;
-    const place = world;
-    for (const t of tilesForView(view, SIZE)) {
+  /** Draws the tiles `v` needs that were read before; returns the ones still to fetch. */
+  function useKnown(v: View, size: { width: number; height: number }, place: (p: MapPoint) => [number, number]) {
+    const missing = [];
+    for (const t of tilesForView(v, size)) {
       const key = `${t.z}/${t.x}/${t.y}`;
       if (tiles.has(key) || pending.has(key)) continue;
       const known = read.get(key);
       if (known) {
+        remember(key, known);
         tiles.set(key, toPaths(known, t.z, place));
-        continue;
+      } else {
+        missing.push({ ...t, key });
       }
-      pending.add(key);
-      loading++;
-      api.mapTile(t.z, t.x, t.y).then(
-        (d) => {
-          read.set(key, d);
-          if (world === place) tiles.set(key, toPaths(d, t.z, place));
-          failed = null;
-        },
-        (e) => (failed = String(e)),
-      ).finally(() => {
-        pending.delete(key);
-        loading--;
-      });
     }
+    return missing;
+  }
+
+  // Tiles read before are drawn in the very first frame, so a map reopened on the same spot
+  // doesn't fade in again.
+  untrack(() => view && useKnown(view, SIZE, world));
+
+  // Fetches the tiles the view needs; each tile is asked for once, then kept for this visit.
+  $effect(() => {
+    if (!view) return;
+    const [v, size, place] = [view, SIZE, world];
+    // Only the view, size and car position decide what to fetch; the bookkeeping below must
+    // not make this run again.
+    untrack(() => {
+      for (const t of useKnown(v, size, place)) {
+        pending.add(t.key);
+        loading++;
+        api
+          .mapTile(t.z, t.x, t.y)
+          .then(
+            (d) => {
+              remember(t.key, d);
+              if (world === place) tiles.set(t.key, toPaths(d, t.z, place));
+              failed = null;
+            },
+            (e) => (failed = String(e)),
+          )
+          .finally(() => {
+            pending.delete(t.key);
+            loading--;
+          });
+      }
+    });
   });
 
   // Keeps showing the previous tile zoom until at least one tile of the new one has arrived.
@@ -203,10 +222,7 @@
     class:dragging={!!drag}
     {onpointerdown}
     {onpointermove}
-    onpointerup={() => {
-      drag = null;
-      onopen?.();
-    }}
+    onpointerup={() => (drag = null)}
     onpointercancel={() => (drag = null)}
     {ondblclick}
     role="img"
@@ -253,6 +269,9 @@
     <button class="recentre" title="Back to the car" aria-label="Back to the car" onclick={recentre}><Icon name="locate" size={15} /></button>
   {/if}
   <span class="attr">© OpenMapTiles · Data from OpenStreetMap</span>
+  {#if onopen}
+    <button class="open" onclick={onopen} aria-label="Open the map"></button>
+  {/if}
 </div>
 
 <style>
@@ -302,16 +321,20 @@
   svg.dragging {
     cursor: grabbing;
   }
-  .strip svg {
-    cursor: pointer;
+  .open {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+  }
+  .streets {
+    transition: opacity var(--motion-map-fade) ease-out;
   }
   .streets.empty {
     opacity: 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .streets {
-      transition: opacity 320ms ease-out;
-    }
   }
   .park {
     fill: var(--m-park);

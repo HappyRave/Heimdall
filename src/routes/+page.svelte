@@ -32,7 +32,8 @@
   const tracker = new CommandTracker();
   let body: HTMLElement;
 
-  // A new page slides in from the side of the tab you moved towards.
+  // A new page slides in from the side of the tab you moved towards. The view also changes on
+  // opening and closing, not only through `show`, so the last one is remembered here.
   const ORDER: View[] = ['main', 'map', 'history', 'sensors', 'settings'];
   let prev: View = 'main';
   const dir = $derived.by(() => {
@@ -54,19 +55,20 @@
   }
 
   const status = $derived(snap?.status ?? null);
-  const live = $derived(!!snap?.settings.liveWhileCharging && status?.battery?.charging === 'charging');
-  const updated = $derived(live ? 'Live' : ago(status?.battery?.updated ?? null, now));
+  const updated = $derived(snap?.live ? 'Live' : ago(status?.battery?.updated ?? null, now));
   const error = $derived(tracker.error ?? banner);
+  // The last error a page load showed, so the next load clears only that one.
+  let loadError: string | null = null;
 
   // Keeps the current page up, refresh icon spinning, until the read finishes, so the popup never shrinks to a placeholder.
   async function busy(work: () => Promise<unknown>): Promise<boolean> {
     refreshing = true;
-    banner = null;
+    if (banner === loadError) banner = null;
     try {
       await work();
       return true;
     } catch (e) {
-      banner = String(e);
+      banner = loadError = String(e);
       return false;
     } finally {
       refreshing = false;
@@ -78,23 +80,26 @@
     report = await api.history(today, month);
   }
 
-  // What each tab reads; tabs without an entry show data the app already has.
-  const LOADERS: Partial<Record<View, () => Promise<unknown>>> = {
-    sensors: () => Promise.all([api.sensors().then((s) => (sensors = s)), loadHistory()]),
-    history: loadHistory,
-    map: async () => (location = await api.location()),
+  // What each tab reads, and whether it already has something to show meanwhile; tabs without an
+  // entry show data the app already has.
+  const LOADERS: Partial<Record<View, { load: () => Promise<unknown>; ready: () => boolean }>> = {
+    sensors: { load: () => Promise.all([api.sensors().then((s) => (sensors = s)), loadHistory()]), ready: () => sensors !== null },
+    history: { load: loadHistory, ready: () => report !== null },
+    map: { load: async () => (location = await api.location()), ready: () => location !== undefined },
   };
-  const cached = (v: View) => (v === 'sensors' ? sensors : v === 'history' ? report : v === 'map' ? location !== undefined : true);
 
-  const refresh = () => busy(LOADERS[view] ?? api.refresh);
+  const refresh = () => busy(LOADERS[view]?.load ?? api.refresh);
 
   async function show(v: View) {
-    const load = LOADERS[v];
-    if (!load || cached(v)) {
+    const loader = LOADERS[v];
+    if (!loader || loader.ready()) {
+      // Also drops a slower tab still loading, so it can't pull the view back when it finishes.
+      pending = null;
       view = v;
-      if (load) busy(load);
+      if (loader) busy(loader.load);
       return;
     }
+    const load = loader.load;
     pending = v;
     const ok = await busy(load);
     if (pending === v && ok) view = v;
@@ -106,10 +111,15 @@
     api.location().then((l) => (location = l)).catch((e) => (banner = String(e)));
   }
 
+  // Shown at once, so a second quick change builds on the first; put back if Rust refuses it.
   async function save(s: Settings) {
+    if (!snap) return;
+    const before = snap.settings;
+    snap.settings = s;
     try {
       await api.saveSettings(s);
     } catch (e) {
+      if (snap.settings === s) snap.settings = before;
       banner = String(e);
     }
   }
@@ -127,12 +137,15 @@
         if (snap) snap.status = e.payload;
         tracker.onStatus(e.payload);
       }),
-      listen<{ signedIn: boolean; email: string | null }>('session', (e) => {
+      listen<{ signedIn: boolean | null; email: string | null }>('session', (e) => {
         if (snap) Object.assign(snap, e.payload);
         if (e.payload.signedIn) loadLocation();
       }),
       listen<Settings>('settings', (e) => {
         if (snap) snap.settings = e.payload;
+      }),
+      listen<boolean>('live', (e) => {
+        if (snap) snap.live = e.payload;
       }),
       listen('opened', () => {
         view = 'main';
@@ -142,6 +155,7 @@
       }),
       listen('hiding', () => {
         body.style.opacity = '0';
+        pending = null;
         view = 'main';
       }),
       listen<string>('error', (e) => (banner = e.payload)),
@@ -159,7 +173,10 @@
 
 <main><div class="body" bind:this={body}>
   {#if snap === null || snap.signedIn === null}
-    <div class="page"><p class="note">Connecting to the car…</p></div>
+    <div class="page">
+      <p class="note">Connecting to the car…</p>
+      {#if error}<div class="warn"><Icon name="warn" /><span>{error}</span></div>{/if}
+    </div>
   {:else if !snap.signedIn}
     <div class="page"><SignInView /></div>
   {:else}

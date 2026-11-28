@@ -1,7 +1,6 @@
 use crate::map_data::{MapData, decode_tile};
 use serde_json::Value;
 use std::{
-    fs,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -24,8 +23,9 @@ pub struct MapSource {
     template: Mutex<Option<String>>,
 }
 
-fn fresh(path: &Path) -> bool {
-    fs::metadata(path)
+async fn fresh(path: &Path) -> bool {
+    tokio::fs::metadata(path)
+        .await
         .and_then(|m| m.modified())
         .is_ok_and(|t| {
             SystemTime::now()
@@ -88,15 +88,14 @@ impl MapSource {
         Ok(t)
     }
 
-    async fn download(&self, z: u32, x: u32, y: u32) -> Result<Vec<u8>, String> {
+    async fn download(&self, z: u32, x: u32, y: u32) -> Result<impl AsRef<[u8]>, String> {
         let url = self
             .template()
             .await?
             .replace("{z}", &z.to_string())
             .replace("{x}", &x.to_string())
             .replace("{y}", &y.to_string());
-        let bytes = self
-            .client
+        self.client
             .get(url)
             .send()
             .await
@@ -104,8 +103,22 @@ impl MapSource {
             .map_err(|e| format!("Can't fetch the map: {e}"))?
             .bytes()
             .await
-            .map_err(|e| format!("Can't fetch the map: {e}"))?;
-        Ok(bytes.to_vec())
+            .map_err(|e| format!("Can't fetch the map: {e}"))
+    }
+
+    /// Keeps a downloaded tile on disk. Written aside and renamed into place, so a reader never
+    /// sees half a file. A failure only costs a download next time, so it is logged, not raised.
+    async fn cache(&self, path: &Path, bytes: &[u8]) {
+        let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let written = async {
+            tokio::fs::create_dir_all(&self.cache_dir).await?;
+            tokio::fs::write(&temp, bytes).await?;
+            tokio::fs::rename(&temp, path).await
+        }
+        .await;
+        if let Err(e) = written {
+            eprintln!("Can't cache the map tile {}: {e}", path.display());
+        }
     }
 
     /// One tile's map data: from the disk cache while fresh, otherwise downloaded and cached.
@@ -116,18 +129,19 @@ impl MapSource {
     pub async fn tile(&self, z: u32, x: u32, y: u32) -> Result<MapData, String> {
         check(z, x, y)?;
         let path = self.cache_dir.join(format!("{z}_{x}_{y}.pbf"));
-        if !fresh(&path) {
+        if !fresh(&path).await {
             match self.download(z, x, y).await {
                 Ok(bytes) => {
-                    fs::create_dir_all(&self.cache_dir)
-                        .map_err(|e| format!("Can't cache the map: {e}"))?;
-                    fs::write(&path, &bytes).map_err(|e| format!("Can't cache the map: {e}"))?;
+                    self.cache(&path, bytes.as_ref()).await;
+                    return decode_tile(bytes.as_ref(), z, x, y);
                 }
                 Err(e) if path.exists() => eprintln!("Using an old map tile, refresh failed: {e}"),
                 Err(e) => return Err(e),
             }
         }
-        let bytes = fs::read(&path).map_err(|e| format!("Can't read cached map: {e}"))?;
+        let bytes = tokio::fs::read(&path)
+            .await
+            .map_err(|e| format!("Can't read cached map: {e}"))?;
         decode_tile(&bytes, z, x, y)
     }
 }

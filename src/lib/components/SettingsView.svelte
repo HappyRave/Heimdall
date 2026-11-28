@@ -48,7 +48,7 @@
 <div class="row block first">
   <div class="t">Car name</div>
   <input
-    class="fld"
+    class="field name"
     value={settings.carName}
     maxlength="40"
     onblur={(e) => rename(e.currentTarget.value)}
@@ -65,11 +65,11 @@
 </div>
 <div class="row">
   <div class="t">Live while charging<span>Keeps a live connection only while the car charges.</span></div>
-  <Toggle on={settings.liveWhileCharging} onchange={(v) => onsave({ ...settings, liveWhileCharging: v })} />
+  <Toggle label="Live while charging" on={settings.liveWhileCharging} onchange={(v) => onsave({ ...settings, liveWhileCharging: v })} />
 </div>
 <div class="row">
   <div class="t">Start with Windows</div>
-  <Toggle on={settings.startWithWindows} onchange={(v) => onsave({ ...settings, startWithWindows: v })} />
+  <Toggle label="Start with Windows" on={settings.startWithWindows} onchange={(v) => onsave({ ...settings, startWithWindows: v })} />
 </div>
 <div class="row">
   <div class="t">Polestar ID<span>{email ?? 'Signed in'}</span></div>
@@ -80,7 +80,7 @@
 {#each NOTIFY as [key, title, sub]}
   <div class="row">
     <div class="t">{title}<span>{sub}</span></div>
-    <Toggle on={settings.notify[key]} onchange={(v) => onsave({ ...settings, notify: { ...settings.notify, [key]: v } })} />
+    <Toggle label={title} on={settings.notify[key]} onchange={(v) => onsave({ ...settings, notify: { ...settings.notify, [key]: v } })} />
   </div>
 {/each}
 
@@ -88,13 +88,13 @@
 <div class="row">
   <div class="t">Usable capacity<span>Turns % into kWh in History.</span></div>
   <label class="num">
-    <input type="number" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
+    <input class="field" type="number" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
   </label>
 </div>
 <div class="row">
   <div class="t">Price<span>For costs in History; leave empty to hide them.</span></div>
   <label class="num">
-    <input type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
+    <input class="field" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
 </div>
 
@@ -121,18 +121,11 @@
     color: var(--tx2);
     font-size: 11px;
   }
-  .fld {
+  .name {
     margin-top: 6px;
     width: 100%;
     height: 32px;
-    border-radius: 6px;
-    background: var(--tile);
-    border: 1px solid var(--line);
     padding: 0 10px;
-    outline: none;
-  }
-  .fld:focus {
-    border-color: var(--gold);
   }
   .seg {
     display: flex;
@@ -151,7 +144,7 @@
   }
   .seg button.on {
     background: var(--gold);
-    color: #1d160a;
+    color: var(--on-gold);
   }
   .grp + .row {
     border-top: 0;
@@ -166,15 +159,8 @@
   .num input {
     width: 64px;
     height: 28px;
-    border-radius: 6px;
-    background: var(--tile);
-    border: 1px solid var(--line);
     padding: 0 8px;
     font: 400 13px var(--num);
     text-align: right;
-    outline: none;
-  }
-  .num input:focus {
-    border-color: var(--gold);
   }
 </style>

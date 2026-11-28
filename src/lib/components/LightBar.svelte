@@ -42,7 +42,7 @@
 >
   {#each { length: SEGMENTS } as _, k}
     {@const sweep = charging && k >= lit && k < goal}
-    <i class:on={k < lit} class:sw={sweep} style:width="{fit.seg}px" style:animation-delay={sweep ? `${(k - lit) * 60}ms` : null}></i>
+    <i class:on={k < lit} class:sw={sweep} style:width="{fit.seg}px" style:--step={sweep ? k - lit : null}></i>
   {/each}
   {#if target !== null}
     <span class="tg" style:left="{fit.pad + (target / 100) * fit.used}px"></span>
@@ -73,7 +73,8 @@
     box-shadow: 0 0 7px rgba(214, 161, 75, 0.5);
   }
   i.sw {
-    animation: sweep 2.4s infinite;
+    animation: sweep var(--motion-sweep) infinite;
+    animation-delay: calc(var(--step) * var(--motion-sweep-step));
   }
   @keyframes sweep {
     0%,

@@ -1,24 +1,27 @@
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
-    io,
     path::Path,
     process::Stdio,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader},
     process::{ChildStdin, Command},
     sync::oneshot,
 };
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const RELEASE_EXE: &str = "polestar-sidecar.exe";
+/// Longest any request may take; signing in and car commands can take tens of seconds.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
 
 type Reply = Result<Value, String>;
+type OnEvent = Arc<dyn Fn(&str, Value) + Send + Sync>;
 
 /// One line from the sidecar: the answer to a request, or an unprompted event.
 #[derive(Debug, PartialEq)]
@@ -81,40 +84,45 @@ pub fn launch_command() -> Result<Command, String> {
     Ok(cmd)
 }
 
-/// A running sidecar process, spoken to with JSON lines over stdin/stdout.
-pub struct Sidecar {
+/// Calls `on_line` for every line `pipe` writes, until it closes. Bytes that aren't UTF-8 are
+/// replaced rather than ending the stream.
+async fn each_line(pipe: impl AsyncRead + Unpin, name: &str, mut on_line: impl FnMut(&str)) {
+    let mut reader = BufReader::new(pipe);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf).await {
+            Ok(0) => return,
+            Ok(_) => on_line(String::from_utf8_lossy(&buf).trim_end()),
+            Err(e) => {
+                eprintln!("Can't read the car service's {name}: {e}");
+                return;
+            }
+        }
+    }
+}
+
+/// One running sidecar process, spoken to with JSON lines over stdin/stdout. It exits on its
+/// own when its stdin closes, which happens when the app quits.
+struct Process {
     stdin: tokio::sync::Mutex<ChildStdin>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
     next_id: AtomicU64,
 }
 
-impl Sidecar {
-    /// Starts the process; `on_event` receives every event, plus `sidecar_exited` if it dies.
-    ///
-    /// # Errors
-    /// Fails when the process can't be started.
-    pub fn spawn(
-        mut cmd: Command,
-        on_event: impl Fn(&str, Value) + Send + 'static,
-    ) -> io::Result<Arc<Self>> {
-        let mut child = cmd
+impl Process {
+    fn spawn(on_event: OnEvent) -> Result<Arc<Self>, String> {
+        let mut child = launch_command()?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| io::Error::other("no stdout"))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| io::Error::other("no stderr"))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| io::Error::other("no stdin"))?;
+            .spawn()
+            .map_err(|e| format!("Can't start the car service: {e}"))?;
+        let (Some(stdout), Some(stderr), Some(stdin)) =
+            (child.stdout.take(), child.stderr.take(), child.stdin.take())
+        else {
+            return Err("The car service started without its pipes".into());
+        };
         let me = Arc::new(Self {
             stdin: tokio::sync::Mutex::new(stdin),
             pending: Mutex::new(HashMap::new()),
@@ -123,22 +131,21 @@ impl Sidecar {
 
         let reader = me.clone();
         tauri::async_runtime::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                match parse_line(&line) {
-                    Ok(Incoming::Response { id, result }) => {
-                        let waiter = reader.pending.lock().expect("pending lock").remove(&id);
-                        match waiter {
-                            Some(tx) => {
-                                let _ = tx.send(result);
-                            }
-                            None => eprintln!("Sidecar answered unknown request {id}"),
+            each_line(stdout, "answers", |line| match parse_line(line) {
+                Ok(Incoming::Response { id, result }) => {
+                    let waiter = reader.pending.lock().expect("pending lock").remove(&id);
+                    match waiter {
+                        Some(tx) => {
+                            // The requester gave up (timed out); nothing left to tell.
+                            let _ = tx.send(result);
                         }
+                        None => eprintln!("Sidecar answered unknown request {id}"),
                     }
-                    Ok(Incoming::Event { name, data }) => on_event(&name, data),
-                    Err(e) => eprintln!("{e}"),
                 }
-            }
+                Ok(Incoming::Event { name, data }) => on_event(&name, data),
+                Err(e) => eprintln!("{e}"),
+            })
+            .await;
             let waiting: Vec<_> = reader
                 .pending
                 .lock()
@@ -151,26 +158,18 @@ impl Sidecar {
             let status = child
                 .wait()
                 .await
-                .map(|s| s.to_string())
-                .unwrap_or_else(|e| e.to_string());
+                .map_or_else(|e| e.to_string(), |s| s.to_string());
             eprintln!("Sidecar exited: {status}");
             on_event("sidecar_exited", json!({ "status": status }));
         });
 
-        tauri::async_runtime::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                eprintln!("[sidecar] {line}");
-            }
-        });
+        tauri::async_runtime::spawn(each_line(stderr, "log", |line| {
+            eprintln!("[sidecar] {line}");
+        }));
         Ok(me)
     }
 
-    /// Sends one command and waits for its answer.
-    ///
-    /// # Errors
-    /// Returns the sidecar's error message, or why the request couldn't be delivered.
-    pub async fn request(&self, cmd: &str, args: Value) -> Reply {
+    async fn request(&self, cmd: &str, args: Value) -> Reply {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().expect("pending lock").insert(id, tx);
@@ -186,8 +185,58 @@ impl Sidecar {
             self.pending.lock().expect("pending lock").remove(&id);
             return Err(format!("The car service isn't running ({e})"));
         }
-        rx.await
-            .map_err(|_| "The car service stopped".to_string())?
+        match tokio::time::timeout(REQUEST_TIMEOUT, rx).await {
+            Ok(Ok(reply)) => reply,
+            Ok(Err(_)) => Err("The car service stopped".into()),
+            Err(_) => {
+                self.pending.lock().expect("pending lock").remove(&id);
+                Err(format!(
+                    "The car service didn't answer \"{cmd}\" within {} s",
+                    REQUEST_TIMEOUT.as_secs()
+                ))
+            }
+        }
+    }
+}
+
+/// The Python car service. It can be restarted after it stops; requests always go to the
+/// current process.
+pub struct Sidecar {
+    process: Mutex<Arc<Process>>,
+    on_event: OnEvent,
+}
+
+impl Sidecar {
+    /// Starts the process; `on_event` receives every event, plus `sidecar_exited` if it stops.
+    ///
+    /// # Errors
+    /// Fails when the process can't be started.
+    pub fn start(on_event: impl Fn(&str, Value) + Send + Sync + 'static) -> Result<Self, String> {
+        let on_event: OnEvent = Arc::new(on_event);
+        let process = Process::spawn(on_event.clone())?;
+        Ok(Self {
+            process: Mutex::new(process),
+            on_event,
+        })
+    }
+
+    /// Replaces a stopped process with a fresh one.
+    ///
+    /// # Errors
+    /// Fails when the new process can't be started.
+    pub fn restart(&self) -> Result<(), String> {
+        let fresh = Process::spawn(self.on_event.clone())?;
+        *self.process.lock().expect("process lock") = fresh;
+        Ok(())
+    }
+
+    /// Sends one command and waits for its answer.
+    ///
+    /// # Errors
+    /// Returns the sidecar's error message, or why the request couldn't be delivered or answered.
+    pub async fn request(&self, cmd: &str, args: Value) -> Reply {
+        let process = self.process.lock().expect("process lock").clone();
+        process.request(cmd, args).await
     }
 }
 
@@ -232,5 +281,13 @@ mod tests {
     fn garbage_is_an_error() {
         assert!(parse_line("Traceback (most recent call last):").is_err());
         assert!(parse_line(r#"{"hello": 1}"#).is_err());
+    }
+
+    #[tokio::test]
+    async fn lines_survive_bytes_that_arent_utf8() {
+        let pipe: &[u8] = b"caf\xe9\nsecond\nlast without newline";
+        let mut seen = Vec::new();
+        each_line(pipe, "test", |l| seen.push(l.to_string())).await;
+        assert_eq!(seen, ["caf\u{fffd}", "second", "last without newline"]);
     }
 }

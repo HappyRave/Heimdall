@@ -1,4 +1,5 @@
 import { api } from './api';
+import { openWindows } from './format';
 import type { CarCommand, Status } from './types';
 
 type Pending = { cmd: CarCommand; phase: 'sending' | 'waiting'; id: number };
@@ -9,7 +10,7 @@ const EXPECT: Partial<Record<CarCommand, (s: Status) => boolean>> = {
   climate_stop: (s) => !!s.climate && !s.climate.running && !s.climate.starting,
   lock: (s) => s.locked === true,
   unlock: (s) => s.locked === false,
-  close_windows: (s) => !s.openings.some((o) => o.endsWith('window')),
+  close_windows: (s) => openWindows(s).length === 0,
 };
 const WAIT_MS = 45_000;
 const SENT_MS = 4_000;

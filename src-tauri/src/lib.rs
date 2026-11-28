@@ -1,7 +1,9 @@
 mod alerts;
 mod app_state;
+mod backoff;
 mod car_sync;
 mod commands;
+mod fatal;
 mod history;
 mod history_store;
 mod map_data;
@@ -24,8 +26,48 @@ use history_store::HistoryStore;
 use map_source::MapSource;
 use settings::Settings;
 use sidecar::Sidecar;
-use tauri::{Manager, WindowEvent};
+use tauri::{App, Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
+
+fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+    let settings_path = app.path().app_config_dir()?.join("settings.json");
+    let settings = Settings::load(&settings_path)?;
+    let data_dir = app.path().app_data_dir()?;
+    std::fs::create_dir_all(&data_dir)?;
+    let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
+    let map = MapSource::new(app.path().app_cache_dir()?.join("map"))?;
+    let handle = app.handle().clone();
+    let sidecar = Sidecar::start(move |name, data| car_sync::on_event(&handle, name, data))?;
+    app.manage(AppState::new(
+        sidecar,
+        history,
+        map,
+        settings,
+        settings_path,
+        taskbar_theme::taskbar_is_light(),
+    ));
+    tray::create(app.handle())?;
+
+    let popup = app
+        .get_webview_window(tray::POPUP)
+        .ok_or("popup window missing from tauri.conf.json")?;
+    let handle = app.handle().clone();
+    let window = popup.clone();
+    popup.on_window_event(move |event| match event {
+        WindowEvent::Focused(false) => tray::hide_popup(&handle, &window),
+        WindowEvent::ThemeChanged(_) => {
+            handle
+                .state::<AppState>()
+                .set_taskbar_light(taskbar_theme::taskbar_is_light());
+            tray::update(&handle);
+        }
+        _ => {}
+    });
+
+    tauri::async_runtime::spawn(car_sync::start(app.handle().clone()));
+    tauri::async_runtime::spawn(scheduler::run(app.handle().clone()));
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -40,38 +82,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let settings_path = app.path().app_config_dir()?.join("settings.json");
-            let settings = Settings::load(&settings_path)?;
-            let data_dir = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&data_dir)?;
-            let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
-            let map = MapSource::new(app.path().app_cache_dir()?.join("map"))?;
-            let handle = app.handle().clone();
-            let sidecar = Sidecar::spawn(sidecar::launch_command()?, move |name, data| {
-                car_sync::on_event(&handle, name, data);
-            })?;
-            app.manage(AppState::new(
-                sidecar,
-                history,
-                map,
-                settings,
-                settings_path,
-            ));
-            tray::create(app.handle())?;
-
-            let popup = app
-                .get_webview_window(tray::POPUP)
-                .ok_or("popup window missing from tauri.conf.json")?;
-            let handle = app.handle().clone();
-            let window = popup.clone();
-            popup.on_window_event(move |event| match event {
-                WindowEvent::Focused(false) => tray::hide_popup(&handle, &window),
-                WindowEvent::ThemeChanged(_) => car_sync::update_tray(&handle),
-                _ => {}
-            });
-
-            tauri::async_runtime::spawn(car_sync::start(app.handle().clone()));
-            tauri::async_runtime::spawn(scheduler::run(app.handle().clone()));
+            if let Err(e) = setup(app) {
+                fatal::fail_to_start(&e.to_string());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

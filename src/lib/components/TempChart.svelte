@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hhmm } from '$lib/format';
+  import { hhmm, oneDecimal } from '$lib/format';
   import Icon from './Icon.svelte';
 
   let { temps, now, current }: { temps: [number, number][]; now: number; current: number | null } = $props();
@@ -25,7 +25,6 @@
       return week ? d.toLocaleDateString('en', { weekday: 'short' }) : i === 4 ? 'now' : hhmm(d.getHours(), 0);
     }),
   );
-  const round = (c: number) => Math.round(c * 10) / 10;
 </script>
 
 <div class="grp">
@@ -37,8 +36,8 @@
 </div>
 <div class="chart">
   <div class="hi">
-    <span>Outside · now <b>{current === null ? '—' : `${round(current)}°`}</b></span>
-    {#if values.length}<span>min {round(Math.min(...values))}° · max {round(Math.max(...values))}°</span>{/if}
+    <span>Outside · now <b>{current === null ? '—' : `${oneDecimal(current)}°`}</b></span>
+    {#if values.length}<span>min {oneDecimal(Math.min(...values))}° · max {oneDecimal(Math.max(...values))}°</span>{/if}
   </div>
   {#if pts.length >= 2}
     <svg viewBox="0 0 {W} {H}">
@@ -76,26 +75,7 @@
     color: var(--tx);
   }
   .chart {
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 8px 9px 6px;
     margin-bottom: 4px;
-  }
-  .hi {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 11px;
-    color: var(--tx2);
-    margin-bottom: 4px;
-  }
-  .hi b {
-    font: 400 15px var(--num);
-    color: var(--tx);
-  }
-  svg {
-    display: block;
-    width: 100%;
   }
   .zero {
     stroke: var(--line);
@@ -106,7 +86,7 @@
     fill: var(--tx3);
   }
   .area {
-    fill: rgba(214, 161, 75, 0.1);
+    fill: var(--gold-wash);
   }
   .line {
     fill: none;
@@ -117,11 +97,7 @@
     fill: var(--gold);
   }
   .ax {
-    display: flex;
     justify-content: space-between;
-    font-size: 10px;
-    color: var(--tx3);
-    margin-top: 2px;
   }
   .empty {
     font-size: 12px;

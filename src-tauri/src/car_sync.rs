@@ -1,25 +1,28 @@
 use crate::{
     alerts::{self, Alert},
     app_state::AppState,
+    backoff::Backoff,
     open_watch::{self, Step},
     reading::Reading,
-    ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
-    taskbar_theme::taskbar_is_light,
-    tray_summary::summarize,
+    tray,
 };
 use serde_json::{Value, json};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, image::Image};
+use std::{
+    sync::atomic::Ordering,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
-pub const TRAY_ID: &str = "main";
-const ICON_PX: u32 = 32;
 /// Seconds after a command at which the car's state is read again, since commands only report "sent".
 const FOLLOW_UP_SECS: [u64; 2] = [10, 20];
 /// Live updates arrive every few seconds while charging; history keeps at most one row per minute.
 const MIN_RECORD_GAP: i64 = 60;
 /// Margin so the extra read lands just after the "left open" delay, not just before.
 const OPEN_CHECK_MARGIN: Duration = Duration::from_secs(5);
+/// Waits between tries of the saved login when Polestar can't be reached (no network yet at boot).
+const START_FIRST_WAIT: Duration = Duration::from_secs(5);
+const START_MAX_WAIT: Duration = Duration::from_secs(300);
 
 pub fn report(app: &AppHandle, error: &str) {
     eprintln!("{error}");
@@ -52,23 +55,43 @@ fn unix_now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-/// Tries the saved login once at launch, then reads the car.
+/// Whether climate is running in a status snapshot.
+pub fn climate_running(status: &Value) -> bool {
+    status["climate"]["running"] == Value::Bool(true)
+}
+
+/// Signs in with the saved login, then reads the car. While Polestar can't be reached it keeps
+/// trying, waiting longer each time; a rejected login ends signed out.
 pub async fn start(app: AppHandle) {
-    let reply = app
-        .state::<AppState>()
-        .sidecar
-        .request("start", json!({}))
-        .await;
-    match reply {
-        Ok(session) => {
-            set_session(&app, &session);
-            if session["signed_in"] == Value::Bool(true) {
-                refresh_logged(&app).await;
+    let st = app.state::<AppState>();
+    if st.starting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let mut backoff = Backoff::new(START_FIRST_WAIT, START_MAX_WAIT, Duration::MAX);
+    loop {
+        match st.sidecar.request("start", json!({})).await {
+            Ok(session) => {
+                st.starting.store(false, Ordering::SeqCst);
+                set_session(&app, &session);
+                if session["signed_in"] == Value::Bool(true) {
+                    refresh_logged(&app).await;
+                }
+                return;
             }
-        }
-        Err(e) => {
-            set_session(&app, &json!({ "signed_in": false }));
-            report(&app, &format!("Saved login failed: {e}"));
+            Err(e) => {
+                let first = backoff.is_first();
+                let wait = backoff.next(Instant::now());
+                let message = format!(
+                    "Can't reach Polestar ({e}). Trying again in {} s.",
+                    wait.as_secs()
+                );
+                if first {
+                    report(&app, &message);
+                } else {
+                    eprintln!("{message}");
+                }
+                tokio::time::sleep(wait).await;
+            }
         }
     }
 }
@@ -77,18 +100,34 @@ pub async fn start(app: AppHandle) {
 pub fn set_session(app: &AppHandle, session: &Value) {
     let st = app.state::<AppState>();
     let signed_in = session["signed_in"] == Value::Bool(true);
-    *st.signed_in.lock().expect("signed_in lock") = Some(signed_in);
-    *st.email.lock().expect("email lock") = session["email"].as_str().map(String::from);
-    if !signed_in {
-        *st.status.lock().expect("status lock") = None;
-        *st.live.lock().expect("live lock") = false;
+    {
+        let mut s = st.session();
+        s.signed_in = Some(signed_in);
+        s.email = session["email"].as_str().map(String::from);
+        if !signed_in {
+            s.status = None;
+            s.live = false;
+        }
     }
     emit(
         app,
         "session",
         json!({ "signedIn": signed_in, "email": session["email"] }),
     );
-    update_tray(app);
+    tray::update(app);
+}
+
+/// Back to "connecting" while the car service restarts and signs in again.
+fn set_connecting(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let email = {
+        let mut s = st.session();
+        s.signed_in = None;
+        s.live = false;
+        s.email.clone()
+    };
+    emit(app, "session", json!({ "signedIn": null, "email": email }));
+    emit(app, "live", false);
 }
 
 /// Reads the car's status and pushes it everywhere it's used.
@@ -96,12 +135,13 @@ pub fn set_session(app: &AppHandle, session: &Value) {
 /// # Errors
 /// Returns the sidecar's message when the read fails.
 pub async fn refresh(app: &AppHandle) -> Result<Value, String> {
-    let status = app
-        .state::<AppState>()
-        .sidecar
-        .request("status", json!({}))
-        .await?;
-    apply_status(app, status.clone());
+    let st = app.state::<AppState>();
+    let status = {
+        let _one_at_a_time = st.status_reads.lock().await;
+        let status = st.sidecar.request("status", json!({})).await?;
+        apply_status(app, |_| Some(status.clone()));
+        status
+    };
     manage_live(app).await;
     Ok(status)
 }
@@ -112,16 +152,19 @@ pub async fn refresh_logged(app: &AppHandle) {
     }
 }
 
-/// Stores a new snapshot, then updates the popup, tray, history and notifications from it.
-fn apply_status(app: &AppHandle, status: Value) {
+/// Replaces the snapshot with `update(current)` in one step, then updates the popup, tray,
+/// history and notifications from it. `update` returning `None` changes nothing.
+fn apply_status(app: &AppHandle, update: impl FnOnce(Option<&Value>) -> Option<Value>) {
     let st = app.state::<AppState>();
-    let prev = st
-        .status
-        .lock()
-        .expect("status lock")
-        .replace(status.clone());
+    let (prev, status) = {
+        let mut s = st.session();
+        let Some(next) = update(s.status.as_ref()) else {
+            return;
+        };
+        (s.status.replace(next.clone()), next)
+    };
     emit(app, "status", status.clone());
-    update_tray(app);
+    tray::update(app);
     record(app, &status);
 
     let (name, on) = {
@@ -181,94 +224,122 @@ pub fn follow_up(app: AppHandle) {
     });
 }
 
-pub fn update_tray(app: &AppHandle) {
+fn set_live(app: &AppHandle, live: bool) {
     let st = app.state::<AppState>();
-    let name = st.settings.lock().expect("settings lock").car_name.clone();
-    let (summary, climate_running) = {
-        let status = st.status.lock().expect("status lock");
-        let running = status
-            .as_ref()
-            .is_some_and(|s| s["climate"]["running"] == Value::Bool(true));
-        (summarize(&name, status.as_ref()), running)
-    };
-    if let Some(menu) = st.tray_menu.lock().expect("tray_menu lock").as_ref() {
-        menu.show_state(&summary.tooltip, climate_running);
-    }
-    let palette = if taskbar_is_light() {
-        &LIGHT_TASKBAR
-    } else {
-        &DARK_TASKBAR
-    };
-    let rgba = ring_icon::render(ICON_PX, summary.soc, summary.state, palette);
-    let Some(tray) = app.tray_by_id(TRAY_ID) else {
-        eprintln!("Tray icon missing");
-        return;
-    };
-    if let Err(e) = tray.set_icon(Some(Image::new_owned(rgba, ICON_PX, ICON_PX))) {
-        eprintln!("Can't set tray icon: {e}");
-    }
-    if let Err(e) = tray.set_tooltip(Some(summary.tooltip)) {
-        eprintln!("Can't set tray tooltip: {e}");
+    let changed = std::mem::replace(&mut st.session().live, live) != live;
+    if changed {
+        emit(app, "live", live);
     }
 }
 
 /// Keeps the live battery stream on exactly while the car charges and the setting allows it.
 pub async fn manage_live(app: &AppHandle) {
     let st = app.state::<AppState>();
-    let want = *st.signed_in.lock().expect("signed_in lock") == Some(true)
-        && st
-            .settings
-            .lock()
-            .expect("settings lock")
-            .live_while_charging
-        && st
+    let allowed = st
+        .settings
+        .lock()
+        .expect("settings lock")
+        .live_while_charging;
+    let (want, live) = {
+        let s = st.session();
+        let charging = s
             .status
-            .lock()
-            .expect("status lock")
             .as_ref()
             .is_some_and(|s| s["battery"]["charging"] == "charging");
-    if want == *st.live.lock().expect("live lock") {
+        (s.signed_in == Some(true) && allowed && charging, s.live)
+    };
+    if want == live {
         return;
     }
     match st.sidecar.request("live", json!({ "on": want })).await {
-        Ok(v) => *st.live.lock().expect("live lock") = v["live"] == Value::Bool(true),
+        Ok(v) => set_live(app, v["live"] == Value::Bool(true)),
         Err(e) => report(app, &format!("Live updates failed: {e}")),
     }
 }
 
+/// A live battery update laid over the latest snapshot. The stream doesn't always carry the
+/// charge limit, so the known one is kept.
+fn with_battery(status: &Value, battery: Value) -> Value {
+    let mut merged = status.clone();
+    let target = merged["battery"]["target"].take();
+    merged["battery"] = battery;
+    if merged["battery"]["target"].is_null() {
+        merged["battery"]["target"] = target;
+    }
+    merged
+}
+
+/// Starts a fresh car service after one stopped, waiting longer each time it keeps stopping,
+/// then signs in again.
+async fn restart_sidecar(app: AppHandle) {
+    let st = app.state::<AppState>();
+    loop {
+        let wait = st
+            .sidecar_restarts
+            .lock()
+            .expect("sidecar_restarts lock")
+            .next(Instant::now());
+        tokio::time::sleep(wait).await;
+        match st.sidecar.restart() {
+            Ok(()) => break,
+            Err(e) => eprintln!("Can't restart the car service: {e}"),
+        }
+    }
+    start(app).await;
+}
+
 /// Handles events the sidecar sends on its own.
 pub fn on_event(app: &AppHandle, name: &str, data: Value) {
-    let Some(st) = app.try_state::<AppState>() else {
+    if app.try_state::<AppState>().is_none() {
         eprintln!("Sidecar event {name} before the app was ready");
         return;
-    };
+    }
     match name {
         "battery" => {
-            let merged = {
-                let guard = st.status.lock().expect("status lock");
-                let Some(status) = guard.as_ref() else { return };
-                let mut merged = status.clone();
-                let target = merged["battery"]["target"].clone();
-                merged["battery"] = data;
-                if merged["battery"]["target"].is_null() {
-                    merged["battery"]["target"] = target;
-                }
-                merged
-            };
-            let still_charging = merged["battery"]["charging"] == "charging";
-            apply_status(app, merged);
+            let mut still_charging = false;
+            apply_status(app, |current| {
+                let merged = with_battery(current?, data);
+                still_charging = merged["battery"]["charging"] == "charging";
+                Some(merged)
+            });
             if !still_charging {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { manage_live(&app).await });
             }
         }
         "live_ended" => {
-            *st.live.lock().expect("live lock") = false;
+            set_live(app, false);
             if let Some(e) = data["error"].as_str() {
                 eprintln!("Live updates stopped: {e}");
             }
         }
-        "sidecar_exited" => report(app, "The car service stopped. Quit and restart Heimdall."),
+        "sidecar_exited" => {
+            report(app, "The car service stopped. Restarting it…");
+            set_connecting(app);
+            tauri::async_runtime::spawn(restart_sidecar(app.clone()));
+        }
         other => eprintln!("Unknown sidecar event {other}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_battery_keeps_the_known_limit() {
+        let status = json!({"online": true, "battery": {"soc": 40, "target": 80}});
+        let merged = with_battery(&status, json!({"soc": 41, "target": null}));
+        assert_eq!(merged["battery"], json!({"soc": 41, "target": 80}));
+        assert_eq!(merged["online"], true);
+        let changed = with_battery(&status, json!({"soc": 41, "target": 90}));
+        assert_eq!(changed["battery"]["target"], 90);
+    }
+
+    #[test]
+    fn climate_running_reads_the_flag() {
+        assert!(climate_running(&json!({"climate": {"running": true}})));
+        assert!(!climate_running(&json!({"climate": {"running": false}})));
+        assert!(!climate_running(&json!({"climate": null})));
     }
 }

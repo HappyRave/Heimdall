@@ -19,18 +19,6 @@
 </button>
 
 <style>
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 13px;
-    background: var(--tile);
-    color: var(--tx2);
-    font-size: 11px;
-    font-weight: 600;
-  }
   .chip:disabled {
     opacity: 1;
   }

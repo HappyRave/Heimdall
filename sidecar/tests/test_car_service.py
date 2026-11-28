@@ -1,8 +1,9 @@
 import asyncio
 
 import pytest
+from polestar_api.exceptions import AuthError, NetworkError
 from polestar_api.models.climatization import HeatingIntensity
-from polestar_api.models.charging import ChargeTargetLevelSettingType
+from polestar_api.models.charging import AmpLimitResponse, ChargeTargetLevelSettingType, TargetSocResponse
 from polestar_api.models.honkflash import HonkFlashAction
 from polestar_api.models.common import Weekday
 from polestar_api.models.invocation import InvocationStatus
@@ -19,13 +20,16 @@ class Harness:
         self.events = []
         self.apis = []
         self.credentials = fakes.FakeCredentials(saved)
+        self.tokens = fakes.FakeTokens()
+        self.gate: asyncio.Event | None = None
 
-        def factory(email, password):
-            api = fakes.FakeApi(email, password, cars)
+        def factory(email, password, token_store):
+            api = fakes.FakeApi(email, password, cars, token_store)
+            api.gate = self.gate
             self.apis.append(api)
             return api
 
-        self.service = CarService(self.credentials, lambda e, d: self.events.append((e, d)), factory)
+        self.service = CarService(self.credentials, self.tokens, lambda e, d: self.events.append((e, d)), factory)
 
     @property
     def car(self):
@@ -52,19 +56,66 @@ async def test_start_with_saved_login_connects():
 
 async def test_sign_in_saves_only_after_a_good_login():
     h = Harness()
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AuthError):
         await h.service.sign_in("me@example.com", "wrong")
     assert h.credentials.saved is None
     await h.service.sign_in("me@example.com", "pw")
     assert h.credentials.saved == ("me@example.com", "pw")
+    assert h.apis[-1].token_store is h.tokens
+
+
+async def test_sign_in_forgets_an_earlier_accounts_token():
+    h = Harness()
+    await h.service.sign_in("me@example.com", "pw")
+    assert h.tokens.cleared == 1
 
 
 async def test_sign_out_closes_and_forgets():
     h = await signed_in()
     await h.service.sign_out()
-    assert h.apis[0].closed and h.credentials.saved is None
+    assert h.apis[0].closed and h.credentials.saved is None and h.tokens.cleared == 1
     with pytest.raises(CommandError, match="Not signed in"):
         await h.service.status()
+
+
+async def test_start_with_a_rejected_login_is_signed_out():
+    h = Harness(saved=("me@example.com", "wrong"))
+    assert await h.service.start() == {"signed_in": False, "email": "me@example.com"}
+    assert h.apis[0].closed
+
+
+async def test_start_without_network_raises_so_the_app_retries():
+    h = Harness(saved=("me@example.com", "offline"))
+    with pytest.raises(NetworkError):
+        await h.service.start()
+    assert h.apis[0].closed
+
+
+async def test_failed_vehicle_list_closes_the_connection():
+    h = Harness()
+    with pytest.raises(RuntimeError):
+        await h.service.sign_in("me@example.com", "broken")
+    assert h.apis[0].closed
+
+
+async def test_sign_out_waits_for_a_sign_in_in_progress():
+    h = Harness()
+    h.gate = asyncio.Event()
+    signing_in = asyncio.create_task(h.service.sign_in("me@example.com", "pw"))
+    await asyncio.sleep(0)
+    signing_out = asyncio.create_task(h.service.sign_out())
+    await asyncio.sleep(0)
+    h.gate.set()
+    await asyncio.gather(signing_in, signing_out)
+    assert h.credentials.saved is None and h.apis[0].closed
+    with pytest.raises(CommandError, match="Not signed in"):
+        await h.service.status()
+
+
+async def test_close_disconnects():
+    h = await signed_in()
+    await h.service.close()
+    assert h.apis[0].closed
 
 
 async def test_account_without_car():
@@ -82,6 +133,41 @@ async def test_status_and_sensors():
     assert s["charging"]["amp_limit"] == 16
 
 
+async def test_car_details_are_read_once_per_session():
+    h = await signed_in()
+    await h.service.sensors()
+    await h.service.sensors()
+    assert h.apis[0].limit_reads == 1
+
+
+async def test_unanswered_reads_are_missing_not_zero():
+    h = await signed_in()
+
+    async def timed_out_target():
+        return TargetSocResponse()
+
+    async def timed_out_amps():
+        return AmpLimitResponse()
+
+    h.car.get_target_soc = timed_out_target
+    h.car.get_amp_limit = timed_out_amps
+    s = await h.service.sensors()
+    assert s["status"]["battery"]["target"] is None
+    assert s["charging"]["amp_limit"] is None
+    await h.service.set_target_soc(80)
+    assert h.car.calls[-1][1] == (80, ChargeTargetLevelSettingType.CUSTOM)
+
+
+async def test_new_target_shows_in_live_updates():
+    h = await signed_in()
+    await h.service.status()
+    await h.service.set_target_soc(70)
+    h.car.stream = [fakes.battery()]
+    await h.service.live(True)
+    await asyncio.sleep(0.01)
+    assert [d["target"] for e, d in h.events if e == "battery"] == [70]
+
+
 async def test_climate_start_maps_heat_levels():
     h = await signed_in()
     assert await h.service.climate_start({"fl": 3, "rl": 1}, 2) == {"sent": "sent"}
@@ -91,6 +177,14 @@ async def test_climate_start_maps_heat_levels():
     assert kw["front_right_seat"] == HeatingIntensity.OFF and kw["steering_wheel"] == HeatingIntensity.LEVEL2
     await h.service.climate_start({}, 0)
     assert h.car.calls[1][2]["steering_wheel"] == HeatingIntensity.OFF
+
+
+async def test_climate_start_rejects_bad_heat():
+    h = await signed_in()
+    for seats, wheel in (({"fl": -1}, 0), ({"fl": 4}, 0), ({}, 5), ({"boot": 1}, 0)):
+        with pytest.raises(CommandError):
+            await h.service.climate_start(seats, wheel)
+    assert h.car.calls == []
 
 
 async def test_simple_commands_reach_the_car():
@@ -124,6 +218,10 @@ async def test_amp_limit():
     h = await signed_in()
     assert await h.service.set_amp_limit(10) == {"sent": "ok"}
     assert h.car.calls[-1][1] == (10,)
+    for bad in (5, 33):
+        with pytest.raises(CommandError, match="6–32 A"):
+            await h.service.set_amp_limit(bad)
+    assert len(h.car.calls) == 1
 
 
 async def test_charge_timer_parses_times():

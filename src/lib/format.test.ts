@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, alerts, chargeLine, climateLine, hhmm, localDayStarts, minutes, sessionWhen, temp, weekdaysLabel, windowsLine } from './format';
+import { ago, alerts, chargeLine, climateLine, hhmm, localDayStarts, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, windowsLine } from './format';
 import type { Battery, Climate, Status } from './types';
 
 const battery = (b: Partial<Battery> = {}): Battery => ({
@@ -122,6 +122,21 @@ describe('timers', () => {
     const { today, month } = localDayStarts(new Date(2026, 10, 27, 16, 30));
     expect(new Date(today * 1000)).toEqual(new Date(2026, 10, 27));
     expect(new Date(month * 1000)).toEqual(new Date(2026, 10, 1));
+  });
+});
+
+describe('oneDecimal', () => {
+  it('rounds to a tenth', () => {
+    expect(oneDecimal(1.84)).toBe(1.8);
+    expect(oneDecimal(-0.25)).toBe(-0.2);
+    expect(oneDecimal(68.6)).toBe(68.6);
+  });
+});
+
+describe('openWindows', () => {
+  it('keeps only the windows among the openings', () => {
+    const s = { openings: ['Front left door', 'Rear right window', 'Sunroof', 'Front left window'] } as Status;
+    expect(openWindows(s)).toEqual(['Rear right window', 'Front left window']);
   });
 });
 

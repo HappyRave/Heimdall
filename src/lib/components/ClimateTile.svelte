@@ -14,7 +14,6 @@
     climate,
     preset,
     rearOpen,
-    busy,
     onstart,
     onstop,
     onpreset,
@@ -24,13 +23,13 @@
     climate: Climate | null;
     preset: Heat;
     rearOpen: boolean;
-    busy: string | null;
     onstart: () => void;
     onstop: () => void;
     onpreset: (h: Heat) => void;
     onrear: () => void;
   } = $props();
 
+  const busy = $derived(tracker.label('climate'));
   const active = $derived(!!climate && (climate.running || climate.starting));
   const shown = $derived(shownHeat(climate, preset));
   const cycle = (key: keyof Heat) => onpreset({ ...preset, [key]: (preset[key] + 1) % 4 });
@@ -66,21 +65,16 @@
 
 <style>
   .tile {
-    background: var(--tile);
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 10px;
     grid-column: span 3;
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
     column-gap: 10px;
     row-gap: 8px;
-    color: var(--tx2);
   }
   .tile.on {
     border-color: rgba(214, 161, 75, 0.45);
-    background: rgba(214, 161, 75, 0.1);
+    background: var(--gold-wash);
     color: var(--goldt);
   }
   b {
@@ -109,37 +103,17 @@
     padding-top: 8px;
     border-top: 1px dashed var(--line);
   }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 13px;
-    background: var(--tile);
-    color: var(--tx2);
-    font-size: 11px;
-    font-weight: 600;
-  }
   .chip.more {
     margin-left: auto;
     width: 26px;
     padding: 0;
     justify-content: center;
   }
+  .chip.more :global(svg) {
+    transition: transform var(--motion-fold) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   .chip.more.open :global(svg) {
     transform: rotate(180deg);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .chip.more :global(svg) {
-      transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    .tile {
-      transition:
-        background 260ms,
-        border-color 260ms,
-        color 260ms;
-    }
   }
   .dots {
     display: inline-flex;

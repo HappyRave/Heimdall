@@ -4,7 +4,7 @@ use serde_json::Value;
 const LOW_SOC: u8 = 15;
 
 /// What the tray icon and its tooltip show for one status snapshot.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TraySummary {
     pub soc: Option<u8>,
     pub state: RingState,

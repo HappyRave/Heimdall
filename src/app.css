@@ -18,6 +18,9 @@
   --segchg: #f6dcae;
   --bg: rgba(20, 21, 24, 0.62);
   --bg-solid: #1c1e21;
+  --gold-wash: rgba(214, 161, 75, 0.1);
+  --on-gold: #1d160a;
+  --on-red: #200806;
   color-scheme: dark;
 }
 
@@ -88,12 +91,12 @@ input {
 
 .btn.gold {
   background: var(--gold);
-  color: #1d160a;
+  color: var(--on-gold);
 }
 
 .btn.red {
   background: var(--red);
-  color: #200806;
+  color: var(--on-red);
 }
 
 .btn.ghost {
@@ -142,4 +145,119 @@ input {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Text and number inputs. */
+.field {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--gold);
+}
+
+/* A tappable card: the Car tab's tiles and the climate tile. */
+.tile {
+  background: var(--tile);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px;
+  color: var(--tx2);
+  transition:
+    background var(--motion-swap),
+    border-color var(--motion-swap),
+    color var(--motion-swap);
+}
+
+/* A small rounded button: heat levels and the rear-seats arrow. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 13px;
+  background: var(--tile);
+  color: var(--tx2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Label-and-value readouts, two to a row; `.w` spans the row. */
+.kv {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.kv > div {
+  background: var(--tile);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.kv .w {
+  grid-column: span 2;
+}
+
+.kv span {
+  display: block;
+  font-size: 11px;
+  color: var(--tx2);
+}
+
+.kv b {
+  font: 400 15px var(--num);
+}
+
+.kv small {
+  font-size: 11px;
+  color: var(--tx2);
+  margin-left: 2px;
+}
+
+.kv b.na {
+  color: var(--tx3);
+  font-size: 13px;
+}
+
+/* A chart card: a heading line with a big number, the drawing, then an axis. */
+.chart {
+  background: var(--tile);
+  border-radius: 6px;
+  padding: 8px 9px 6px;
+}
+
+.chart .hi {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  color: var(--tx2);
+  margin-bottom: 4px;
+}
+
+.chart .hi b {
+  font: 400 15px var(--num);
+  color: var(--tx);
+}
+
+.chart .hi small {
+  font-size: 11px;
+  color: var(--tx2);
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+}
+
+.chart .ax {
+  display: flex;
+  font-size: 10px;
+  color: var(--tx3);
+  margin-top: 2px;
 }

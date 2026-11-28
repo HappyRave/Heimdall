@@ -43,15 +43,24 @@ export function alerts(s: Status): string[] {
   return [...s.openings.map((o) => `${o} open`), ...s.warnings];
 }
 
+/** The open windows among the car's openings, such as "Front left window". */
+export function openWindows(s: Status): string[] {
+  return s.openings.filter((o) => o.endsWith('window'));
+}
+
 export function windowsLine(s: Status): string {
-  const open = s.openings.filter((o) => o.endsWith('window'));
+  const open = openWindows(s);
   if (open.length === 0) return 'All closed';
   if (open.length === 1) return `${open[0].replace(' window', '')} open`;
   return `${open.length} open`;
 }
 
+export function oneDecimal(x: number): number {
+  return Math.round(x * 10) / 10;
+}
+
 export function temp(c: number | null): string {
-  return c === null ? 'Not reported' : `${Math.round(c * 10) / 10}°C`;
+  return c === null ? 'Not reported' : `${oneDecimal(c)}°C`;
 }
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

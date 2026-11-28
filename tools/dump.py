@@ -6,7 +6,7 @@ from polestar_api import PolestarApi
 from polestar_api import grpc as grpc_call
 from polestar_api.codec import decode
 
-OUT = Path(__file__).parent / "dump" / "sensors.txt"
+OUT = Path(__file__).parent.parent / "dump" / "sensors.txt"
 PRIVATE = ("Location", "ChargeLocation")
 READS = [
     "get_battery", "get_exterior", "get_climate", "get_dashboard", "get_connectivity", "get_odometer",
@@ -17,6 +17,7 @@ READS = [
 
 raw_calls: list[tuple[str, bytes]] = []
 real_unary = grpc_call.unary_unary
+real_stream = grpc_call.unary_stream
 
 
 async def spy(channel, method, request_data, **kwargs):
@@ -24,7 +25,16 @@ async def spy(channel, method, request_data, **kwargs):
     raw_calls.append((method, data))
     return data
 
+
+# The charge limit, amp limit, charge timer and other "chronos" reads come back as streams.
+async def spy_stream(channel, method, request_data, **kwargs):
+    async for data in real_stream(channel, method, request_data, **kwargs):
+        raw_calls.append((method, data))
+        yield data
+
+
 grpc_call.unary_unary = spy
+grpc_call.unary_stream = spy_stream
 
 
 def tree(data: bytes, depth: int = 0) -> list[str]:

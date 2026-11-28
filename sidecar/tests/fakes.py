@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+
+from polestar_api.exceptions import AuthError, NetworkError
 from polestar_api.models.availability import Availability, AvailabilityStatus, UsageMode
 from polestar_api.models.battery import Battery, ChargerConnectionStatus, ChargingStatus, ChargingType
 from polestar_api.models.charging import (
@@ -173,19 +176,30 @@ class FakeLimits:
 
 
 class FakeApi:
-    def __init__(self, email: str, password: str, cars: list | None = None) -> None:
+    def __init__(self, email: str, password: str, cars: list | None = None, token_store=None) -> None:
         self.email, self.password = email, password
         self.cars = [FakeCar()] if cars is None else cars
+        self.token_store = token_store
         self.closed = False
+        self.limit_reads = 0
+        # Set by a test to hold the login open until released.
+        self.gate: asyncio.Event | None = None
 
     async def async_init(self):
+        if self.gate is not None:
+            await self.gate.wait()
         if self.password == "wrong":
-            raise RuntimeError("Login failed")
+            raise AuthError("Login failed")
+        if self.password == "offline":
+            raise NetworkError("No network")
 
     async def get_vehicles(self):
+        if self.password == "broken":
+            raise RuntimeError("Vehicle list failed")
         return self.cars
 
     async def get_charge_amp_limits(self, vin):
+        self.limit_reads += 1
         return FakeLimits()
 
     async def close(self):
@@ -204,3 +218,17 @@ class FakeCredentials:
 
     def clear(self):
         self.saved = None
+
+
+class FakeTokens:
+    def __init__(self) -> None:
+        self.cleared = 0
+
+    async def load(self):
+        return None
+
+    async def save(self, tokens):
+        pass
+
+    def clear(self):
+        self.cleared += 1

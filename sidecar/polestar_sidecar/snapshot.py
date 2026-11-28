@@ -23,11 +23,6 @@ from .readings import Readings
 RUNNING = {ClimatizationRunningStatus.ACTIVE, ClimatizationRunningStatus.ACTIVE_WITH_PRECLEANING, ClimatizationRunningStatus.HEATER_ACTIVE}
 STARTING = {ClimatizationRunningStatus.START_ATTEMPT, ClimatizationRunningStatus.START_AFTER_DELAY}
 HEAT_LEVEL = {HeatingIntensity.OFF: 0, HeatingIntensity.LEVEL1: 1, HeatingIntensity.LEVEL2: 2, HeatingIntensity.LEVEL3: 3}
-
-
-def heat(level: HeatingIntensity | None) -> int | None:
-    # None when the car doesn't report it, which is not the same as off.
-    return HEAT_LEVEL.get(level)
 SERVICE_SOON = {ServiceWarning.REGULAR_MAINTENANCE_ALMOST_TIME, ServiceWarning.ENGINE_HOURS_ALMOST_TIME, ServiceWarning.DISTANCE_DRIVEN_ALMOST_TIME}
 POSITIONS = (("front_left", "Front left"), ("front_right", "Front right"), ("rear_left", "Rear left"), ("rear_right", "Rear right"))
 FLUIDS = (("brake_fluid_level_warning", "Brake fluid"), ("engine_coolant_level_warning", "Coolant"), ("washer_fluid_level_warning", "Washer fluid"))
@@ -35,6 +30,23 @@ LIGHT_SUFFIX = "_warning"
 # The fluid warning enums are separate types sharing these values.
 UNREPORTED = 0
 NO_WARNING = 1
+
+
+def heat(level: HeatingIntensity | None) -> int | None:
+    # None when the car doesn't report it, which is not the same as off.
+    return HEAT_LEVEL.get(level)
+
+
+def v12_ok(h: Health | None) -> bool | None:
+    if h is None or h.low_voltage_battery_warning == LowVoltageBatteryWarning.UNSPECIFIED:
+        return None
+    return h.low_voltage_battery_warning != LowVoltageBatteryWarning.TOO_LOW
+
+
+def usage(a: Availability | None) -> str | None:
+    if a is None or a.usage_mode == UsageMode.UNSPECIFIED:
+        return None
+    return a.usage_mode.name.lower()
 
 
 def battery(b: Battery | None, target: TargetSocResponse | None) -> dict | None:
@@ -50,7 +62,8 @@ def battery(b: Battery | None, target: TargetSocResponse | None) -> dict | None:
         "amps": b.current_amps,
         "volts": b.voltage_volts,
         "minutes_to_target": b.time_to_target or b.time_to_full,
-        "target": None if target is None else target.target_level,
+        # An unanswered read comes back as 0, never a real limit.
+        "target": None if target is None else target.target_level or None,
         "avg_use": b.avg_consumption,
         "updated": None if b.timestamp is None else b.timestamp.seconds,
     }
@@ -145,10 +158,9 @@ def status(r: Readings) -> dict:
         "locked": None if r.exterior is None else r.exterior.is_locked,
         "openings": openings(r.exterior),
         "warnings": warnings(r.health),
-        "v12_ok": None if r.health is None else r.health.low_voltage_battery_warning != LowVoltageBatteryWarning.TOO_LOW,
+        "v12_ok": v12_ok(r.health),
         "outside_c": None if r.weather is None else r.weather.temperature_celsius,
-        "usage": None if r.availability is None or r.availability.usage_mode == UsageMode.UNSPECIFIED
-        else r.availability.usage_mode.name.lower(),
+        "usage": usage(r.availability),
     }
 
 
@@ -180,10 +192,18 @@ def _hhmm(t) -> str | None:
     return None if t is None else f"{t.hour:02d}:{t.minute:02d}"
 
 
-def _door(d) -> dict | None:
-    if d is None or d.open_status == OpenStatus.UNSPECIFIED:
+def _open_state(part) -> bool | None:
+    """Whether a door, window or lid is open; None when the car doesn't report it."""
+    if part is None or part.open_status == OpenStatus.UNSPECIFIED:
         return None
-    return {"open": _is_open(d.open_status), "locked": None if d.lock_status == LockStatus.UNSPECIFIED else d.lock_status == LockStatus.LOCKED}
+    return _is_open(part.open_status)
+
+
+def _door(d) -> dict | None:
+    is_open = _open_state(d)
+    if is_open is None:
+        return None
+    return {"open": is_open, "locked": None if d.lock_status == LockStatus.UNSPECIFIED else d.lock_status == LockStatus.LOCKED}
 
 
 def body(e: ExteriorStatus | None) -> dict | None:
@@ -191,8 +211,7 @@ def body(e: ExteriorStatus | None) -> dict | None:
         return None
 
     def side(group) -> dict:
-        parts = {k: None if group is None else getattr(group, k) for k, _ in POSITIONS}
-        return {k: None if p is None or p.open_status == OpenStatus.UNSPECIFIED else _is_open(p.open_status) for k, p in parts.items()}
+        return {k: _open_state(None if group is None else getattr(group, k)) for k, _ in POSITIONS}
 
     return {
         "locked": e.is_locked,
@@ -200,8 +219,8 @@ def body(e: ExteriorStatus | None) -> dict | None:
         "windows": side(e.windows),
         "hood": _door(e.hood.status if e.hood else None),
         "tailgate": _door(e.tailgate.status if e.tailgate else None),
-        "sunroof": None if e.sunroof is None or e.sunroof.open_status == OpenStatus.UNSPECIFIED else _is_open(e.sunroof.open_status),
-        "charge_lid": None if e.tank_lid is None or e.tank_lid.open_status == OpenStatus.UNSPECIFIED else _is_open(e.tank_lid.open_status),
+        "sunroof": _open_state(e.sunroof),
+        "charge_lid": _open_state(e.tank_lid),
     }
 
 
@@ -221,8 +240,7 @@ def health(h: Health | None) -> dict | None:
         "washer_fluid_ok": fluid("washer_fluid_level_warning"),
         "lights_checked": len(lights),
         "lights_failed": failed_lights(h),
-        "v12_ok": None if h.low_voltage_battery_warning == LowVoltageBatteryWarning.UNSPECIFIED
-        else h.low_voltage_battery_warning != LowVoltageBatteryWarning.TOO_LOW,
+        "v12_ok": v12_ok(h),
         "tyres_kpa": None if not h.front_left_tyre_pressure_kpa else {k: getattr(h, f"{k}_tyre_pressure_kpa") for k, _ in POSITIONS},
     }
 
@@ -253,6 +271,6 @@ def sensors(r: Readings, odometer: OdometerStatus | None, amp_limit: int | None,
             "model": details.model_name,
             "year": details.model_year,
             "software": details.installed_software_version,
-            "usage": None if r.availability is None else r.availability.usage_mode.name.lower(),
+            "usage": usage(r.availability),
         },
     }

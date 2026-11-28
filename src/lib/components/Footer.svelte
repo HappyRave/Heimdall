@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { oneDecimal } from '$lib/format';
   import Icon from './Icon.svelte';
 
   let { v12ok, outside }: { v12ok: boolean | null; outside: number | null } = $props();
@@ -10,7 +11,7 @@
     <span class:bad={!v12ok}><Icon name="batt" size={13} />12V {v12ok ? 'ok' : 'low'}</span>
   {/if}
   {#if outside !== null}
-    <span><Icon name="therm" size={13} />{Math.round(outside * 10) / 10}° outside</span>
+    <span><Icon name="therm" size={13} />{oneDecimal(outside)}° outside</span>
   {/if}
 </div>
 

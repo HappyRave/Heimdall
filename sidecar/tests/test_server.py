@@ -18,9 +18,11 @@ class Service:
     async def set_amp_limit(self, amps):
         return {"amps": amps}
 
-    async def live(self, on):
-        self.live_off = not on
-        return {"live": on}
+    async def climate_timers(self):
+        return {"when": object()}
+
+    async def close(self):
+        self.closed = True
 
 
 def server() -> tuple[Server, io.StringIO]:
@@ -56,9 +58,22 @@ async def test_emit_writes_one_json_line():
     assert json.loads(out.getvalue()) == {"event": "battery", "data": {"soc": 41}}
 
 
-async def test_run_answers_each_line_and_stops_live_at_eof():
+async def test_malformed_requests_still_get_an_answer():
+    s, _ = server()
+    assert (await s.handle("{not json"))["error"].startswith("Unreadable request")
+    assert await s.handle("[1, 2]") == {"id": None, "ok": False, "error": "A request must be a JSON object"}
+
+
+async def test_an_answer_that_cant_be_sent_becomes_an_error():
+    s, out = server()
+    await s._serve('{"id": 5, "cmd": "climate_timers"}')
+    reply = json.loads(out.getvalue())
+    assert reply["id"] == 5 and reply["ok"] is False and "Unsendable" in reply["error"]
+
+
+async def test_run_answers_each_line_and_closes_at_eof():
     s, out = server()
     await s.run(io.StringIO('{"id": 1, "cmd": "status"}\n\n{"id": 2, "cmd": "unlock"}\n'))
     lines = [json.loads(line) for line in out.getvalue().splitlines()]
     assert sorted(m["id"] for m in lines) == [1, 2]
-    assert s.service.live_off is True
+    assert s.service.closed is True

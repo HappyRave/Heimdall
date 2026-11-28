@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayLetter, euros, sessionWhen } from '$lib/format';
+  import { dayLetter, euros, oneDecimal, sessionWhen } from '$lib/format';
   import type { HistoryReport } from '$lib/types';
   import Icon from './Icon.svelte';
 
@@ -7,7 +7,7 @@
 
   const W = 290;
   const H = 70;
-  const total = $derived(Math.round(report.daily.reduce((s, d) => s + d.kwh, 0) * 10) / 10);
+  const total = $derived(oneDecimal(report.daily.reduce((s, d) => s + d.kwh, 0)));
   const max = $derived(Math.max(4, ...report.daily.map((d) => d.kwh)));
   const slot = $derived(W / Math.max(1, report.daily.length));
   const since = $derived(report.since ? new Date(report.since * 1000).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : null);
@@ -49,31 +49,6 @@
 <p class="note">{since ? `Recorded by this app since ${since}.` : 'History builds up from now on, one reading per refresh.'}</p>
 
 <style>
-  .chart {
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 8px 9px 6px;
-  }
-  .hi {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 11px;
-    color: var(--tx2);
-    margin-bottom: 4px;
-  }
-  .hi b {
-    font: 400 15px var(--num);
-    color: var(--tx);
-  }
-  .hi small {
-    font-size: 11px;
-    color: var(--tx2);
-  }
-  svg {
-    display: block;
-    width: 100%;
-  }
   rect {
     fill: var(--tile2);
   }
@@ -83,12 +58,6 @@
   text {
     font: 9px var(--num);
     fill: var(--tx2);
-  }
-  .ax {
-    display: flex;
-    font-size: 10px;
-    color: var(--tx3);
-    margin-top: 2px;
   }
   .ax span {
     text-align: center;
@@ -127,28 +96,7 @@
     background: var(--gold);
   }
   .kv {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
     margin-top: 6px;
-  }
-  .kv div {
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 6px 9px;
-  }
-  .kv span {
-    display: block;
-    font-size: 11px;
-    color: var(--tx2);
-  }
-  .kv b {
-    font: 400 15px var(--num);
-  }
-  .kv small {
-    font-size: 11px;
-    color: var(--tx2);
-    margin-left: 2px;
   }
   .empty {
     font-size: 12px;

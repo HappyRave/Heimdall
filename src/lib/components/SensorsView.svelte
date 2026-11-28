@@ -18,14 +18,26 @@
 
   let ampDraft = $state<number | null>(null);
   let limitDraft = $state<number | null>(null);
-  let timerDraft = $state<{ start: string; stop: string; active: boolean } | null>(null);
+  type ChargeTimer = { start: string; stop: string; active: boolean };
+  let timerDraft = $state<ChargeTimer | null>(null);
+  // What the car last accepted, until the next sensor read shows it.
+  let timerSent = $state<ChargeTimer | null>(null);
 
   const c = $derived(sensors?.charging);
   const b = $derived(sensors?.status.battery);
   const limit = $derived(limitDraft ?? b?.target ?? null);
-  const timer = $derived(timerDraft ?? (c?.timer ? { start: c.timer.start ?? '00:00', stop: c.timer.stop ?? '00:00', active: c.timer.active } : null));
+  const saved = $derived<ChargeTimer | null>(
+    timerSent ?? (c?.timer ? { start: c.timer.start ?? '00:00', stop: c.timer.stop ?? '00:00', active: c.timer.active } : null),
+  );
+  const timer = $derived(timerDraft ?? saved);
+
+  // A fresh read shows what the car really has.
+  $effect(() => {
+    void sensors;
+    timerSent = null;
+  });
   const timerChanged = $derived(
-    timerDraft !== null && !!c?.timer && (timerDraft.start !== c.timer.start || timerDraft.stop !== c.timer.stop || timerDraft.active !== c.timer.active),
+    timerDraft !== null && !!saved && (timerDraft.start !== saved.start || timerDraft.stop !== saved.stop || timerDraft.active !== saved.active),
   );
 
   const yesNo = (v: boolean | null, yes: string, no: string) => (v === null ? 'Not reported' : v ? yes : no);
@@ -49,7 +61,11 @@
 
   async function saveTimer() {
     if (timer === null) return;
-    if (await tracker.run('timer', 'set_charge_timer', { ...timer })) timerDraft = null;
+    const sent = { ...timer };
+    if (await tracker.run('chargeTimer', 'set_charge_timer', sent)) {
+      timerSent = sent;
+      timerDraft = null;
+    }
   }
 </script>
 
@@ -92,16 +108,16 @@
     {#if timer}
       <div class="timer">
         <span class="lbl">Charge timer</span>
-        <input type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
+        <input class="field" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
         <span class="to">–</span>
-        <input type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
-        <Toggle on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
+        <input class="field" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
+        <Toggle label="Charge timer" on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
       </div>
-      {#if timerChanged || tracker.pending.timer}
+      {#if timerChanged || tracker.pending.chargeTimer}
         <div class="save">
-          <span>{tracker.label('timer') ?? 'Unsaved change'}</span>
-          <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={!!tracker.pending.timer}>Undo</button>
-          <button class="btn gold" onclick={saveTimer} disabled={!!tracker.pending.timer}>Send to car</button>
+          <span>{tracker.label('chargeTimer') ?? 'Unsaved change'}</span>
+          <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={!!tracker.pending.chargeTimer}>Undo</button>
+          <button class="btn gold" onclick={saveTimer} disabled={!!tracker.pending.chargeTimer}>Send to car</button>
         </div>
       {/if}
     {/if}
@@ -187,36 +203,6 @@
     color: var(--tx2);
     margin: 18px 0;
   }
-  .kv {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-  }
-  .kv div {
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 6px 9px;
-  }
-  .kv .w {
-    grid-column: span 2;
-  }
-  .kv span {
-    display: block;
-    font-size: 11px;
-    color: var(--tx2);
-  }
-  .kv b {
-    font: 400 15px var(--num);
-  }
-  .kv small {
-    font-size: 11px;
-    color: var(--tx2);
-    margin-left: 2px;
-  }
-  .kv b.na {
-    color: var(--tx3);
-    font-size: 13px;
-  }
   .ok {
     color: var(--ok);
   }
@@ -243,9 +229,6 @@
     flex: 1;
   }
   .timer input {
-    background: var(--tile);
-    border: 1px solid var(--line);
-    border-radius: 6px;
     padding: 3px 6px;
     font: 400 13px var(--num);
   }

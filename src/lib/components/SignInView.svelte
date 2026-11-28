@@ -23,8 +23,8 @@
 
 <form onsubmit={submit}>
   <h1>Sign in with Polestar ID</h1>
-  <label>Email<input type="email" autocomplete="username" required bind:value={email} disabled={busy} /></label>
-  <label>Password<input type="password" autocomplete="current-password" required bind:value={password} disabled={busy} /></label>
+  <label>Email<input class="field" type="email" autocomplete="username" required bind:value={email} disabled={busy} /></label>
+  <label>Password<input class="field" type="password" autocomplete="current-password" required bind:value={password} disabled={busy} /></label>
   {#if error}<div class="warn">{error}</div>{/if}
   <button class="btn gold" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
   <p>Kept in Windows Credential Manager, never in a file.</p>
@@ -50,16 +50,9 @@
     width: 100%;
     margin-top: 4px;
     height: 32px;
-    border-radius: 6px;
-    background: var(--tile);
-    border: 1px solid var(--line);
     padding: 0 10px;
     font-size: 13px;
-    outline: none;
     user-select: text;
-  }
-  input:focus {
-    border-color: var(--gold);
   }
   .btn {
     width: 100%;

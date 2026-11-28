@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::{fs, io, path::Path};
 
 /// Refresh intervals offered in the settings page, in minutes; `None` is manual only.
@@ -14,6 +15,16 @@ pub struct HeatPreset {
     pub rl: u8,
     pub rr: u8,
     pub wheel: u8,
+}
+
+impl HeatPreset {
+    /// The `climate_start` arguments for the car service.
+    pub fn climate_args(&self) -> Value {
+        json!({
+            "seats": { "fl": self.fl, "fr": self.fr, "rl": self.rl, "rr": self.rr },
+            "wheel": self.wheel,
+        })
+    }
 }
 
 /// Which notification kinds are switched on.
@@ -97,7 +108,8 @@ impl Settings {
         Ok(settings)
     }
 
-    /// Writes settings as pretty JSON, creating the folder if needed.
+    /// Writes settings as pretty JSON, creating the folder if needed. The file is replaced in one
+    /// step, so a crash mid-write leaves the old settings rather than a broken file.
     ///
     /// # Errors
     /// Fails when the folder or file can't be written.
@@ -105,10 +117,12 @@ impl Settings {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
+        let temp = path.with_extension("json.tmp");
         fs::write(
-            path,
+            &temp,
             serde_json::to_string_pretty(self).map_err(io::Error::other)?,
-        )
+        )?;
+        fs::rename(&temp, path)
     }
 
     /// Checks the values the settings page can't express.
@@ -186,6 +200,33 @@ mod tests {
         };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path).unwrap(), s);
+    }
+
+    #[test]
+    fn saving_over_old_settings_leaves_no_temp_file() {
+        let path = temp_file("overwrite");
+        Settings::default().save(&path).unwrap();
+        let s = Settings {
+            car_name: "Mako".into(),
+            ..Default::default()
+        };
+        s.save(&path).unwrap();
+        assert_eq!(Settings::load(&path).unwrap(), s);
+        assert!(!path.with_extension("json.tmp").exists());
+    }
+
+    #[test]
+    fn climate_args_carry_every_seat_and_the_wheel() {
+        let h = HeatPreset {
+            fl: 2,
+            rr: 1,
+            wheel: 3,
+            ..Default::default()
+        };
+        assert_eq!(
+            h.climate_args(),
+            json!({"seats": {"fl": 2, "fr": 0, "rl": 0, "rr": 1}, "wheel": 3})
+        );
     }
 
     #[test]

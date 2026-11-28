@@ -1,18 +1,26 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import re
 from collections.abc import Callable
 from datetime import datetime
 
 from polestar_api import PolestarApi
-from polestar_api.models.charging import BatteryChargeTimer, ChargeTargetLevelSettingType, DailyTime, TimeZoneOffset
+from polestar_api.exceptions import AuthError
+from polestar_api.models.charging import (
+    BatteryChargeTimer,
+    ChargeTargetLevelSettingType,
+    DailyTime,
+    TargetSocResponse,
+    TimeZoneOffset,
+)
 from polestar_api.models.climatization import HeatingIntensity
 from polestar_api.models.common import CHRONOS_SUCCESS_STATES, ChronosStatus, ResponseStatusCode, Weekday
-from polestar_api.models.parking_climate_timer import ParkingClimateTimer
 from polestar_api.models.honkflash import HonkFlashAction
 from polestar_api.models.invocation import InvocationStatus
+from polestar_api.models.parking_climate_timer import ParkingClimateTimer
 
 from . import snapshot
 from .command_error import CommandError
@@ -30,6 +38,7 @@ REFUSALS = {
     InvocationStatus.NOT_ALLOWED_CONFLICTING_INVOCATION: "Another command is still running",
 }
 LEVELS = [HeatingIntensity.OFF, HeatingIntensity.LEVEL1, HeatingIntensity.LEVEL2, HeatingIntensity.LEVEL3]
+SEATS = {"fl", "fr", "rl", "rr"}
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
@@ -66,50 +75,81 @@ def _daily_time(text: str, zone: TimeZoneOffset) -> DailyTime:
     return DailyTime(hour=int(m[1]), minute=int(m[2]), time_zone=zone)
 
 
+def _heat(level: int) -> HeatingIntensity:
+    if not isinstance(level, int) or not 0 <= level <= 3:
+        raise CommandError(f"Heat level must be 0–3, got {level!r}")
+    return LEVELS[level]
+
+
 class CarService:
-    def __init__(self, credentials, emit: Callable[[str, dict], None], api_factory=PolestarApi) -> None:
+    def __init__(self, credentials, tokens, emit: Callable[[str, dict], None], api_factory=PolestarApi) -> None:
         self._credentials = credentials
+        self._tokens = tokens
         self._emit = emit
         self._api_factory = api_factory
+        # Start, sign-in and sign-out each replace the session; they must not interleave.
+        self._session = asyncio.Lock()
+        # Two timer writes at once would pick the same free slot on the car.
+        self._timer_writes = asyncio.Lock()
         self._api = None
         self._car = None
-        self._target = None
+        self._target: TargetSocResponse | None = None
+        self._details = None
         self._live_task: asyncio.Task | None = None
 
     # -- Session
 
     async def start(self) -> dict:
-        saved = self._credentials.load()
-        if saved is None:
-            return {"signed_in": False, "email": None}
-        await self._connect(*saved)
-        return {"signed_in": True, "email": saved[0]}
+        """Signs in with the saved login. A rejected login means signed out; any other failure
+        (no network yet, Polestar down) is raised so the app can try again later."""
+        async with self._session:
+            saved = self._credentials.load()
+            if saved is None:
+                return {"signed_in": False, "email": None}
+            try:
+                await self._connect(*saved)
+            except AuthError as e:
+                log.warning("Saved login rejected: %s", e)
+                return {"signed_in": False, "email": saved[0]}
+            return {"signed_in": True, "email": saved[0]}
 
     async def sign_in(self, email: str, password: str) -> dict:
-        await self._connect(email, password)
-        self._credentials.save(email, password)
-        return {"signed_in": True, "email": email}
+        async with self._session:
+            # A token kept from an earlier login may belong to another account.
+            self._tokens.clear()
+            await self._connect(email, password)
+            self._credentials.save(email, password)
+            return {"signed_in": True, "email": email}
 
     async def sign_out(self) -> dict:
-        await self._disconnect()
-        self._credentials.clear()
-        return {"signed_in": False, "email": None}
+        async with self._session:
+            await self._disconnect()
+            self._credentials.clear()
+            self._tokens.clear()
+            return {"signed_in": False, "email": None}
+
+    async def close(self) -> None:
+        async with self._session:
+            await self._disconnect()
 
     async def _connect(self, email: str, password: str) -> None:
         await self._disconnect()
-        api = self._api_factory(email=email, password=password)
-        await api.async_init()
-        cars = await api.get_vehicles()
-        if not cars:
+        api = self._api_factory(email=email, password=password, token_store=self._tokens)
+        try:
+            await api.async_init()
+            cars = await api.get_vehicles()
+            if not cars:
+                raise CommandError("No car on this Polestar ID")
+        except BaseException:
             await api.close()
-            raise CommandError("No car on this Polestar ID")
+            raise
         self._api, self._car = api, cars[0]
 
     async def _disconnect(self) -> None:
         await self.live(False)
         if self._api is not None:
             await self._api.close()
-        self._api = self._car = self._target = None
+        self._api = self._car = self._target = self._details = None
 
     def _vehicle(self):
         if self._car is None:
@@ -120,34 +160,50 @@ class CarService:
 
     async def _readings(self) -> Readings:
         car = self._vehicle()
-        battery, exterior, climate, health, weather, availability, target = await asyncio.gather(
+        # One call first, so an expired login is renewed once rather than by every parallel read.
+        availability = await car.get_availability()
+        battery, exterior, climate, health, weather, target = await asyncio.gather(
             car.get_battery(), car.get_exterior(), car.get_climate(), car.get_health(),
-            car.get_weather(), car.get_availability(), car.get_target_soc(),
+            car.get_weather(), car.get_target_soc(),
         )
         self._target = target
         return Readings(battery, exterior, climate, health, weather, availability, target)
+
+    async def _car_details(self) -> dict:
+        """What never changes for a car (model, software, amp range), read once per session."""
+        if self._details is None:
+            car = self._vehicle()
+            info, limits = await asyncio.gather(car.get_mycars(), self._api.get_charge_amp_limits(car.vin))
+            self._details = {
+                "info": info,
+                "amp_range": None if limits is None or not limits.supported else (limits.min_amps, limits.max_amps),
+            }
+        return self._details
 
     async def status(self) -> dict:
         return snapshot.status(await self._readings())
 
     async def sensors(self) -> dict:
         car = self._vehicle()
-        readings, odometer, amp, timer, info, limits = await asyncio.gather(
-            self._readings(), car.get_odometer(), car.get_amp_limit(), car.get_charge_timer(),
-            car.get_mycars(), self._api.get_charge_amp_limits(car.vin),
+        readings, odometer, amp, timer, details = await asyncio.gather(
+            self._readings(), car.get_odometer(), car.get_amp_limit(), car.get_charge_timer(), self._car_details(),
         )
-        data = snapshot.sensors(readings, odometer, amp.amperage_limit, timer, info)
-        data["charging"]["amp_range"] = None if limits is None or not limits.supported else [limits.min_amps, limits.max_amps]
+        # The library answers 0 when the car doesn't reply in time; 0 A is never a real limit.
+        data = snapshot.sensors(readings, odometer, amp.amperage_limit or None, timer, details["info"])
+        data["charging"]["amp_range"] = None if details["amp_range"] is None else list(details["amp_range"])
         return data
 
     # -- Commands
 
     async def climate_start(self, seats: dict, wheel: int) -> dict:
-        level = lambda key: LEVELS[seats.get(key, 0)]
+        unknown = set(seats) - SEATS
+        if unknown:
+            raise CommandError(f"Unknown seats {sorted(unknown)}")
+        heat = {key: _heat(seats.get(key, 0)) for key in SEATS}
         return _invocation(await self._vehicle().start_climate(
-            front_left_seat=level("fl"), front_right_seat=level("fr"),
-            rear_left_seat=level("rl"), rear_right_seat=level("rr"),
-            steering_wheel=LEVELS[wheel],
+            front_left_seat=heat["fl"], front_right_seat=heat["fr"],
+            rear_left_seat=heat["rl"], rear_right_seat=heat["rr"],
+            steering_wheel=_heat(wheel),
         ))
 
     async def climate_stop(self) -> dict:
@@ -168,10 +224,21 @@ class CarService:
     async def set_target_soc(self, level: int) -> dict:
         if not 40 <= level <= 100 or level % 10:
             raise CommandError(f"Charge limit must be 40–100% in steps of 10, got {level}")
-        kind = self._target.setting_type if self._target is not None else ChargeTargetLevelSettingType.CUSTOM
-        return _chronos(await self._vehicle().set_target_soc(level, kind))
+        t = self._target
+        # An unanswered read comes back as UNSPECIFIED, which the car won't accept as a setting type.
+        kind = t.setting_type if t and t.setting_type != ChargeTargetLevelSettingType.UNSPECIFIED else ChargeTargetLevelSettingType.CUSTOM
+        result = _chronos(await self._vehicle().set_target_soc(level, kind))
+        # So live battery updates show the new limit before the next full read.
+        self._target = dataclasses.replace(t, target_level=level, setting_type=kind) if t else TargetSocResponse(target_level=level, setting_type=kind)
+        return result
 
     async def set_amp_limit(self, amps: int) -> dict:
+        amp_range = (await self._car_details())["amp_range"]
+        if amp_range is None:
+            raise CommandError("This car doesn't report the amp limits it accepts")
+        low, high = amp_range
+        if not isinstance(amps, int) or not low <= amps <= high:
+            raise CommandError(f"Amp limit must be {low}–{high} A, got {amps!r}")
         return _chronos(await self._vehicle().set_amp_limit(amps))
 
     async def set_charge_timer(self, start: str, stop: str, active: bool) -> dict:
@@ -194,19 +261,22 @@ class CarService:
         days = tuple(Weekday(d) for d in sorted(set(weekdays)))
         if Weekday.UNSPECIFIED in days:
             raise CommandError("Weekdays go from 1 (Monday) to 7 (Sunday)")
-        existing = await self._vehicle().get_climate_timers()
-        mine = next((t for t in existing if t.timer_id == id), None) if id else None
-        if id and mine is None:
-            raise CommandError("That timer no longer exists on the car")
-        index = mine.index if mine else next(i for i in range(len(existing) + 1) if i not in {t.index for t in existing})
-        timer = ParkingClimateTimer(
-            timer_id=id, index=index, ready_at_hour=hour, ready_at_minute=minute,
-            activated=active, repeat=bool(days), weekdays=days,
-        )
-        return _chronos_code(await self._vehicle().set_climate_timer(timer))
+        async with self._timer_writes:
+            existing = await self._vehicle().get_climate_timers()
+            mine = next((t for t in existing if t.timer_id == id), None) if id else None
+            if id and mine is None:
+                raise CommandError("That timer no longer exists on the car")
+            used = {t.index for t in existing}
+            index = mine.index if mine else next(i for i in range(len(existing) + 1) if i not in used)
+            timer = ParkingClimateTimer(
+                timer_id=id, index=index, ready_at_hour=hour, ready_at_minute=minute,
+                activated=active, repeat=bool(days), weekdays=days,
+            )
+            return _chronos_code(await self._vehicle().set_climate_timer(timer))
 
     async def delete_climate_timer(self, id: str) -> dict:
-        return _chronos_code(await self._vehicle().delete_climate_timer(id))
+        async with self._timer_writes:
+            return _chronos_code(await self._vehicle().delete_climate_timer(id))
 
     # -- Live battery stream
 

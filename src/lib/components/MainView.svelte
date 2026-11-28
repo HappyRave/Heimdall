@@ -4,7 +4,7 @@
   import { fly } from 'svelte/transition';
   import type { CommandTracker } from '$lib/command-tracker.svelte';
   import { MOTION, justOpened, ms } from '$lib/motion.svelte';
-  import { alerts, chargeLine, windowsLine } from '$lib/format';
+  import { alerts, chargeLine, openWindows, windowsLine } from '$lib/format';
   import type { CarLocation, Heat, Settings, Status } from '$lib/types';
   import ClimateTile from './ClimateTile.svelte';
   import Footer from './Footer.svelte';
@@ -35,11 +35,9 @@
   const b = $derived(status.battery);
   const charging = $derived(b?.charging === 'charging');
   const lines = $derived(alerts(status));
-  const windowsOpen = $derived(status.openings.some((o) => o.endsWith('window')));
-  function startClimate() {
-    const h = settings.heat;
-    tracker.run('climate', 'climate_start', { seats: { fl: h.fl, fr: h.fr, rl: h.rl, rr: h.rr }, wheel: h.wheel });
-  }
+  const windowsOpen = $derived(openWindows(status).length > 0);
+  // Rust adds the seat and wheel heat from settings.
+  const startClimate = () => tracker.run('climate', 'climate_start');
 
   // Charge and range count to a new value when a refresh changes them, never just because the
   // popup or the tab opened.
@@ -98,7 +96,6 @@
       climate={status.climate}
       preset={settings.heat}
       rearOpen={settings.rearSeatsOpen}
-      busy={tracker.label('climate')}
       onstart={startClimate}
       onstop={() => tracker.run('climate', 'climate_stop')}
       onpreset={(heat: Heat) => onsettings({ ...settings, heat })}
@@ -179,28 +176,14 @@
     margin-top: 14px;
   }
   .tile {
-    background: var(--tile);
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 10px;
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-height: 72px;
     text-align: left;
-    color: var(--tx2);
   }
   .tile:hover:not(:disabled) {
     background: var(--tile2);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .tile,
-    .tile b {
-      transition:
-        background 260ms,
-        border-color 260ms,
-        color 260ms;
-    }
   }
   .tile:disabled {
     opacity: 1;
@@ -212,6 +195,7 @@
     font-weight: 600;
     font-size: 12px;
     color: var(--tx);
+    transition: color var(--motion-swap);
   }
   .tile span {
     font-size: 11px;

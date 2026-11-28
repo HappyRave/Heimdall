@@ -28,12 +28,14 @@ const CAR_COMMANDS: [&str; 11] = [
 /// Everything the popup needs to draw itself when it loads.
 #[tauri::command]
 pub fn snapshot(state: State<'_, AppState>) -> Value {
+    let settings = state.settings.lock().expect("settings lock").clone();
+    let s = state.session();
     json!({
-        "settings": *state.settings.lock().expect("settings lock"),
-        "status": *state.status.lock().expect("status lock"),
-        "signedIn": *state.signed_in.lock().expect("signed_in lock"),
-        "email": *state.email.lock().expect("email lock"),
-        "live": *state.live.lock().expect("live lock"),
+        "settings": settings,
+        "status": s.status,
+        "signedIn": s.signed_in,
+        "email": s.email,
+        "live": s.live,
     })
 }
 
@@ -81,8 +83,9 @@ pub async fn climate_timers(state: State<'_, AppState>) -> Result<Value, String>
 }
 
 /// The History page and temperature graph; `today` and `month` are the local midnight and
-/// first of the month in unix seconds, which the popup knows from its time zone.
-#[tauri::command]
+/// first of the month in unix seconds, which the popup knows from its time zone. Runs off the
+/// main thread, since it reads a month of history.
+#[tauri::command(async)]
 pub fn history(state: State<'_, AppState>, today: i64, month: i64) -> Result<Report, String> {
     let (capacity, price) = {
         let s = state.settings.lock().expect("settings lock");
@@ -96,13 +99,24 @@ pub fn history(state: State<'_, AppState>, today: i64, month: i64) -> Result<Rep
     ))
 }
 
-/// Sends one command to the car, then reads it again shortly after.
+/// Sends one command to the car, then reads it again shortly after. Climate starts with the
+/// seat and wheel heat from settings.
 #[tauri::command]
 pub async fn car(app: AppHandle, cmd: String, args: Value) -> Result<Value, String> {
     if !CAR_COMMANDS.contains(&cmd.as_str()) {
         return Err(format!("Unknown car command {cmd}"));
     }
-    let reply = app.state::<AppState>().sidecar.request(&cmd, args).await?;
+    let st = app.state::<AppState>();
+    let args = if cmd == "climate_start" {
+        st.settings
+            .lock()
+            .expect("settings lock")
+            .heat
+            .climate_args()
+    } else {
+        args
+    };
+    let reply = st.sidecar.request(&cmd, args).await?;
     car_sync::follow_up(app);
     Ok(reply)
 }
@@ -115,7 +129,9 @@ pub async fn sign_in(app: AppHandle, email: String, password: String) -> Result<
         .request("sign_in", json!({ "email": email, "password": password }))
         .await?;
     car_sync::set_session(&app, &session);
-    car_sync::refresh(&app).await.map(|_| ())
+    // Signed in either way; a failed first read shows as its own error.
+    car_sync::refresh_logged(&app).await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -147,11 +163,14 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
         .save(&st.settings_path)
         .map_err(|e| format!("Can't save settings: {e}"))?;
     *st.settings.lock().expect("settings lock") = settings.clone();
-    st.settings_changed.notify_waiters();
+    // Only a new interval restarts the scheduler's wait; renaming the car shouldn't.
+    if settings.refresh_minutes != previous.refresh_minutes {
+        st.settings_changed.notify_waiters();
+    }
     if let Err(e) = app.emit("settings", &settings) {
         eprintln!("Can't send settings to the popup: {e}");
     }
-    car_sync::update_tray(&app);
+    tray::update(&app);
     if settings.live_while_charging != previous.live_while_charging {
         car_sync::manage_live(&app).await;
     }

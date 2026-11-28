@@ -44,21 +44,15 @@
     width: calc((100% - 10px) / 4);
     border-radius: 5px;
     background: var(--tile2);
+    transition:
+      transform var(--motion-pill) cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity var(--motion-pill);
   }
   .pill.gone {
     opacity: 0;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .pill {
-      transition:
-        transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
-        opacity 160ms;
-    }
-    button {
-      transition: color 200ms;
-    }
-  }
   button {
+    transition: color var(--motion-pill);
     position: relative;
     flex: 1;
     padding: 5px 0;

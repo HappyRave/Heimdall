@@ -1,19 +1,24 @@
 use crate::{
     alerts::Alert,
     app_state::AppState,
-    car_sync::{self, TRAY_ID},
+    car_sync::{self, climate_running},
     popup_position::{Area, fit_height, place},
+    ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
     tray_menu::TrayMenu,
+    tray_summary::{TraySummary, summarize},
     window_bounds::set_bounds,
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Emitter, Manager, Rect, WebviewWindow,
+    image::Image,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
 pub const POPUP: &str = "main";
+const TRAY_ID: &str = "main";
+const ICON_PX: u32 = 32;
 /// Popup content size in logical px. Fixed: acrylic misdraws while a window resizes, so it is only
 /// sized while hidden, and pages scroll inside it.
 const POPUP_WIDTH: f64 = 340.0;
@@ -22,6 +27,54 @@ const POPUP_HEIGHT: f64 = 580.0;
 const REOPEN_GUARD: Duration = Duration::from_millis(400);
 /// Space between the popup and the taskbar, like Windows' own flyouts, in logical pixels.
 const GAP: f64 = 12.0;
+
+/// Everything the tray shows, to skip redrawing when nothing changed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrayLook {
+    summary: TraySummary,
+    climate_running: bool,
+    light_taskbar: bool,
+}
+
+/// Brings the tray icon, tooltip and menu in line with the latest status.
+pub fn update(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let name = st.settings.lock().expect("settings lock").car_name.clone();
+    let look = {
+        let s = st.session();
+        TrayLook {
+            summary: summarize(&name, s.status.as_ref()),
+            climate_running: s.status.as_ref().is_some_and(climate_running),
+            light_taskbar: st.taskbar_light(),
+        }
+    };
+    {
+        let mut shown = st.tray_look.lock().expect("tray_look lock");
+        if shown.as_ref() == Some(&look) {
+            return;
+        }
+        *shown = Some(look.clone());
+    }
+    if let Some(menu) = st.tray_menu.lock().expect("tray_menu lock").as_ref() {
+        menu.show_state(&look.summary.tooltip, look.climate_running);
+    }
+    let palette = if look.light_taskbar {
+        &LIGHT_TASKBAR
+    } else {
+        &DARK_TASKBAR
+    };
+    let rgba = ring_icon::render(ICON_PX, look.summary.soc, look.summary.state, palette);
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        eprintln!("Tray icon missing");
+        return;
+    };
+    if let Err(e) = tray.set_icon(Some(Image::new_owned(rgba, ICON_PX, ICON_PX))) {
+        eprintln!("Can't set tray icon: {e}");
+    }
+    if let Err(e) = tray.set_tooltip(Some(look.summary.tooltip)) {
+        eprintln!("Can't set tray tooltip: {e}");
+    }
+}
 
 fn remember_tray(app: &AppHandle, rect: &Rect) {
     let pos = rect.position.to_physical::<i32>(1.0);
@@ -41,6 +94,18 @@ fn remember_tray(app: &AppHandle, rect: &Rect) {
 /// Sizes the popup and moves it next to the tray icon, inside the work area of the tray's monitor,
 /// shorter when that area can't fit its full height. Call it only while the popup is hidden.
 fn place_popup(app: &AppHandle, window: &WebviewWindow) {
+    // Moving onto a monitor with another scale makes Windows resize the window once more, and
+    // the frame around the content is only known at the new scale: place it a second time.
+    for _ in 0..2 {
+        match place_once(app, window) {
+            Some(true) => {}
+            Some(false) | None => return,
+        }
+    }
+}
+
+/// One placement pass; `Some(true)` when the window came from a monitor with another scale.
+fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
     let tray = *app
         .state::<AppState>()
         .tray_rect
@@ -54,22 +119,23 @@ fn place_popup(app: &AppHandle, window: &WebviewWindow) {
         Ok(Some(m)) => m,
         Ok(None) => {
             eprintln!("No monitor for the popup");
-            return;
+            return None;
         }
         Err(e) => {
             eprintln!("Can't find the popup's monitor: {e}");
-            return;
+            return None;
         }
     };
-    let (outer, inner, pos) = match (
+    let (outer, inner, pos, window_scale) = match (
         window.outer_size(),
         window.inner_size(),
         window.outer_position(),
+        window.scale_factor(),
     ) {
-        (Ok(o), Ok(i), Ok(p)) => (o, i, p),
-        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+        (Ok(o), Ok(i), Ok(p), Ok(s)) => (o, i, p, s),
+        (Err(e), ..) | (_, Err(e), ..) | (_, _, Err(e), _) | (.., Err(e)) => {
             eprintln!("Can't read the popup size: {e}");
-            return;
+            return None;
         }
     };
     let scale = monitor.scale_factor();
@@ -92,7 +158,9 @@ fn place_popup(app: &AppHandle, window: &WebviewWindow) {
     let (x, y) = tray.map_or((pos.x, pos.y), |t| place(t, (w, h), work, gap));
     if let Err(e) = set_bounds(window, x, y, w, h) {
         eprintln!("Can't move the popup: {e}");
+        return None;
     }
+    Some((window_scale - scale).abs() > f64::EPSILON)
 }
 
 /// Sends a quick action from the tray menu; failures become a notification, since the popup may be closed.
@@ -119,17 +187,16 @@ fn on_menu(app: &AppHandle, id: &str) {
     let st = app.state::<AppState>();
     match id {
         "climate" => {
-            let running = st
-                .status
-                .lock()
-                .expect("status lock")
-                .as_ref()
-                .is_some_and(|s| s["climate"]["running"] == Value::Bool(true));
+            let running = st.session().status.as_ref().is_some_and(climate_running);
             if running {
                 quick_action(app, "Stop climate", "climate_stop", json!({}));
             } else {
-                let h = st.settings.lock().expect("settings lock").heat.clone();
-                let args = json!({ "seats": { "fl": h.fl, "fr": h.fr, "rl": h.rl, "rr": h.rr }, "wheel": h.wheel });
+                let args = st
+                    .settings
+                    .lock()
+                    .expect("settings lock")
+                    .heat
+                    .climate_args();
                 quick_action(app, "Start climate", "climate_start", args);
             }
         }
@@ -180,7 +247,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .tray_menu
         .lock()
         .expect("tray_menu lock") = Some(menu);
-    car_sync::update_tray(app);
+    update(app);
     Ok(())
 }
 
@@ -216,8 +283,7 @@ pub fn toggle_popup(app: &AppHandle) {
         .expect("settings lock")
         .refresh_minutes
         .is_some();
-    let signed_in = *st.signed_in.lock().expect("signed_in lock") == Some(true);
-    if auto && signed_in {
+    if auto && st.signed_in() {
         let app = app.clone();
         tauri::async_runtime::spawn(async move { car_sync::refresh_logged(&app).await });
     }
@@ -226,6 +292,10 @@ pub fn toggle_popup(app: &AppHandle) {
 /// Hides the window and tells the page to blank itself: the page keeps drawing while hidden, so
 /// the frame shown when the window comes back is blank instead of the old page.
 pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
+    // Hiding also takes the focus away, which asks to hide a second time.
+    if !window.is_visible().unwrap_or(false) {
+        return;
+    }
     if let Err(e) = window.hide() {
         eprintln!("Can't hide the popup: {e}");
     }
