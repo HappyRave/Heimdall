@@ -63,6 +63,9 @@
     margin-right: 2px;
     white-space: nowrap;
   }
+  .ib:last-child {
+    margin-right: -4px;
+  }
   .spin :global(svg) {
     animation: spin 0.9s linear infinite;
   }

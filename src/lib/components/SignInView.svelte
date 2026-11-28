@@ -27,28 +27,24 @@
   <label>Password<input class="field" type="password" autocomplete="current-password" required bind:value={password} disabled={busy} /></label>
   {#if error}<div class="warn">{error}</div>{/if}
   <button class="btn gold" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-  <p>Kept in Windows Credential Manager, never in a file.</p>
+  <p class="note">Kept in Windows Credential Manager, never in a file.</p>
 </form>
 
 <style>
-  form {
-    padding-top: 4px;
-  }
   h1 {
     font-size: 13px;
     font-weight: 600;
-    margin-bottom: 4px;
   }
   label {
     display: block;
-    margin-top: 10px;
+    margin-top: 12px;
     font-size: 11px;
     color: var(--tx2);
   }
   input {
     display: block;
     width: 100%;
-    margin-top: 4px;
+    margin-top: 6px;
     height: 32px;
     padding: 0 10px;
     font-size: 13px;
@@ -56,11 +52,6 @@
   }
   .btn {
     width: 100%;
-    margin-top: 14px;
-  }
-  p {
-    font-size: 12px;
-    color: var(--tx2);
-    margin-top: 10px;
+    margin-top: 12px;
   }
 </style>

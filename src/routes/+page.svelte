@@ -191,7 +191,7 @@
 <main><div class="body" bind:this={body}>
   {#if snap === null || snap.signedIn === null}
     <div class="page">
-      <p class="note">Connecting to the car…</p>
+      <p class="empty">Connecting to the car…</p>
       {#if error}<div class="warn"><Icon name="warn" /><span>{error}</span></div>{/if}
     </div>
   {:else if !snap.signedIn}
@@ -251,7 +251,7 @@
     {:else if status}
       <MainView {status} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />
     {:else}
-      <p class="note">Reading the car…</p>
+      <p class="empty">Reading the car…</p>
     {/if}
     </div>
     {/key}
@@ -288,6 +288,9 @@
     padding: 0 10px 12px 16px;
     scrollbar-gutter: stable;
   }
+  .top + .page {
+    padding-top: 12px;
+  }
   .page > :global(*),
   .view > :global(*) {
     flex-shrink: 0;
@@ -304,9 +307,10 @@
     background: var(--tile2);
     border-radius: 3px;
   }
-  .note {
-    color: var(--tx2);
-    padding: 8px 0;
+  .page > .err,
+  .page > .upd-bar {
+    margin-top: 0;
+    margin-bottom: 12px;
   }
   .err {
     width: 100%;
@@ -335,7 +339,7 @@
     flex: 1;
   }
   .upd-bar .btn {
-    height: 24px;
+    height: 26px;
     padding: 0 10px;
   }
 </style>

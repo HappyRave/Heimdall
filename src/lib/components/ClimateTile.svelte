@@ -94,7 +94,6 @@
   }
   .more {
     grid-column: 1 / -1;
-    margin-top: -2px;
     display: flex;
     flex-direction: column;
     gap: 8px;

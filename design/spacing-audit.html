@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · spacing &amp; margin audit</title>
+<style>
+:root {
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --num: Bahnschrift, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --bg: #0b0c0e;
+  --panel: #121418;
+  --tile: rgba(255,255,255,0.05);
+  --tile2: rgba(255,255,255,0.095);
+  --line: rgba(255,255,255,0.08);
+  --tx: #ecebe7;
+  --tx2: #9b9da2;
+  --tx3: #6b6e74;
+  --gold: #d6a14b;
+  --high: #ff5c53;
+  --med: #e2a43b;
+  --low: #7aa2ff;
+  --ok: #58c27d;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 13px/1.5 var(--ui);
+  padding: 32px 26px 96px;
+  max-width: 1720px;
+  margin: 0 auto;
+}
+a { color: var(--gold); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font: 300 30px/1.15 var(--disp); letter-spacing: -0.01em; }
+h2 { font: 400 20px/1.25 var(--disp); margin: 38px 0 14px; }
+h3 { font: 600 13px/1.3 var(--ui); }
+code {
+  font: 11.5px var(--mono);
+  background: rgba(255,255,255,0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #e4ded0;
+}
+.meta { color: var(--tx2); margin: 6px 0 18px; }
+.tag {
+  display: inline-block;
+  font: 700 10px/1 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.tag.high { background: rgba(255,92,83,0.16); color: #ff8a82; }
+.tag.med { background: rgba(226,164,59,0.18); color: #f0be67; }
+.tag.low { background: rgba(122,162,255,0.15); color: #9abaff; }
+.tag.prop { background: rgba(88,194,125,0.14); color: #7ad99a; }
+.tag.view { background: rgba(255,255,255,0.08); color: var(--tx2); }
+
+.summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-right: 16px;
+  border-right: 1px solid var(--line);
+}
+.stat:last-child { border-right: 0; }
+.stat b { font: 400 22px var(--num); }
+.stat span { color: var(--tx2); font-size: 12px; }
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(11,12,14,0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.toolbar .lbl { color: var(--tx3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 2px; }
+.fbtn {
+  border: 1px solid var(--line);
+  background: var(--tile);
+  color: var(--tx2);
+  font: 600 12px var(--ui);
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fbtn:hover { color: var(--tx); background: var(--tile2); }
+.fbtn.on { background: var(--gold); color: #1b1409; border-color: transparent; }
+.fbtn.ov.on { background: #2b8a4c; color: #fff; }
+.fsep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+
+/* Screenshot Gallery */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(368px, 1fr));
+  gap: 20px;
+}
+.scard {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scard.hidden { display: none; }
+.scard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scard-head h3 { font-size: 13.5px; color: var(--tx); }
+.scard-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.shot-frame {
+  position: relative;
+  width: 340px;
+  height: 580px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+  background: #141518;
+}
+.shot-frame img {
+  display: block;
+  width: 340px;
+  height: 580px;
+}
+.shot-svg {
+  position: absolute;
+  inset: 0;
+  width: 340px;
+  height: 580px;
+  pointer-events: auto;
+}
+.shot-svg.off { display: none; }
+.ov-group { cursor: pointer; transition: opacity 0.14s ease; }
+.shot-svg.dimmed .ov-group:not(.active) { opacity: 0.22; }
+.ov-group.hidden { display: none; }
+@keyframes pulseBox {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+  50% { filter: drop-shadow(0 0 8px rgba(214,161,75,0.95)); }
+}
+.ov-group.pulse { animation: pulseBox 0.7s ease 2; }
+
+.scard-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+}
+.note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.note-row:hover, .note-row.active {
+  background: rgba(255,255,255,0.07);
+  border-color: rgba(255,255,255,0.12);
+}
+.note-row.hidden { display: none; }
+.note-row span.txt { color: var(--tx2); flex: 1; }
+.note-row b { color: var(--tx); font-weight: 600; white-space: nowrap; }
+
+/* Findings List */
+.findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  gap: 14px;
+}
+.fcard {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.fcard:hover { border-color: rgba(255,255,255,0.2); }
+.fcard.active { border-color: var(--gold); background: #181a1f; }
+.fcard.hidden { display: none; }
+.fhead { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.fid { font: 600 12px var(--num); color: var(--tx3); }
+.fhead h3 { font-size: 14px; font-weight: 600; margin-right: auto; }
+.fdesc { color: #cfcec9; font-size: 12.5px; }
+.fmetrics { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--tx2); }
+.fprop { border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; color: #b9e6c7; }
+.fcites { font: 11px var(--mono); color: var(--tx3); }
+
+/* Matrix Table */
+.tbl-wrap {
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 700 10px var(--ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tx3); background: rgba(255,255,255,0.02); }
+tr:last-child td { border-bottom: 0; }
+td strong { color: var(--tx); font-weight: 600; }
+.mismatch { color: #ff9c95; font-weight: 600; }
+.okv { color: #84dfa2; }
+
+.scale-box {
+  margin-top: 16px;
+  background: var(--panel);
+  border: 1px solid rgba(88,194,125,0.28);
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.scale-item b { display: block; font-size: 12px; color: var(--tx); margin-bottom: 2px; }
+.scale-item span { font-size: 12px; color: var(--tx2); }
+</style>
+</head>
+<body>
+
+<h1>Heimdall — visual spacing &amp; margin audit</h1>
+<p class="meta">
+  11 real 340 × 580 px screenshots captured from the live built app (dark mode) with pixel-accurate <code>getBoundingClientRect()</code> highlights overlaid directly on every offending gap, padding, and grid hole ·
+  <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a> · <a href="round5.html">Round 5</a> · <a href="round6.html">Round 6</a> · <a href="round7.html">Round 7</a>
+</p>
+
+<div class="summary-bar">
+  <div class="stat"><b>11</b><span>live screenshots</span></div>
+  <div class="stat"><b>14</b><span>findings (<code>S1</code>–<code>S14</code>)</span></div>
+  <div class="stat"><b style="color:#ff8a82">5</b><span>high</span></div>
+  <div class="stat"><b style="color:#f0be67">6</b><span>medium</span></div>
+  <div class="stat"><b style="color:#9abaff">3</b><span>low</span></div>
+  <div class="stat" style="color:var(--tx2);font-size:12px">Click any highlight pill on a screenshot (or any card below) to jump between screenshot and fix.</div>
+</div>
+
+<div class="toolbar">
+  <button class="fbtn ov on" id="toggleOverlays">Highlights: ON</button>
+  <span class="fsep"></span>
+  <span class="lbl">Severity</span>
+  <button class="fbtn on" data-sev="all">All (14)</button>
+  <button class="fbtn" data-sev="high">High (5)</button>
+  <button class="fbtn" data-sev="med">Medium (6)</button>
+  <button class="fbtn" data-sev="low">Low (3)</button>
+  <span class="fsep"></span>
+  <span class="lbl">View</span>
+  <button class="fbtn on" data-view="all">All views</button>
+  <button class="fbtn" data-view="car">Car</button>
+  <button class="fbtn" data-view="map">Map</button>
+  <button class="fbtn" data-view="history">History</button>
+  <button class="fbtn" data-view="sensors">Sensors</button>
+  <button class="fbtn" data-view="settings">Settings</button>
+  <button class="fbtn" data-view="shell">Sign-in</button>
+</div>
+
+<h2>Annotated app screenshots (340 × 580 px)</h2>
+<div class="gallery" id="gallery"></div>
+
+<h2>All findings (14)</h2>
+<div class="findings" id="findings">
+
+  <div class="fcard" id="finding-S1" data-id="S1" data-sev="high" data-views="settings">
+    <div class="fhead">
+      <span class="fid">S1</span>
+      <h3>Settings <code>.grp</code> &amp; bottom spacing are nearly 2× taller</h3>
+      <span class="tag high">high</span><span class="tag view">Settings</span>
+    </div>
+    <p class="fdesc">Every <code>.row</code> has symmetric <code>padding: 11px 0</code>. Above a section header this stacks with <code>.grp { margin-top: 12px }</code> for <b>23 px</b>; below a header <code>.grp + .row</code> clears the border but keeps <code>padding-top: 11px</code> for <b>17 px</b> (vs 12 px / 6 px in History &amp; Sensors). The last row's <code>11px</code> also stacks with <code>.page { padding-bottom: 12px }</code> for <b>23 px</b> at the bottom.</p>
+    <div class="fmetrics"><code>actual: 23 px / 17 px / 23 px</code> <code>Sensors/History: 12 px / 6 px / 12 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Add <code>.row:has(+ .grp) { padding-bottom: 0; }</code>, <code>.grp + .row { border-top: 0; padding-top: 0; }</code>, and <code>.row:last-child { padding-bottom: 0; }</code>.</div>
+    <div class="fcites">SettingsView.svelte:143-192 · app.css:138-148 · +page.svelte:288</div>
+  </div>
+
+  <div class="fcard" id="finding-S2" data-id="S2" data-sev="high" data-views="car map history sensors settings shell">
+    <div class="fhead">
+      <span class="fid">S2</span>
+      <h3>5 different top-of-page gaps below <code>&lt;Tabs&gt;</code></h3>
+      <span class="tag high">high</span><span class="tag view">All views</span>
+    </div>
+    <p class="fdesc"><code>.page</code> sets <code>padding: 0 10px 12px 16px</code> (zero top padding), so each view supplies its own top offset: Car <b>18 px</b> (<code>.hero</code>), Map <b>12 px</b> (<code>.map</code>), History <b>12 px</b> (<code>.grp</code>), Sensors <b>12 px</b> (<code>.grp</code>), Settings <b>14 px</b> (<code>.row.first</code>), and Error/Update banners <b>10 px</b>. Non-tab states also differ: SignIn <b>16 px</b> (12+4), Connecting <b>20 px</b> (12+8).</p>
+    <div class="fmetrics"><code>Car: 18 px</code> <code>Map/Hist/Sens: 12 px</code> <code>Settings: 14 px</code> <code>Banner: 10 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Give <code>.page</code> a standard <code>padding-top: 12px</code>, zero out first-child top margin on <code>.grp:first-child</code>, <code>.map:first-child</code>, <code>.warn:first-child</code>, and match <code>.row.first { padding-top: 0 }</code>.</div>
+    <div class="fcites">+page.svelte:270,288,309 · MainView.svelte:141 · MapCanvas.svelte:294 · SettingsView.svelte:152 · SignInView.svelte:35</div>
+  </div>
+
+  <div class="fcard" id="finding-S3" data-id="S3" data-sev="high" data-views="history">
+    <div class="fhead">
+      <span class="fid">S3</span>
+      <h3>Flex column <code>.view</code> prevents margin collapse in History</h3>
+      <span class="tag high">high</span><span class="tag view">History</span>
+    </div>
+    <p class="fdesc">Because <code>.view</code> is <code>display: flex; flex-direction: column</code>, adjacent vertical margins never collapse. In History, <code>.sess { margin-bottom: 4px }</code> + <code>.kv { margin-top: 6px }</code> sums to <b>10 px</b> (intended 6 px). When empty, <code>.empty { margin: 4px 0 6px }</code> + <code>.kv { margin-top: 6px }</code> sums to <b>12 px</b>.</p>
+    <div class="fmetrics"><code>sess → kv: 4 + 6 = 10 px</code> <code>empty → kv: 6 + 6 = 12 px</code> <code>.kv grid gap: 4 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Use <code>.sess + .sess { margin-top: 4px }</code> (or wrap sessions in a <code>gap: 4px</code> flex stack) instead of <code>margin-bottom: 4px</code>, keeping <code>.kv { margin-top: 6px }</code> exact.</div>
+    <div class="fcites">HistoryView.svelte:72,99,104 · +page.svelte:295-299</div>
+  </div>
+
+  <div class="fcard" id="finding-S4" data-id="S4" data-sev="high" data-views="car">
+    <div class="fhead">
+      <span class="fid">S4</span>
+      <h3>LightBar target tick leaves only 6 px clearance above <code>.warn</code></h3>
+      <span class="tag high">high</span><span class="tag view">Car</span>
+    </div>
+    <p class="fdesc"><code>LightBar .tg</code> extends <b>4 px</b> below <code>.lbar</code> (<code>bottom: -4px</code>). When a warning banner renders right below it, <code>.warn { margin-top: 10px }</code> gives <b>6 px</b> net visual gap above the banner vs <b>14 px</b> below it (<code>.grid { margin-top: 14px }</code>). Without warnings, <code>14 − 4 = 10 px</code> separates the tick from the Climate tile.</p>
+    <div class="fmetrics"><code>tick overhang: 4 px</code> <code>net above .warn: 6 px</code> <code>below .warn: 14 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Increase <code>.lbar</code> bottom margin by <code>4px</code> (or set <code>.warn { margin-top: 14px }</code> in Car view) so the target tick keeps comfortable breathing room above warnings.</div>
+    <div class="fcites">LightBar.svelte:93-101 · MainView.svelte:74,79-81,176 · app.css:135</div>
+  </div>
+
+  <div class="fcard" id="finding-S5" data-id="S5" data-sev="high" data-views="sensors">
+    <div class="fhead">
+      <span class="fid">S5</span>
+      <h3>Sensors <code>Position</code> grid leaves an orphan empty cell</h3>
+      <span class="tag high">high</span><span class="tag view">Sensors</span>
+    </div>
+    <p class="fdesc"><code>Position</code> puts <code>Coordinates</code> as <code>.w</code> (span 2) followed by 3 half-width tiles (<code>Altitude</code>, <code>Heading</code>, <code>Speed</code>), leaving a blank hole in the bottom-right column. Directly above it, <code>Distance</code> has 3 items and explicitly gives the 3rd (<code>Last trip</code>) <code>class="w"</code> to balance the 2-column grid.</p>
+    <div class="fmetrics"><code>Distance: 2 + 1(.w) = full</code> <code>Position: 1(.w) + 3 = 1 hole</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Give <code>Speed</code> (or <code>Altitude</code>) <code>class="w"</code>, or switch that row to a 3-column subgrid when all 3 scalar values are short.</div>
+    <div class="fcites">SensorsView.svelte:148-165 · app.css:190-204</div>
+  </div>
+
+  <div class="fcard" id="finding-S6" data-id="S6" data-sev="med" data-views="settings sensors car shell">
+    <div class="fhead">
+      <span class="fid">S6</span>
+      <h3>3 incompatible segmented-control geometries</h3>
+      <span class="tag med">medium</span><span class="tag view">Tabs / Settings / Sensors</span>
+    </div>
+    <p class="fdesc">Three segmented controls use three different outer radii, inner radii, gaps, and button paddings: <code>Tabs</code> (<code>r7, p2, gap 2, inner r5, p 5×0</code>), <code>Settings .seg</code> (<code>r6, p2, gap 0, inner r4, p 5×0</code>), and <code>TempChart .seg</code> (<code>r5, p2, gap 0, inner r4, p 1×8</code>). In <code>TempChart</code>, <code>outer 5px − pad 2px = 3px</code>, so the <code>4px</code> inner radius pinches the corners.</p>
+    <div class="fmetrics"><code>Tabs: 7/5 g2</code> <code>Settings: 6/4 g0</code> <code>TempChart: 5/4 g0 (pinched)</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Standardize on <code>border-radius: 6px; padding: 2px; gap: 2px</code> outer and <code>border-radius: 4px</code> inner (matching <code>outer − pad</code>) across all three.</div>
+    <div class="fcites">Tabs.svelte:30-60 · SettingsView.svelte:171-189 · TempChart.svelte:57-76</div>
+  </div>
+
+  <div class="fcard" id="finding-S7" data-id="S7" data-sev="med" data-views="settings sensors car shell">
+    <div class="fhead">
+      <span class="fid">S7</span>
+      <h3>5 input heights/paddings &amp; 3 label-to-input gaps</h3>
+      <span class="tag med">medium</span><span class="tag view">SignIn / Settings / Sensors / Car</span>
+    </div>
+    <p class="fdesc">Text/number/time <code>.field</code> controls vary across views: SignIn inputs (<code>h32, p 0×10, mt 4px</code>), Settings car name (<code>h32, p 0×10, mt 6px</code>), Settings energy numbers (<code>h28, w64, p 0×8</code>), Sensors charge timer (<code>auto h, 13px, p 3×6</code>), and Car climate timer (<code>auto h, 16px, p 1×6</code>). Settings <code>.seg</code> uses <code>mt 8px</code> below its label vs <code>6px</code> on <code>.name</code>.</p>
+    <div class="fmetrics"><code>heights: 32 / 28 / auto</code> <code>label→control: 4 / 6 / 8 px</code> <code>time inputs: 13px vs 16px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Keep full-row inputs at <code>32px</code> and compact inline controls at <code>28px</code> (including both <code>type="time"</code> inputs), with <code>6px</code> label-to-control margin everywhere.</div>
+    <div class="fcites">SignInView.svelte:42-56 · SettingsView.svelte:165-206 · SensorsView.svelte:231-234 · TimerRow.svelte:127-131</div>
+  </div>
+
+  <div class="fcard" id="finding-S8" data-id="S8" data-sev="med" data-views="car history sensors shell">
+    <div class="fhead">
+      <span class="fid">S8</span>
+      <h3>Card &amp; banner padding/radius drift</h3>
+      <span class="tag med">medium</span><span class="tag view">All views</span>
+    </div>
+    <p class="fdesc">Similar card and banner containers use slightly different paddings: <code>.kv &gt; div</code> (<code>6×9 px, r6</code>) sits right below <code>.sess</code> (<code>7×9 px, r6</code>) in History; <code>.chart</code> uses asymmetric vertical padding (<code>8×9×6 px</code>); <code>.tile</code> (<code>10 px, r8</code>) vs unlock confirm <code>.sheet</code> (<code>14 px, r8</code>); <code>.warn</code> (<code>7×10 px, r6</code>) vs <code>.upd-bar</code> (<code>6×8×6×10 px, r6</code>).</p>
+    <div class="fmetrics"><code>kv: 6×9</code> <code>sess: 7×9</code> <code>chart: 8×9×6</code> <code>warn: 7×10</code> <code>upd-bar: 6×8×6×10</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Align <code>.sess</code> to <code>6×9 px</code> (matching <code>.kv</code>) and unify banner vertical padding at <code>6–7 px</code>.</div>
+    <div class="fcites">app.css:126-136,163-232 · HistoryView.svelte:70-71 · MainView.svelte:211-216 · +page.svelte:318-329</div>
+  </div>
+
+  <div class="fcard" id="finding-S9" data-id="S9" data-sev="med" data-views="car">
+    <div class="fhead">
+      <span class="fid">S9</span>
+      <h3>Asymmetric dashed dividers inside <code>ClimateTile</code></h3>
+      <span class="tag med">medium</span><span class="tag view">Car</span>
+    </div>
+    <p class="fdesc"><code>ClimateTile</code> has <code>row-gap: 8px</code>, but <code>.more</code> applies <code>margin-top: -2px</code>. That makes the gap above the rear-seats dashed border <b>6 px</b> and below it <b>8 px</b> (<code>padding-top: 8px</code>), whereas the timer dashed divider below has <b>8 px</b> above and <b>8 px</b> below.</p>
+    <div class="fmetrics"><code>rear divider: 6 px above / 8 px below</code> <code>timer divider: 8 px / 8 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Remove <code>margin-top: -2px</code> on <code>.more</code> so both dashed dividers inside <code>ClimateTile</code> sit symmetrically at <code>8 px / 8 px</code>.</div>
+    <div class="fcites">ClimateTile.svelte:72-105 · TimerRow.svelte:96-105</div>
+  </div>
+
+  <div class="fcard" id="finding-S10" data-id="S10" data-sev="med" data-views="car map sensors">
+    <div class="fhead">
+      <span class="fid">S10</span>
+      <h3>Action-row button gaps &amp; <code>.save</code> row detachment</h3>
+      <span class="tag med">medium</span><span class="tag view">Car / Map / Sensors</span>
+    </div>
+    <p class="fdesc">Action rows vary in button gap and top margin: Map buttons (<code>gap: 6px, mt: 8px</code>), TimerRow <code>.acts</code> (<code>gap: 6px, mt: 4px</code>), Sensors <code>.save</code> (<code>gap: 6px</code>, detached <code>10px</code> from <code>.timer</code> via <code>.edit { gap: 10px }</code>), and Unlock confirm <code>.sheet</code> (<code>gap: 8px, mt: 12px</code>).</p>
+    <div class="fmetrics"><code>gap: 6 vs 8 px</code> <code>top offset: 4 / 8 / 10 / 12 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Group <code>.timer</code> + <code>.save</code> in one wrapper with <code>gap: 6px</code> (like <code>TimerRow</code>) so the Undo/Send bar stays visually attached to the charge timer it edits.</div>
+    <div class="fcites">SensorsView.svelte:108-124,215-244 · MainView.svelte:227-232 · MapView.svelte:28-32 · TimerRow.svelte:149-155</div>
+  </div>
+
+  <div class="fcard" id="finding-S11" data-id="S11" data-sev="med" data-views="car map history sensors shell">
+    <div class="fhead">
+      <span class="fid">S11</span>
+      <h3>5 different <code>.empty</code> &amp; <code>.note</code> spacing recipes</h3>
+      <span class="tag med">medium</span><span class="tag view">All views</span>
+    </div>
+    <p class="fdesc">Placeholder and footnote text styles define bespoke spacing in almost every component: MainView <code>18px 0 6px</code>, MapView &amp; SensorsView <code>18px 0</code>, HistoryView <code>.empty 4px 0 6px</code> &amp; <code>.note mt 8px</code>, TempChart <code>padding: 10px 0</code>, <code>+page .note padding: 8px 0</code>, SignIn <code>p mt 10px</code>.</p>
+    <div class="fmetrics"><code>vertical: 4 / 8 / 10 / 18 px</code> <code>font-size: 11 / 12 / 13 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Extract shared <code>.note</code> (11px <code>--tx3</code>, <code>margin-top: 8px</code>) and <code>.empty</code> (12px <code>--tx2</code>, <code>padding: 12px 0</code>) classes into <code>app.css</code>.</div>
+    <div class="fcites">MainView.svelte:168 · MapView.svelte:40-49 · SensorsView.svelte:202 · HistoryView.svelte:101-110 · TempChart.svelte:102 · +page.svelte:307</div>
+  </div>
+
+  <div class="fcard" id="finding-S12" data-id="S12" data-sev="low" data-views="car">
+    <div class="fhead">
+      <span class="fid">S12</span>
+      <h3>Footer divider has ≥12 px above vs 10 px below</h3>
+      <span class="tag low">low</span><span class="tag view">Car</span>
+    </div>
+    <p class="fdesc"><code>.push</code> enforces at least <code>12px</code> above the footer border (<code>flex: 1 0 12px</code>), while <code>.ft</code> has <code>padding-top: 10px</code> below it (and <code>.page</code> adds <code>12px</code> below the text).</p>
+    <div class="fmetrics"><code>above border: ≥12 px</code> <code>below border: 10 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Match <code>.push { flex: 1 0 12px }</code> with <code>.ft { padding-top: 12px }</code> (or <code>10px / 10px</code>).</div>
+    <div class="fcites">Footer.svelte:20-30</div>
+  </div>
+
+  <div class="fcard" id="finding-S13" data-id="S13" data-sev="low" data-views="car map history sensors settings">
+    <div class="fhead">
+      <span class="fid">S13</span>
+      <h3>Header button edge inset, Map badge inset, &amp; unit gaps</h3>
+      <span class="tag low">low</span><span class="tag view">Header / Map / History</span>
+    </div>
+    <p class="fdesc">In <code>Header</code>, the 16 px icon inside the right-most 26×26 <code>.ib</code> button sits <b>5 px</b> inside the 16 px padding edge while the status dot on the left is flush. In <code>MapCanvas</code>, <code>.attr</code> sits at <code>right: 4px; bottom: 3px</code> while all other map overlays (<code>.badge</code>, <code>.state</code>, <code>.recentre</code>) use <code>8px</code>. Unit labels use <code>2px</code> CSS margin in <code>.kv</code>, a literal space in <code>HistoryView .chart .hi</code>, and <code>0px</code> on <code>%</code> in <code>.sess</code>.</p>
+    <div class="fmetrics"><code>Map overlays: 8px vs 4×3px</code> <code>Header right: +5px inset</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Pull the last <code>.ib</code> with <code>margin-right: -4px</code> (or align <code>.attr</code> to <code>right: 6px; bottom: 6px</code>) if tightening micro-alignment.</div>
+    <div class="fcites">Header.svelte:35-65 · app.css:111-118,216-220 · MapCanvas.svelte:399-438 · HistoryView.svelte:20,35</div>
+  </div>
+
+  <div class="fcard" id="finding-S14" data-id="S14" data-sev="low" data-views="car shell">
+    <div class="fhead">
+      <span class="fid">S14</span>
+      <h3>Dead layout rules &amp; one-off 24 px update button</h3>
+      <span class="tag low">low</span><span class="tag view">Car / Shell</span>
+    </div>
+    <p class="fdesc"><code>TimerRow .tmr</code> declares <code>grid-column: 1 / -1</code>, which is a no-op because its parent (<code>ClimateTile .more</code>) is <code>display: flex</code>, not grid. <code>SignInView h1</code> sets <code>margin-bottom: 4px</code>, which always collapses into <code>label { margin-top: 10px }</code>. The popup update banner overrides <code>.btn</code> height from <code>30px</code> to <code>24px</code>.</p>
+    <div class="fmetrics"><code>dead grid-column</code> <code>collapsed mb 4px</code> <code>btn height: 30 vs 24 px</code></div>
+    <div class="fprop"><span class="tag prop">proposal</span> Remove the unused <code>grid-column</code> and <code>h1</code> bottom margin when doing a CSS pass.</div>
+    <div class="fcites">TimerRow.svelte:97 · SignInView.svelte:40 · +page.svelte:338</div>
+  </div>
+
+</div>
+
+<h2>Master spacing matrix</h2>
+<div class="tbl-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>View / State</th>
+        <th>Side padding (L / R)</th>
+        <th>Top gap (below Tabs or Header)</th>
+        <th>Bottom padding</th>
+        <th>Section / Group gap</th>
+        <th>Card / Row pad &amp; radius</th>
+        <th>Action / Button gap</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Car</strong> (<code>MainView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="mismatch"><code>18 px</code> (<code>.hero</code>)</td>
+        <td><code>12 px</code> (+ <code>10 px</code> footer pad)</td>
+        <td><code>12 px</code> LightBar→Grid, <code>6 px</code> Grid/Map</td>
+        <td><code>10 px</code> / <code>r8</code> (<code>.sheet</code> <code>14 px</code>)</td>
+        <td><code>8 px</code> (<code>.sheet</code>, <code>mt 12</code>)</td>
+      </tr>
+      <tr>
+        <td><strong>Map</strong> (<code>MapView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="okv"><code>12 px</code> (<code>.map</code>)</td>
+        <td><code>12 px</code></td>
+        <td><code>8 px</code> below map, <code>8 px</code> above note</td>
+        <td><code>r8</code> map canvas</td>
+        <td><code>6 px</code> (<code>mt 8</code>)</td>
+      </tr>
+      <tr>
+        <td><strong>History</strong> (<code>HistoryView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="okv"><code>12 px</code> (<code>.grp</code>)</td>
+        <td><code>12 px</code></td>
+        <td class="mismatch"><code>12 / 6</code>, sess→kv <code>10 px</code> (non-collapsing)</td>
+        <td><code>.chart 8×9×6</code>, <code>.sess 7×9</code>, <code>.kv 6×9</code> / <code>r6</code></td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td><strong>Sensors</strong> (<code>SensorsView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="okv"><code>12 px</code> (<code>.grp</code>)</td>
+        <td><code>12 px</code></td>
+        <td><code>12 / 6 px</code> (<code>.edit</code> <code>mt 10, gap 10</code>)</td>
+        <td><code>.kv 6×9</code>, <code>.chart 8×9×6</code> / <code>r6</code></td>
+        <td><code>6 px</code> (<code>.save</code> detached <code>10 px</code>)</td>
+      </tr>
+      <tr>
+        <td><strong>Settings</strong> (<code>SettingsView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="mismatch"><code>14 px</code> (<code>.row.first</code>)</td>
+        <td class="mismatch"><code>23 px</code> (<code>11 + 12</code>)</td>
+        <td class="mismatch"><code>23 px</code> above / <code>17 px</code> below <code>.grp</code></td>
+        <td><code>.row</code> <code>11×0 px</code> (no card)</td>
+        <td><code>10 px</code> row flex gap</td>
+      </tr>
+      <tr>
+        <td><strong>Sign in</strong> (<code>SignInView</code>)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td><code>16 px</code> (<code>12 + 4</code>, no Tabs)</td>
+        <td><code>12 px</code></td>
+        <td><code>10 px</code> between labels</td>
+        <td><code>h32 p 0×10</code> / <code>r6</code></td>
+        <td><code>mt 14 px</code> submit button</td>
+      </tr>
+      <tr>
+        <td><strong>Banners</strong> (Error / Update)</td>
+        <td><code>16 / 10</code> (+6 px gutter)</td>
+        <td class="mismatch"><code>10 px</code> (<code>mt 10</code>)</td>
+        <td>—</td>
+        <td>Followed by tab's own top margin</td>
+        <td><code>.warn 7×10</code>, <code>.upd-bar 6×8×6×10</code> / <code>r6</code></td>
+        <td><code>8 px</code> (<code>upd-bar</code> <code>h24</code> btn)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="scale-box">
+  <div class="scale-item">
+    <b><span class="tag prop">proposal</span> Core spacing scale</b>
+    <span>Stick to <code>4 · 6 · 8 · 12 · 16 px</code> (retiring <code>7, 10, 11, 14, 17, 18, 23 px</code> drift where not anchored to typography).</span>
+  </div>
+  <div class="scale-item">
+    <b><span class="tag prop">proposal</span> Consistent page frame</b>
+    <span>Put <code>12 px</code> top &amp; bottom padding on <code>.page</code> itself and drop top margins on first children so every tab &amp; banner starts identically.</span>
+  </div>
+  <div class="scale-item">
+    <b><span class="tag prop">proposal</span> Two radii only</b>
+    <span><code>8 px</code> for primary cards &amp; overlays (<code>.tile</code>, <code>.sheet</code>, <code>.map</code>), <code>6 px</code> for compact containers, inputs, buttons, and segmented tracks (<code>4 px</code> inner).</span>
+  </div>
+</div>
+
+<script>
+const SHOTS = [
+  {
+    id: 'car',
+    title: 'Car tab (default)',
+    file: 'car.png',
+    view: 'car',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 18 px', note: 'Top gap below Tabs (Car uses 18 px vs 12 px on Map/History/Sensors)', x: 16, y: 78.8, w: 308, h: 18 },
+      { id: 'S12', sev: 'low', label: 'S12 · ≥12 vs 10 px', note: 'Footer divider has >=12 px above border vs 10 px below', x: 16, y: 529.61, w: 308, h: 22 },
+      { id: 'S13', sev: 'low', label: 'S13 · +5 px inset', note: 'Header Settings icon sits 5 px inside the 16 px padding edge vs flush left dot', x: 298, y: 12, w: 26, h: 26 },
+      { id: 'S13', sev: 'low', label: 'S13 · 4×3 inset', note: 'Attribution sits at right 4 px / bottom 3 px vs 8 px on other map badges', x: 125.83, y: 485.86, w: 198.17, h: 21.59 }
+    ]
+  },
+  {
+    id: 'car-alerts',
+    title: 'Car tab · banner, warning & rear seats',
+    file: 'car-alerts.png',
+    view: 'car',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 10 px', note: 'Banner top margin is 10 px (different again from 18 / 14 / 12 px)', x: 16, y: 78.8, w: 308, h: 10 },
+      { id: 'S8', sev: 'med', label: 'S8 · 6×8×6×10', note: 'Update banner padding differs from .warn (7×10); button forced to h24 (S14)', x: 16, y: 88.8, w: 308, h: 40 },
+      { id: 'S4', sev: 'high', label: 'S4 · 6 px', note: 'Target tick protrudes 4 px below LightBar leaving only 6 px above .warn (vs 14 px below)', x: 16, y: 230.89, w: 308, h: 6 },
+      { id: 'S4', sev: 'high', label: 'S4 · 14 px below', note: '14 px below .warn vs 6 px above it', x: 16, y: 267.69, w: 308, h: 14 },
+      { id: 'S9', sev: 'med', label: 'S9 · 6 px vs 8', note: '.more { margin-top: -2px } shrinks space above rear dashed divider to 6 px (8 px below)', x: 27, y: 363.06, w: 285.98, h: 14 },
+      { id: 'S14', sev: 'low', label: 'S14 · dead grid-col', note: 'TimerRow sets grid-column inside a flex parent', x: 27, y: 412.06, w: 285.98, h: 6 }
+    ]
+  },
+  {
+    id: 'car-timer',
+    title: 'Car tab · editing climate timer',
+    file: 'car-timer.png',
+    view: 'car',
+    boxes: [
+      { id: 'S7', sev: 'med', label: 'S7 · 16px p 1×6', note: 'Climate time input uses 16 px font & 1×6 padding (vs 13 px & 3×6 in Sensors)', x: 50, y: 421.06, w: 90.8, h: 26.8 },
+      { id: 'S10', sev: 'med', label: 'S10 · mt 4 / gap 6', note: 'Action row uses mt 4 px & gap 6 px (vs mt 12 / gap 8 in Unlock sheet)', x: 27, y: 487.86, w: 285.98, h: 34 }
+    ]
+  },
+  {
+    id: 'car-unlock',
+    title: 'Car tab · unlock confirm sheet',
+    file: 'car-unlock.png',
+    view: 'car',
+    boxes: [
+      { id: 'S8', sev: 'med', label: 'S8 · pad 14 px', note: '.sheet uses 14 px padding while .tile cards use 10 px', x: 16, y: 190.89, w: 308, h: 14 },
+      { id: 'S10', sev: 'med', label: 'S10 · mt 12 / gap 8', note: 'Sheet action buttons use mt 12 px & gap 8 px (vs mt 4..8 / gap 6 elsewhere)', x: 31, y: 247.67, w: 278, h: 42 }
+    ]
+  },
+  {
+    id: 'map',
+    title: 'Map tab',
+    file: 'map.png',
+    view: 'map',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 12 px', note: 'Map starts 12 px below Tabs (baseline)', x: 16, y: 78.8, w: 308, h: 12 },
+      { id: 'S10', sev: 'med', label: 'S10 · mt 8 / gap 6', note: 'Buttons sit 8 px below map with 6 px gap', x: 16, y: 506.61, w: 308, h: 38 },
+      { id: 'S11', sev: 'med', label: 'S11 · .note mt 8', note: 'Footnote styling differs across Map / History / SignIn / Page', x: 16, y: 544.61, w: 308, h: 23.39 },
+      { id: 'S13', sev: 'low', label: 'S13 · 4×3 vs 8×8', note: 'Attribution inset (4 px, 3 px) differs from 8 px badge/recentre inset', x: 126.83, y: 486.02, w: 196.17, h: 20.59 }
+    ]
+  },
+  {
+    id: 'history',
+    title: 'History tab',
+    file: 'history.png',
+    view: 'history',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 12 px', note: 'History starts 12 px below Tabs', x: 16, y: 78.8, w: 308, h: 12 },
+      { id: 'S13', sev: 'low', label: 'S13 · space vs 2px', note: 'Unit <small> spacing uses literal space in .chart .hi vs 2 px CSS margin in .kv', x: 16, y: 110.8, w: 308, h: 24 },
+      { id: 'S8', sev: 'med', label: 'S8 · 7×9 vs 6×9', note: '.sess card uses 7×9 padding right above .kv (6×9) and below .chart (8×9×6)', x: 16, y: 328.19, w: 308, h: 59.39 },
+      { id: 'S3', sev: 'high', label: 'S3 · 10 px (4+6)', note: 'Flex .view disables margin collapse: .sess mb 4 + .kv mt 6 = 10 px', x: 16, y: 387.58, w: 308, h: 10 },
+      { id: 'S11', sev: 'med', label: 'S11 · mt 8 px', note: '.note margin-top 8 px', x: 16, y: 443.97, w: 308, h: 23.39 }
+    ]
+  },
+  {
+    id: 'sensors-top',
+    title: 'Sensors tab · top (with unsaved timer bar)',
+    file: 'sensors-top.png',
+    view: 'sensors',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 12 px', note: 'Sensors starts 12 px below Tabs', x: 16, y: 78.8, w: 308, h: 12 },
+      { id: 'S7', sev: 'med', label: 'S7 · 13px p 3×6', note: 'Charge time input uses 13 px & 3×6 pad (vs 16 px & 1×6 in Car ClimateTimer)', x: 104.72, y: 321.97, w: 80.64, h: 27.64 },
+      { id: 'S10', sev: 'med', label: 'S10 · 10 px gap', note: '.edit { gap: 10px } detaches .save bar from .timer equally as unrelated rows', x: 16, y: 349.61, w: 308, h: 40 },
+      { id: 'S6', sev: 'med', label: 'S6 · r5/p2/r4 pinch', note: 'TempChart .seg inner radius 4 px > outer 5 − pad 2 = 3 px', x: 251.47, y: 401.61, w: 72.53, h: 21.39 }
+    ]
+  },
+  {
+    id: 'sensors-position',
+    title: 'Sensors tab · Distance vs Position grid',
+    file: 'sensors-position.png',
+    view: 'sensors',
+    boxes: [
+      { id: 'S5', sev: 'high', label: 'S5 · empty cell', note: 'Position has 1 .w + 3 half cells leaving an orphan empty bottom-right slot (unlike Distance above)', x: 172, y: 281.13, w: 152, h: 46.39 }
+    ]
+  },
+  {
+    id: 'settings-top',
+    title: 'Settings tab · top & Notifications header',
+    file: 'settings-top.png',
+    view: 'settings',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 14 px top', note: 'Settings .row.first uses padding-top 14 px (vs 12 / 18 px on other tabs)', x: 16, y: 78.8, w: 308, h: 14 },
+      { id: 'S7', sev: 'med', label: 'S7 · mt 6 vs 8', note: 'Car name input has mt 6 px while Refresh .seg right below has mt 8 px', x: 16, y: 110.98, w: 308, h: 6 },
+      { id: 'S6', sev: 'med', label: 'S6 · r6/p2/g0/r4', note: 'Settings .seg uses r6/p2/g0 vs Tabs r7/p2/g2 vs TempChart r5/p2/g0', x: 16, y: 213.56, w: 308, h: 30.8 },
+      { id: 'S1', sev: 'high', label: 'S1 · 23 px above .grp', note: '.row pb 11 + .grp mt 12 = 23 px (nearly 2× Sensors/History 12 px)', x: 16, y: 398.7, w: 308, h: 23 },
+      { id: 'S1', sev: 'high', label: 'S1 · 17 px below .grp', note: '.grp mb 6 + .row pt 11 = 17 px (nearly 3× Sensors/History 6 px)', x: 16, y: 435.7, w: 308, h: 17 }
+    ]
+  },
+  {
+    id: 'settings-bottom',
+    title: 'Settings tab · Energy, About & bottom overhang',
+    file: 'settings-bottom.png',
+    view: 'settings',
+    boxes: [
+      { id: 'S1', sev: 'high', label: 'S1 · 23 px above', note: '.row pb 11 + .grp mt 12 = 23 px', x: 16, y: 294.56, w: 308, h: 23 },
+      { id: 'S1', sev: 'high', label: 'S1 · 17 px below', note: '.grp mb 6 + .row pt 11 = 17 px', x: 16, y: 331.56, w: 308, h: 17 },
+      { id: 'S7', sev: 'med', label: 'S7 · h28 p 0×8', note: 'Number inputs use h28 / p 0×8 (vs h32 / p 0×10 on .name and SignIn)', x: 233.03, y: 351.34, w: 64, h: 28 },
+      { id: 'S1', sev: 'high', label: 'S1 · 23 px above', note: '.row pb 11 + .grp mt 12 = 23 px', x: 16, y: 454.11, w: 308, h: 23 },
+      { id: 'S1', sev: 'high', label: 'S1 · 17 px below', note: '.grp mb 6 + .row pt 11 = 17 px', x: 16, y: 491.11, w: 308, h: 17 },
+      { id: 'S1', sev: 'high', label: 'S1 · 23 px bottom', note: 'Last .row pb 11 + .page pb 12 = 23 px double bottom gap', x: 16, y: 557.08, w: 308, h: 22.92 }
+    ]
+  },
+  {
+    id: 'signin',
+    title: 'Sign-in view',
+    file: 'signin.png',
+    view: 'shell',
+    boxes: [
+      { id: 'S2', sev: 'high', label: 'S2 · 16 px top', note: 'main pt 12 + form pt 4 = 16 px top offset (vs 20 px Connecting / 12 px Header)', x: 16, y: 0, w: 308, h: 16 },
+      { id: 'S7', sev: 'med', label: 'S7 · h32 mt 4', note: 'SignIn input uses mt 4 px below label (vs mt 6 px in Settings)', x: 16, y: 59.58, w: 308, h: 36 },
+      { id: 'S11', sev: 'med', label: 'S11 · p mt 10', note: 'SignIn footnote uses mt 10 px / 12px --tx2 (vs mt 8 / 11px --tx3 elsewhere)', x: 16, y: 200.97, w: 308, h: 26.8 }
+    ]
+  }
+];
+
+const COLORS = {
+  high: { stroke: '#ff5c53', fill: 'rgba(255,92,83,0.16)', pill: '#c92e27', text: '#fff' },
+  med:  { stroke: '#e2a43b', fill: 'rgba(226,164,59,0.16)', pill: '#b87b16', text: '#fff' },
+  low:  { stroke: '#7aa2ff', fill: 'rgba(122,162,255,0.16)', pill: '#2f5ec4', text: '#fff' },
+};
+
+const gallery = document.getElementById('gallery');
+
+function buildSvgOverlay(shot) {
+  const defs = `
+    <defs>
+      <pattern id="pat-high-${shot.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#ff5c53" stroke-opacity="0.35" stroke-width="1.5"/>
+      </pattern>
+      <pattern id="pat-med-${shot.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#e2a43b" stroke-opacity="0.35" stroke-width="1.5"/>
+      </pattern>
+      <pattern id="pat-low-${shot.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#7aa2ff" stroke-opacity="0.35" stroke-width="1.5"/>
+      </pattern>
+    </defs>`;
+
+  const groups = shot.boxes.map((b, idx) => {
+    const c = COLORS[b.sev];
+    const pw = Math.max(54, b.label.length * 6.2 + 12);
+    const ph = 16;
+    // Place pill right-aligned for wide strips so the gap strip stays visible, or centered inside tall boxes
+    let px = b.x + b.w - pw - 2;
+    if (b.x + b.w > 320 && b.w < 110) px = Math.max(4, b.x - pw - 4);
+    if (px < 4) px = 4;
+    if (px + pw > 336) px = 336 - pw;
+    let py = b.y + (b.h - ph) / 2;
+    if (b.h < 16) py = idx % 2 === 0 ? Math.max(2, b.y + b.h / 2 - ph / 2) : Math.min(578 - ph, b.y + b.h / 2 - ph / 2);
+    // Avoid overlapping header/tabs pills if near top
+    py = Math.max(2, Math.min(580 - ph - 2, py));
+    // For tall boxes (like .upd-bar or .sess or .save), anchor pill at top-right inside
+    if (b.h > 26 && b.id !== 'S5') py = Math.max(2, b.y + 3);
+    // For S4 14 px below, push pill to left side so it doesn't collide with S4 6 px above
+    if (b.label.includes('14 px below')) px = b.x + 2;
+
+    return `
+      <g class="ov-group" data-id="${b.id}" data-sev="${b.sev}" data-idx="${idx}">
+        <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#pat-${b.sev}-${shot.id})" stroke="${c.stroke}" stroke-width="1.2"/>
+        <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${c.fill}"/>
+        <rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="4" fill="${c.pill}" stroke="rgba(0,0,0,0.45)" stroke-width="0.75"/>
+        <text x="${px + pw / 2}" y="${py + 11.2}" text-anchor="middle" fill="${c.text}" font-family="Bahnschrift, Segoe UI, sans-serif" font-size="10" font-weight="600">${b.label}</text>
+      </g>`;
+  }).join('');
+
+  return `<svg class="shot-svg" viewBox="0 0 340 580" xmlns="http://www.w3.org/2000/svg">${defs}${groups}</svg>`;
+}
+
+gallery.innerHTML = SHOTS.map((shot) => {
+  const uniqueIds = [...new Set(shot.boxes.map((b) => b.id))];
+  const badges = uniqueIds.map((id) => {
+    const b = shot.boxes.find((x) => x.id === id);
+    return `<span class="tag ${b.sev}">${id}</span>`;
+  }).join('');
+  const notes = shot.boxes.map((b, idx) => `
+    <div class="note-row" data-id="${b.id}" data-sev="${b.sev}" data-idx="${idx}">
+      <span class="tag ${b.sev}">${b.id}</span>
+      <b>${b.label.replace(/^S\d+\s*·\s*/, '')}</b>
+      <span class="txt">${b.note}</span>
+    </div>`).join('');
+  return `
+    <div class="scard" id="shot-${shot.id}" data-view="${shot.view}" data-sevs="${[...new Set(shot.boxes.map((b) => b.sev))].join(' ')}">
+      <div class="scard-head">
+        <h3>${shot.title}</h3>
+        <div class="scard-badges">${badges}</div>
+      </div>
+      <div class="shot-frame">
+        <img src="spacing-audit/${shot.file}" alt="${shot.title}" width="340" height="580">
+        ${buildSvgOverlay(shot)}
+      </div>
+      <div class="scard-notes">${notes}</div>
+    </div>`;
+}).join('');
+
+let overlaysOn = true;
+let sevFilter = 'all';
+let viewFilter = 'all';
+
+const findingCards = [...document.querySelectorAll('.fcard')];
+const shotCards = [...document.querySelectorAll('.scard')];
+
+function applyFilters() {
+  findingCards.forEach((c) => {
+    const okSev = sevFilter === 'all' || c.dataset.sev === sevFilter;
+    const okView = viewFilter === 'all' || c.dataset.views.split(' ').includes(viewFilter);
+    c.classList.toggle('hidden', !(okSev && okView));
+  });
+  shotCards.forEach((sc) => {
+    const okView = viewFilter === 'all' || sc.dataset.view === viewFilter;
+    const okSev = sevFilter === 'all' || sc.dataset.sevs.split(' ').includes(sevFilter);
+    sc.classList.toggle('hidden', !(okView && okSev));
+    sc.querySelectorAll('.ov-group, .note-row').forEach((el) => {
+      el.classList.toggle('hidden', sevFilter !== 'all' && el.dataset.sev !== sevFilter);
+    });
+  });
+}
+
+document.getElementById('toggleOverlays').addEventListener('click', (e) => {
+  overlaysOn = !overlaysOn;
+  e.currentTarget.classList.toggle('on', overlaysOn);
+  e.currentTarget.textContent = `Highlights: ${overlaysOn ? 'ON' : 'OFF'}`;
+  document.querySelectorAll('.shot-svg').forEach((s) => s.classList.toggle('off', !overlaysOn));
+});
+
+document.querySelectorAll('[data-sev]').forEach((b) =>
+  b.addEventListener('click', () => {
+    sevFilter = b.dataset.sev;
+    document.querySelectorAll('[data-sev]').forEach((x) => x.classList.toggle('on', x === b));
+    applyFilters();
+  }),
+);
+
+document.querySelectorAll('[data-view]').forEach((b) =>
+  b.addEventListener('click', () => {
+    viewFilter = b.dataset.view;
+    document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('on', x === b));
+    applyFilters();
+  }),
+);
+
+function focusFinding(id, scrollTarget) {
+  findingCards.forEach((c) => c.classList.toggle('active', c.dataset.id === id));
+  if (scrollTarget === 'finding') {
+    const fc = document.getElementById(`finding-${id}`);
+    if (fc) fc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else if (scrollTarget === 'shot') {
+    const firstBox = document.querySelector(`.ov-group[data-id="${id}"]:not(.hidden)`);
+    if (firstBox) {
+      firstBox.closest('.scard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+  document.querySelectorAll('.ov-group').forEach((g) => {
+    g.classList.remove('pulse');
+    if (g.dataset.id === id) {
+      void g.getBoundingClientRect();
+      g.classList.add('pulse');
+    }
+  });
+}
+
+document.querySelectorAll('.ov-group, .note-row').forEach((el) => {
+  el.addEventListener('click', () => focusFinding(el.dataset.id, 'finding'));
+  el.addEventListener('mouseenter', () => {
+    const sc = el.closest('.scard');
+    const svg = sc.querySelector('.shot-svg');
+    svg.classList.add('dimmed');
+    sc.querySelectorAll('.ov-group').forEach((g) => g.classList.toggle('active', g.dataset.id === el.dataset.id));
+    sc.querySelectorAll('.note-row').forEach((n) => n.classList.toggle('active', n.dataset.id === el.dataset.id));
+  });
+  el.addEventListener('mouseleave', () => {
+    const sc = el.closest('.scard');
+    sc.querySelector('.shot-svg').classList.remove('dimmed');
+    sc.querySelectorAll('.ov-group, .note-row').forEach((x) => x.classList.remove('active'));
+  });
+});
+
+findingCards.forEach((c) => c.addEventListener('click', () => focusFinding(c.dataset.id, 'shot')));
+</script>
+</body>
+</html>

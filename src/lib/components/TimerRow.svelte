@@ -94,7 +94,6 @@
 
 <style>
   .tmr {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -125,9 +124,10 @@
     text-decoration: none;
   }
   input {
-    font: 400 16px var(--num);
+    height: 28px;
+    font: 400 13px var(--num);
     border-color: var(--gold);
-    padding: 1px 6px;
+    padding: 0 8px;
   }
   .days {
     display: flex;
@@ -151,7 +151,7 @@
     gap: 6px;
     width: 100%;
     align-items: center;
-    margin-top: 4px;
+    margin-top: 6px;
   }
   .sp {
     flex: 1;

@@ -141,7 +141,7 @@
 
 <style>
   .row {
-    padding: 11px 0;
+    padding: 10px 0;
     border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
@@ -149,7 +149,11 @@
   }
   .row.first {
     border-top: 0;
-    padding-top: 14px;
+    padding-top: 0;
+  }
+  .row:has(+ .grp),
+  .row:last-child {
+    padding-bottom: 0;
   }
   .row.block {
     display: block;
@@ -170,10 +174,11 @@
   }
   .seg {
     display: flex;
+    gap: 2px;
     background: var(--tile);
     border-radius: 6px;
     padding: 2px;
-    margin-top: 8px;
+    margin-top: 6px;
   }
   .seg button {
     flex: 1;
@@ -189,6 +194,7 @@
   }
   .grp + .row {
     border-top: 0;
+    padding-top: 0;
   }
   .num {
     display: inline-flex;

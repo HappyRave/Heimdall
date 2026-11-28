@@ -291,12 +291,13 @@
     flex: 1 0 220px;
     overflow: hidden;
     border-radius: 8px;
-    margin-top: 12px;
     background: var(--m-bg);
   }
+  /* Same gap as between the Car tab's other panels. */
   .map.strip {
     flex: none;
     height: 128px;
+    margin-top: 6px;
   }
   @media (prefers-color-scheme: light) {
     .map {
@@ -426,8 +427,8 @@
     color: var(--gold);
   }
   .attr {
-    right: 4px;
-    bottom: 3px;
+    right: 8px;
+    bottom: 8px;
     font-size: 9px;
     padding: 0 4px;
     border-radius: 3px;

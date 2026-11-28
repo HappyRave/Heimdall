@@ -17,7 +17,7 @@
 <div class="chart">
   <div class="hi">
     <span>Energy used · last 7 days</span>
-    <b>{total}<small> kWh</small></b>
+    <b>{total}<small>kWh</small></b>
   </div>
   <svg viewBox="0 0 {W} {H}">
     {#each report.daily as d, i}
@@ -68,10 +68,12 @@
     gap: 1px 8px;
     background: var(--tile);
     border-radius: 6px;
-    padding: 7px 9px;
-    margin-bottom: 4px;
+    padding: 6px 9px;
     font-size: 11px;
     color: var(--tx2);
+  }
+  .sess + .sess {
+    margin-top: 4px;
   }
   .sess b {
     font: 400 14px var(--num);
@@ -99,13 +101,6 @@
     margin-top: 6px;
   }
   .empty {
-    font-size: 12px;
-    color: var(--tx2);
-    margin: 4px 0 6px;
-  }
-  .note {
-    font-size: 11px;
-    color: var(--tx3);
-    margin-top: 8px;
+    padding: 4px 0;
   }
 </style>

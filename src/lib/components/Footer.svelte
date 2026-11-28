@@ -25,7 +25,7 @@
     gap: 14px;
     font-size: 11px;
     color: var(--tx3);
-    padding-top: 10px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
   }
   span {

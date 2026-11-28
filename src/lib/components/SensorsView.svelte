@@ -106,20 +106,22 @@
       <div class="kv"><div class="w"><span>Amp limit (range not reported, so not editable)</span><b>{c.amp_limit}<small>A</small></b></div></div>
     {/if}
     {#if timer}
-      <div class="timer">
-        <span class="lbl">Charge timer</span>
-        <input class="field" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
-        <span class="to">–</span>
-        <input class="field" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
-        <Toggle label="Charge timer" on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
-      </div>
-      {#if timerChanged || tracker.pending.chargeTimer}
-        <div class="save">
-          <span>{tracker.label('chargeTimer') ?? 'Unsaved change'}</span>
-          <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={!!tracker.pending.chargeTimer}>Undo</button>
-          <button class="btn gold" onclick={saveTimer} disabled={!!tracker.pending.chargeTimer}>Send to car</button>
+      <div class="timer-group">
+        <div class="timer">
+          <span class="lbl">Charge timer</span>
+          <input class="field" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
+          <span class="to">–</span>
+          <input class="field" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
+          <Toggle label="Charge timer" on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
         </div>
-      {/if}
+        {#if timerChanged || tracker.pending.chargeTimer}
+          <div class="save">
+            <span>{tracker.label('chargeTimer') ?? 'Unsaved change'}</span>
+            <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={!!tracker.pending.chargeTimer}>Undo</button>
+            <button class="btn gold" onclick={saveTimer} disabled={!!tracker.pending.chargeTimer}>Send to car</button>
+          </div>
+        {/if}
+      </div>
     {/if}
   </div>
 
@@ -158,6 +160,8 @@
     <div class="grp"><Icon name="map" size={13} />Position</div>
     <div class="kv">
       <div class="w"><span>Coordinates · {ago(location.updated, now).toLowerCase()}</span><b>{location.lat.toFixed(5)}, {location.lon.toFixed(5)}</b></div>
+    </div>
+    <div class="kv tri">
       <div><span>Altitude</span><b>{location.altitude}<small>m</small></b></div>
       <div><span>Heading</span><b>{location.heading}<small>°</small></b></div>
       <div><span>Speed</span><b>{location.speed}<small>km/h</small></b></div>
@@ -199,10 +203,6 @@
 {/if}
 
 <style>
-  .empty {
-    color: var(--tx2);
-    margin: 18px 0;
-  }
   .ok {
     color: var(--ok);
   }
@@ -213,10 +213,15 @@
     text-transform: capitalize;
   }
   .edit {
-    margin-top: 10px;
+    margin-top: 8px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+  }
+  .timer-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .timer {
     display: flex;
@@ -229,7 +234,8 @@
     flex: 1;
   }
   .timer input {
-    padding: 3px 6px;
+    height: 28px;
+    padding: 0 8px;
     font: 400 13px var(--num);
   }
   .save {

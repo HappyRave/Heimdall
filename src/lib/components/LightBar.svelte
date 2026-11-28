@@ -53,6 +53,7 @@
   .lbar {
     display: flex;
     height: 12px;
+    margin-bottom: 4px;
     position: relative;
   }
   i {

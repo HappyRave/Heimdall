@@ -31,7 +31,7 @@
     display: flex;
     gap: 2px;
     background: var(--tile);
-    border-radius: 7px;
+    border-radius: 6px;
     padding: 2px;
     margin-top: 10px;
     position: relative;
@@ -42,7 +42,7 @@
     bottom: 2px;
     left: 2px;
     width: calc((100% - 10px) / 4);
-    border-radius: 5px;
+    border-radius: 4px;
     background: var(--tile2);
     transition:
       transform var(--motion-pill) cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -56,7 +56,7 @@
     position: relative;
     flex: 1;
     padding: 5px 0;
-    border-radius: 5px;
+    border-radius: 4px;
     font-size: 12px;
     font-weight: 600;
     color: var(--tx2);

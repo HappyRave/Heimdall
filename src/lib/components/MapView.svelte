@@ -37,14 +37,4 @@
     justify-content: center;
     gap: 6px;
   }
-  .note {
-    font-size: 11px;
-    color: var(--tx3);
-    margin-top: 8px;
-  }
-  .empty {
-    font-size: 13px;
-    color: var(--tx2);
-    margin: 18px 0;
-  }
 </style>

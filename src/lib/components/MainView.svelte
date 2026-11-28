@@ -138,7 +138,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    margin: 18px 0 12px;
+    margin: 0 0 12px;
   }
   .big {
     font: 300 66px/0.85 var(--num);
@@ -165,15 +165,11 @@
     align-items: center;
     gap: 4px;
   }
-  .empty {
-    color: var(--tx2);
-    margin: 18px 0 6px;
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
-    margin-top: 14px;
+    margin-top: 8px;
   }
   .tile {
     display: flex;
@@ -209,9 +205,9 @@
     color: var(--redt);
   }
   .sheet {
-    margin-top: 14px;
+    margin-top: 8px;
     border-radius: 8px;
-    padding: 14px;
+    padding: 10px;
     background: rgba(255, 79, 69, 0.07);
     border: 1px solid rgba(255, 79, 69, 0.35);
   }
@@ -226,8 +222,8 @@
   }
   .sheet div {
     display: flex;
-    gap: 8px;
-    margin-top: 12px;
+    gap: 6px;
+    margin-top: 8px;
     justify-content: flex-end;
   }
 </style>

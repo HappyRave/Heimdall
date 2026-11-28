@@ -60,12 +60,13 @@
     letter-spacing: 0;
     font-weight: 400;
     display: flex;
+    gap: 2px;
     background: var(--tile);
-    border-radius: 5px;
+    border-radius: 6px;
     padding: 2px;
   }
   .seg button {
-    padding: 1px 8px;
+    padding: 2px 8px;
     border-radius: 4px;
     font-size: 11px;
     color: var(--tx2);
@@ -98,10 +99,5 @@
   }
   .ax {
     justify-content: space-between;
-  }
-  .empty {
-    font-size: 12px;
-    color: var(--tx2);
-    padding: 10px 0;
   }
 </style>
