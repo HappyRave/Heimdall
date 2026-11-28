@@ -1,32 +1,45 @@
 <script lang="ts">
   import { LOW_SOC } from '$lib/format';
+  import { fitBar } from '$lib/lightbar';
 
   let { soc, target, charging }: { soc: number; target: number | null; charging: boolean } = $props();
 
-  const SEGMENTS = 48;
+  // One segment per 2 %.
+  const SEGMENTS = 50;
+  let width = $state(308);
+  let dpr = $state(window.devicePixelRatio);
+  const fit = $derived(fitBar(width, dpr, SEGMENTS));
   const lit = $derived(Math.round((soc / 100) * SEGMENTS));
   const goal = $derived(target === null ? lit : Math.round((target / 100) * SEGMENTS));
 </script>
 
-<div class="lbar" class:chg={charging} class:low={!charging && soc <= LOW_SOC}>
+<svelte:window onresize={() => (dpr = window.devicePixelRatio)} />
+
+<div
+  class="lbar"
+  class:chg={charging}
+  class:low={!charging && soc <= LOW_SOC}
+  bind:clientWidth={width}
+  style:gap="{fit.gap}px"
+  style:padding-left="{fit.pad}px"
+>
   {#each { length: SEGMENTS } as _, k}
     {@const sweep = charging && k >= lit && k < goal}
-    <i class:on={k < lit} class:sw={sweep} style:animation-delay={sweep ? `${(k - lit) * 60}ms` : null}></i>
+    <i class:on={k < lit} class:sw={sweep} style:width="{fit.seg}px" style:animation-delay={sweep ? `${(k - lit) * 60}ms` : null}></i>
   {/each}
   {#if target !== null}
-    <span class="tg" style:left="{target}%"></span>
+    <span class="tg" style:left="{fit.pad + (target / 100) * fit.used}px"></span>
   {/if}
 </div>
 
 <style>
   .lbar {
     display: flex;
-    gap: 2px;
     height: 12px;
     position: relative;
   }
   i {
-    flex: 1;
+    flex: none;
     border-radius: 1px;
     background: var(--seg);
   }
