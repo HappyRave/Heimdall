@@ -166,8 +166,8 @@ class CarService:
         return _invocation(await self._vehicle().close_windows())
 
     async def set_target_soc(self, level: int) -> dict:
-        if not 50 <= level <= 100:
-            raise CommandError(f"Charge limit must be 50–100%, got {level}")
+        if not 40 <= level <= 100 or level % 10:
+            raise CommandError(f"Charge limit must be 40–100% in steps of 10, got {level}")
         kind = self._target.setting_type if self._target is not None else ChargeTargetLevelSettingType.CUSTOM
         return _chronos(await self._vehicle().set_target_soc(level, kind))
 

@@ -113,8 +113,11 @@ async def test_target_soc_keeps_the_cars_setting_type():
     await h.service.status()
     await h.service.set_target_soc(80)
     assert h.car.calls[-1][1] == (80, ChargeTargetLevelSettingType.CUSTOM)
-    with pytest.raises(CommandError, match="50–100"):
-        await h.service.set_target_soc(40)
+    await h.service.set_target_soc(40)
+    assert h.car.calls[-1][1][0] == 40
+    for bad in (30, 75, 110):
+        with pytest.raises(CommandError, match="40–100"):
+            await h.service.set_target_soc(bad)
 
 
 async def test_amp_limit():

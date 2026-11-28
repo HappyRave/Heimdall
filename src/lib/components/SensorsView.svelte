@@ -15,10 +15,12 @@
   }: { sensors: Sensors | null; tracker: CommandTracker; temps: [number, number][]; now: number } = $props();
 
   let ampDraft = $state<number | null>(null);
+  let limitDraft = $state<number | null>(null);
   let timerDraft = $state<{ start: string; stop: string; active: boolean } | null>(null);
 
   const c = $derived(sensors?.charging);
   const b = $derived(sensors?.status.battery);
+  const limit = $derived(limitDraft ?? b?.target ?? null);
   const timer = $derived(timerDraft ?? (c?.timer ? { start: c.timer.start ?? '00:00', stop: c.timer.stop ?? '00:00', active: c.timer.active } : null));
   const timerChanged = $derived(
     timerDraft !== null && !!c?.timer && (timerDraft.start !== c.timer.start || timerDraft.stop !== c.timer.stop || timerDraft.active !== c.timer.active),
@@ -38,6 +40,11 @@
     if (!(await tracker.run('amps', 'set_amp_limit', { amps }))) ampDraft = null;
   }
 
+  async function setLimit(level: number) {
+    limitDraft = level;
+    if (!(await tracker.run('limit', 'set_target_soc', { level }))) limitDraft = null;
+  }
+
   async function saveTimer() {
     if (timer === null) return;
     if (await tracker.run('timer', 'set_charge_timer', { ...timer })) timerDraft = null;
@@ -53,7 +60,7 @@
       <div><span>Charge</span><b>{b.soc}<small>%</small></b></div>
       <div><span>Range</span><b>{b.range_km}<small>km</small></b></div>
       <div><span>Average use</span><b>{b.avg_use}<small>kWh/100 km</small></b></div>
-      <div><span>Charge limit</span><b>{b.target ?? '—'}<small>%</small></b></div>
+      <div><span>Charge limit</span><b>{limit ?? '—'}<small>%</small></b></div>
       <div><span>Plug</span><b>{b.plugged ? 'Connected' : 'Unplugged'}{#if b.plugged && b.type}<small>{b.type}</small>{/if}</b></div>
       <div><span>Charging</span><b class="cap">{b.charging.replaceAll('_', ' ')}</b></div>
       {#if b.charging === 'charging'}
@@ -64,6 +71,9 @@
   </div>
 
   <div class="edit">
+    {#if limit !== null}
+      <RangeRow label="Charge limit" value={limit} min={40} max={100} step={10} unit="%" disabled={!!tracker.pending.limit} commit={setLimit} />
+    {/if}
     {#if c?.amp_limit != null && c.amp_range}
       <RangeRow
         label="Amp limit"

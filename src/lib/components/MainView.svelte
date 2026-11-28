@@ -6,7 +6,6 @@
   import Footer from './Footer.svelte';
   import Icon from './Icon.svelte';
   import LightBar from './LightBar.svelte';
-  import RangeRow from './RangeRow.svelte';
 
   let {
     status,
@@ -21,23 +20,11 @@
   } = $props();
 
   let confirmUnlock = $state(false);
-  let limitDraft = $state<number | null>(null);
 
   const b = $derived(status.battery);
   const charging = $derived(b?.charging === 'charging');
   const lines = $derived(alerts(status));
   const windowsOpen = $derived(status.openings.some((o) => o.endsWith('window')));
-  const target = $derived(limitDraft ?? b?.target ?? null);
-
-  $effect(() => {
-    if (limitDraft !== null && b?.target === limitDraft) limitDraft = null;
-  });
-
-  async function setLimit(level: number) {
-    limitDraft = level;
-    if (!(await tracker.run('limit', 'set_target_soc', { level }))) limitDraft = null;
-  }
-
   function startClimate() {
     const h = settings.heat;
     tracker.run('climate', 'climate_start', { seats: { fl: h.fl, fr: h.fr, rl: h.rl, rr: h.rr }, wheel: h.wheel });
@@ -57,7 +44,7 @@
       <span class:gold-t={charging}>{#if charging}<Icon name="bolt" size={14} />{/if}{chargeLine(b)}</span>
     </div>
   </div>
-  <LightBar soc={b.soc} {target} {charging} />
+  <LightBar soc={b.soc} target={b.target} {charging} />
 {:else}
   <p class="empty">The car hasn't reported its battery yet.</p>
 {/if}
@@ -111,12 +98,6 @@
       <Icon name="win" size={18} /><b>Windows</b>
       <span>{tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : windowsLine(status))}</span>
     </button>
-  </div>
-{/if}
-
-{#if target !== null}
-  <div class="limit">
-    <RangeRow label="Charge limit" value={target} min={50} max={100} unit="%" disabled={!!tracker.pending.limit} commit={setLimit} />
   </div>
 {/if}
 
@@ -222,8 +203,5 @@
     gap: 8px;
     margin-top: 12px;
     justify-content: flex-end;
-  }
-  .limit {
-    margin-top: 14px;
   }
 </style>
