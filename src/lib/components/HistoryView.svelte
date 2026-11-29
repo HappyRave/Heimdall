@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { dayLetter, euros, oneDecimal, sessionWhen } from '$lib/format';
+  import { dayLetter, euros, grouped, oneDecimal, sessionWhen, wholeTemp } from '$lib/format';
   import type { HistoryReport } from '$lib/types';
+  import { weatherIcon } from '$lib/weather';
   import Icon from './Icon.svelte';
+  import WeatherIcon from './WeatherIcon.svelte';
 
   let { report, now }: { report: HistoryReport; now: number } = $props();
 
@@ -10,6 +12,8 @@
   const total = $derived(oneDecimal(report.daily.reduce((s, d) => s + d.kwh, 0)));
   const max = $derived(Math.max(4, ...report.daily.map((d) => d.kwh)));
   const slot = $derived(W / Math.max(1, report.daily.length));
+  const avg = $derived(report.month_kwh_per_100km);
+  const top = $derived(Math.max(30, avg ?? 0, ...report.trips.map((t) => t.kwh_per_100km ?? 0)));
   const since = $derived(report.since ? new Date(report.since * 1000).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : null);
 </script>
 
@@ -45,6 +49,35 @@
 <div class="kv">
   <div><span>Charged this month</span><b>{report.month_kwh}<small>kWh</small></b></div>
   <div><span>Cost this month</span><b>{report.month_cost !== null ? euros(report.month_cost) : '—'}</b></div>
+</div>
+
+<div class="grp"><Icon name="car" size={13} />Trips{#if avg !== null}<span class="more">kWh/100 km · tick = month average</span>{/if}</div>
+{#each report.trips as t}
+  {@const icon = t.weather ? weatherIcon(t.weather.code, t.weather.day) : null}
+  <div class="trip">
+    <div class="top">
+      <span
+        ><b>{t.km} km</b>{#if t.outside_c !== null || icon}{' · '}<span class="wx"
+            >{#if icon}<WeatherIcon name={icon} />{/if}{#if t.outside_c !== null}<span class:cold={t.outside_c <= 0}>{wholeTemp(t.outside_c)}</span>{/if}</span
+          >{/if}{t.kwh !== null ? ` · ${t.kwh} kWh` : ''}</span
+      >
+      <span>{sessionWhen(t.start, t.end, new Date(now))}</span>
+    </div>
+    <div class="eff">
+      <div class="bar">
+        {#if t.kwh_per_100km !== null}<i style:width="{Math.min(100, (t.kwh_per_100km / top) * 100)}%"></i>{/if}
+        {#if avg !== null}<u style:left="{(avg / top) * 100}%"></u>{/if}
+      </div>
+      {#if t.kwh_per_100km !== null}<b>{t.kwh_per_100km.toFixed(1)}<small>/100</small></b>{:else}<b class="na">charged</b>{/if}
+    </div>
+  </div>
+{:else}
+  <p class="empty">No trips recorded yet. They show up after the next drive.</p>
+{/each}
+
+<div class="kv">
+  <div><span>Driven this month</span><b>{grouped(Math.round(report.month_km))}<small>km</small></b></div>
+  <div><span>Average this month</span>{#if avg !== null}<b>{avg}<small>kWh/100 km</small></b>{:else}<b class="na">—</b>{/if}</div>
 </div>
 <p class="note">{since ? `Recorded by this app since ${since}.` : 'History builds up from now on, one reading per refresh.'}</p>
 
@@ -99,6 +132,76 @@
   }
   .kv {
     margin-top: 6px;
+  }
+  .grp .more {
+    margin-left: auto;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    font-size: 11px;
+  }
+  .trip {
+    background: var(--tile);
+    border-radius: 6px;
+    padding: 6px 9px 7px;
+    font-size: 11px;
+    color: var(--tx2);
+  }
+  .trip + .trip {
+    margin-top: 4px;
+  }
+  .trip .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .trip .top b {
+    font: 400 14px var(--num);
+    color: var(--tx);
+  }
+  .cold {
+    color: var(--cold);
+  }
+  .wx {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    vertical-align: -2px;
+  }
+  .eff {
+    display: grid;
+    grid-template-columns: 1fr 64px;
+    gap: 8px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .eff .bar {
+    grid-column: auto;
+    margin-top: 0;
+  }
+  .eff .bar i {
+    left: 0;
+  }
+  .eff u {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 1px;
+    background: var(--tx3);
+  }
+  .eff b {
+    font: 400 13px var(--num);
+    color: var(--tx);
+    text-align: right;
+  }
+  .eff b.na {
+    font: 11px var(--ui);
+    color: var(--tx3);
+  }
+  .eff small {
+    font: 11px var(--ui);
+    color: var(--tx2);
+    margin-left: 2px;
   }
   .empty {
     padding: 4px 0;

@@ -181,7 +181,12 @@ class CarService:
         return self._details
 
     async def status(self) -> dict:
-        return snapshot.status(await self._readings())
+        data = snapshot.status(await self._readings())
+        car = self._vehicle()
+        odometer, parked = await asyncio.gather(car.get_odometer(), car.get_parked_location())
+        data["odometer_km"] = snapshot.odometer_km(odometer)
+        data["parked"] = snapshot.location(parked)
+        return data
 
     async def sensors(self) -> dict:
         car = self._vehicle()

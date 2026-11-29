@@ -1,4 +1,5 @@
 use crate::reading::Reading;
+use crate::trips::{Trip, month_totals, trips};
 use serde::Serialize;
 
 pub const DAY: i64 = 86_400;
@@ -6,6 +7,7 @@ pub const DAY: i64 = 86_400;
 const SESSION_LOOKBACK: i64 = 2 * 3600;
 const DAYS_SHOWN: usize = 7;
 const SESSIONS_SHOWN: usize = 10;
+const TRIPS_SHOWN: usize = 10;
 
 /// One charge session as seen in the recorded readings.
 #[derive(Debug, PartialEq, Serialize)]
@@ -35,8 +37,11 @@ pub struct Report {
     pub temps: Vec<(i64, f64)>,
     pub daily: Vec<DayUse>,
     pub sessions: Vec<Session>,
+    pub trips: Vec<Trip>,
     pub month_kwh: f64,
     pub month_cost: Option<f64>,
+    pub month_km: f64,
+    pub month_kwh_per_100km: Option<f64>,
 }
 
 fn kwh(pct: i64, capacity: f64) -> f64 {
@@ -138,13 +143,18 @@ pub fn report(
     let this_month: Vec<&Session> = all.iter().filter(|s| s.start >= month).collect();
     let month_kwh = (this_month.iter().map(|s| s.kwh).sum::<f64>() * 10.0).round() / 10.0;
     let month_cost = price.map(|_| money(this_month.iter().filter_map(|s| s.cost).sum()));
+    let all_trips = trips(rs, capacity);
+    let (month_km, month_kwh_per_100km) = month_totals(&all_trips, month);
     Report {
         since,
         temps: temps(&rs[rs.partition_point(|r| r.at < week_ago)..]),
         daily: daily_use(rs, capacity, today, DAYS_SHOWN),
         sessions: all.into_iter().take(SESSIONS_SHOWN).collect(),
+        trips: all_trips.into_iter().take(TRIPS_SHOWN).collect(),
         month_kwh,
         month_cost,
+        month_km,
+        month_kwh_per_100km,
     }
 }
 
@@ -162,6 +172,8 @@ mod tests {
             kind: (charging == "charging").then(|| "AC".to_string()),
             power_kw: if charging == "charging" { 11.0 } else { 0.0 },
             outside_c: Some(soc as f64 / 10.0),
+            odometer_km: None,
+            parked: None,
         }
     }
 

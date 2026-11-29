@@ -75,6 +75,7 @@ export type Settings = {
   notify: Notify;
   capacityKwh: number;
   pricePerKwh: number | null;
+  tripWeather: boolean;
 };
 
 /** `heading`, `altitude` and `speed` read 0 when the car doesn't report them. */
@@ -115,8 +116,24 @@ export type HistoryReport = {
   temps: [number, number][];
   daily: { day: number; kwh: number }[];
   sessions: Session[];
+  trips: Trip[];
   month_kwh: number;
   month_cost: number | null;
+  month_km: number;
+  month_kwh_per_100km: number | null;
+};
+
+export type Trip = {
+  start: number;
+  end: number;
+  km: number;
+  kwh: number | null;
+  kwh_per_100km: number | null;
+  outside_c: number | null;
+  from: [number, number] | null;
+  to: [number, number] | null;
+  /** WMO weather code at the trip's start, and whether it was daytime. */
+  weather: { code: number; day: boolean } | null;
 };
 
 export type Side = { front_left: boolean | null; front_right: boolean | null; rear_left: boolean | null; rear_right: boolean | null };

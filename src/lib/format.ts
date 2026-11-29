@@ -63,6 +63,10 @@ export function temp(c: number | null): string {
   return c === null ? 'Not reported' : `${oneDecimal(c)}°C`;
 }
 
+export function wholeTemp(c: number): string {
+  return `${Math.round(c)} °C`.replace('-', '−');
+}
+
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Days are 1 (Monday) to 7 (Sunday), as the car uses them. */

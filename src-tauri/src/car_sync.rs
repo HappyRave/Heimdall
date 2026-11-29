@@ -49,7 +49,7 @@ pub fn notify(app: &AppHandle, alert: &Alert) {
     }
 }
 
-fn unix_now() -> i64 {
+pub fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)

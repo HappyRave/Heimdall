@@ -283,6 +283,13 @@ async def test_status_reports_usage():
     assert (await h.service.status())["usage"] == "abandoned"
 
 
+async def test_status_reports_odometer_and_parked_spot():
+    h = await signed_in()
+    s = await h.service.status()
+    assert s["odometer_km"] == 48213.0
+    assert (s["parked"]["lat"], s["parked"]["lon"]) == (50.85, 4.35)
+
+
 async def test_live_stream_emits_battery_then_ends():
     h = await signed_in()
     h.car.stream = [fakes.battery(charge_level=40.0), fakes.battery(charge_level=41.0)]

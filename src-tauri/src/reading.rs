@@ -12,6 +12,9 @@ pub struct Reading {
     pub kind: Option<String>,
     pub power_kw: f64,
     pub outside_c: Option<f64>,
+    pub odometer_km: Option<f64>,
+    /// Where the car last parked, as (lat, lon).
+    pub parked: Option<(f64, f64)>,
 }
 
 impl Reading {
@@ -27,6 +30,10 @@ impl Reading {
             kind: b["type"].as_str().map(String::from),
             power_kw: b["power_kw"].as_f64().unwrap_or(0.0),
             outside_c: status["outside_c"].as_f64(),
+            odometer_km: status["odometer_km"].as_f64(),
+            parked: status["parked"]["lat"]
+                .as_f64()
+                .zip(status["parked"]["lon"].as_f64()),
         })
     }
 
@@ -44,6 +51,8 @@ mod tests {
     fn from_a_full_status() {
         let status = json!({
             "outside_c": 1.8,
+            "odometer_km": 48213.4,
+            "parked": {"lat": 50.85, "lon": 4.35, "heading": 35},
             "battery": {"soc": 34, "range_km": 121, "charging": "charging", "plugged": true, "type": "AC", "power_kw": 11.0}
         });
         let r = Reading::from_status(100, &status).unwrap();
@@ -51,10 +60,18 @@ mod tests {
         assert!(r.is_charging());
         assert_eq!(r.kind.as_deref(), Some("AC"));
         assert_eq!(r.outside_c, Some(1.8));
+        assert_eq!(r.odometer_km, Some(48213.4));
+        assert_eq!(r.parked, Some((50.85, 4.35)));
     }
 
     #[test]
     fn no_battery_no_reading() {
         assert!(Reading::from_status(1, &json!({"battery": null})).is_none());
+    }
+
+    #[test]
+    fn unreported_odometer_and_spot_stay_empty() {
+        let r = Reading::from_status(1, &json!({"battery": {"soc": 50}, "parked": null})).unwrap();
+        assert_eq!((r.odometer_km, r.parked), (None, None));
     }
 }

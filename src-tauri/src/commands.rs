@@ -4,7 +4,7 @@ use crate::{
     history::{self, DAY, Report},
     map_data::MapData,
     settings::Settings,
-    tray,
+    tray, trip_weather,
     updater::{self, UpdateState, Updater},
 };
 use serde_json::{Value, json};
@@ -128,20 +128,28 @@ pub async fn climate_timers(state: State<'_, AppState>) -> Result<Value, String>
 }
 
 /// The History page and temperature graph; `today` and `month` are the local midnight and
-/// first of the month in unix seconds, which the popup knows from its time zone. Runs off the
-/// main thread, since it reads a month of history.
-#[tauri::command(async)]
-pub fn history(state: State<'_, AppState>, today: i64, month: i64) -> Result<Report, String> {
-    let (capacity, price) = {
+/// first of the month in unix seconds, which the popup knows from its time zone. Trips get
+/// their weather when that setting is on; a failed lookup only costs the icons.
+#[tauri::command]
+pub async fn history(state: State<'_, AppState>, today: i64, month: i64) -> Result<Report, String> {
+    let (capacity, price, weather) = {
         let s = state.settings.lock().expect("settings lock");
-        (s.capacity_kwh, s.price_per_kwh)
+        (s.capacity_kwh, s.price_per_kwh, s.trip_weather)
     };
-    let from = month.min(today - 6 * DAY);
+    // A month back too, so the last trips show early in the month.
+    let from = month.min(today - 30 * DAY);
     let readings = state.history.since(from).map_err(|e| e.to_string())?;
     let since = state.history.first_at().map_err(|e| e.to_string())?;
-    Ok(history::report(
-        &readings, since, capacity, price, today, month,
-    ))
+    let mut report = history::report(&readings, since, capacity, price, today, month);
+    if weather {
+        let now = car_sync::unix_now();
+        if let Err(e) =
+            trip_weather::fill_from(&state.weather, &state.history, &mut report.trips, now).await
+        {
+            eprintln!("Can't get trip weather: {e}");
+        }
+    }
+    Ok(report)
 }
 
 /// Sends one command to the car, then reads it again shortly after. Climate starts with the

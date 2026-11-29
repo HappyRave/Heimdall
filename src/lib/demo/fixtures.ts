@@ -1,5 +1,5 @@
 import { version } from '../../../package.json';
-import type { CarLocation, ClimateTimer, HistoryReport, Sensors, Settings, Snapshot, Status } from '$lib/types';
+import type { CarLocation, ClimateTimer, HistoryReport, Sensors, Settings, Snapshot, Status, Trip } from '$lib/types';
 
 export const SCENARIOS = ['parked', 'charging', 'open', 'low', 'update', 'offline', 'signedOut'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
@@ -25,6 +25,7 @@ export function settings(): Settings {
     notify: { chargeDone: true, chargeStopped: true, leftOpen: true, health: true, climateReady: false, appUpdate: true },
     capacityKwh: 75,
     pricePerKwh: 0.25,
+    tripWeather: true,
   };
 }
 
@@ -129,7 +130,31 @@ export function history(today: number, month: number, nowS: number): HistoryRepo
       { start: at(0, 5, 50), end: at(0, 9, 50), from: 28, to: 80, kwh: 39, cost: 9.75, kind: 'AC', peak_kw: 11, ongoing: false },
       { start: at(3, 23, 50), end: at(2, 0, 26), from: 19, to: 72, kwh: 39.8, cost: 9.95, kind: 'DC', peak_kw: 148, ongoing: false },
     ],
+    trips: [
+      trip(at(0, 8, 12), at(0, 8, 41), 37.5, 7.5, 3, { code: 61, day: true }),
+      trip(at(1, 17, 30), at(1, 18, 2), 36.9, 6.0, 7, { code: 2, day: true }),
+      trip(at(1, 22, 5), at(1, 22, 20), 2.1, 0.8, 8, { code: 0, day: false }),
+      trip(at(3, 9, 58), at(3, 14, 31), 412.8, null, 5, { code: 95, day: true }),
+      trip(at(4, 8, 10), at(4, 8, 44), 38.0, 8.3, -2, { code: 71, day: true }),
+    ],
     month_kwh: 142.6,
     month_cost: 35.65,
+    month_km: 1284.3,
+    month_kwh_per_100km: 19.4,
+  };
+}
+
+function trip(start: number, end: number, km: number, kwh: number | null, c: number, weather: Trip['weather']): Trip {
+  const home: [number, number] = [50.827, 4.3718];
+  return {
+    start,
+    end,
+    km,
+    kwh,
+    kwh_per_100km: kwh === null ? null : Math.round((kwh / km) * 1000) / 10,
+    outside_c: c,
+    from: home,
+    to: home,
+    weather,
   };
 }

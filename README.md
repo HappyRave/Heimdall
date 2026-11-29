@@ -22,7 +22,7 @@
 - **System-tray ring & quick actions** — Live state-of-charge arc around the tray icon (`normal`, `charging`, `low`, `offline`) that adapts automatically to light and dark Windows taskbars, with hover summary and a right-click menu for climate, lock, flash, refresh, and updates.
 - **Car view** — Battery percentage, range, charging status/power/ETA, climate preconditioning with per-seat and steering-wheel heat presets, recurring climate timers, lock/unlock, flash lights, and close windows.
 - **Interactive vector map** — Car position and heading rendered locally from cached [OpenFreeMap](https://openfreemap.org/) vector tiles (`© OpenMapTiles · Data from OpenStreetMap`) with one-click Google Maps handoff and light flash.
-- **History** — Local SQLite logging of 7-day energy consumption, AC/DC charging sessions with peak power, monthly kWh totals, and optional electricity cost estimates.
+- **History** — Local SQLite logging of 7-day energy consumption, AC/DC charging sessions with peak power, trips with kWh/100 km, outside temperature and a weather icon, monthly kWh and km totals, and optional electricity cost estimates.
 - **Sensors & health** — Charge limit, amp limit, and charge timer controls; 24h / 7d outside, cabin, and battery temperature chart; doors, windows, hood, tailgate, and charge lid state; tyre pressures, fluid & light checks, 12V battery health, service countdown, odometer, and car software version.
 - **Windows notifications** — Per-alert toggles for charge complete, charge stopped, car left unlocked or open, vehicle health warnings, climate ready, and app updates.
 - **Signed auto-updates** — In-app update checks and installation via GitHub Releases from the popup banner, tray menu, and **Settings → About**.
@@ -36,8 +36,9 @@ Download `Heimdall_<version>_x64-setup.exe` from [Releases](https://github.com/H
 ## Privacy & storage
 
 - Connects directly to Polestar's API via [`unofficial-polestar-api`](https://github.com/pypolestar/polestar_api) — no intermediary server or telemetry.
+- Trip weather comes from [Open-Meteo](https://open-meteo.com/) (no account or key). Only each trip's start spot, rounded to 0.1° (about 10 km), is sent. Turn it off under **Settings → Energy → Trip weather**.
 - Polestar ID credentials and refresh tokens are stored in Windows Credential Manager (`Heimdall`).
-- Settings (`settings.json`), charging/temperature history (`history.sqlite`), and cached map tiles stay locally under the user AppData directory (`dev.max.heimdall`).
+- Settings (`settings.json`), charging/temperature/trip-weather history (`history.sqlite`), and cached map tiles stay locally under the user AppData directory (`dev.max.heimdall`).
 
 ## Architecture
 

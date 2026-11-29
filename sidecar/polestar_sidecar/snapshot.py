@@ -164,6 +164,13 @@ def status(r: Readings) -> dict:
     }
 
 
+def odometer_km(o: OdometerStatus | None) -> float | None:
+    # An unanswered read comes back as 0 m.
+    if o is None or not o.odometer_meters:
+        return None
+    return round(o.odometer_meters / 1000, 1)
+
+
 def location(loc: Location | None) -> dict | None:
     if loc is None or loc.coordinate is None:
         return None

@@ -5,6 +5,7 @@ from polestar_api.models.climate import ClimatizationInfo, ClimatizationRunningS
 from polestar_api.models.climatization import HeatingIntensity
 from polestar_api.models.exterior import DoorStatus, DoorsStatus, HoodStatus, OpenStatus, WindowStatus, WindowsStatus
 from polestar_api.models.health import ExteriorLightWarning, LowVoltageBatteryWarning, ServiceWarning, TyrePressureWarning, WasherFluidLevelWarning
+from polestar_api.models.odometer import OdometerStatus
 from polestar_api.models.weather import WeatherReport
 
 from polestar_sidecar import snapshot
@@ -110,6 +111,12 @@ def test_status_of_the_real_dump():
     assert s["online"] is True and s["offline_reason"] is None
     assert s["locked"] is True and s["openings"] == [] and s["warnings"] == []
     assert s["v12_ok"] is True and s["outside_c"] == 1.8
+
+
+def test_odometer_km_treats_zero_as_unanswered():
+    assert snapshot.odometer_km(OdometerStatus(odometer_meters=48213460)) == 48213.5
+    assert snapshot.odometer_km(OdometerStatus()) is None
+    assert snapshot.odometer_km(None) is None
 
 
 def test_health_counts_only_reported_lights():

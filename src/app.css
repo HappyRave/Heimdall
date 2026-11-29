@@ -12,6 +12,7 @@
   --goldt: #d6a14b;
   --redt: #ff8a82;
   --ok: #58c27d;
+  --cold: #7fb2ff;
   --seg: rgba(255, 255, 255, 0.08);
   --segon: #f4f0e7;
   --segglow: 0 0 6px rgba(255, 244, 222, 0.5);
@@ -36,6 +37,7 @@
   --goldt: #95641a;
   --redt: #cf3328;
   --ok: #2b8a4c;
+  --cold: #3a74c9;
   --seg: rgba(0, 0, 0, 0.09);
   --segon: #2a2b2f;
   --segglow: none;

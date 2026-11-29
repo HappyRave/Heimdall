@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, alerts, chargeLine, climateLine, hhmm, localDayStarts, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, windowsLine } from './format';
+import { ago, alerts, chargeLine, climateLine, hhmm, localDayStarts, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine } from './format';
 import type { Battery, Climate, Status } from './types';
 
 const battery = (b: Partial<Battery> = {}): Battery => ({
@@ -144,5 +144,13 @@ describe('temp', () => {
   it('says when the car does not report it', () => {
     expect(temp(null)).toBe('Not reported');
     expect(temp(1.84)).toBe('1.8°C');
+  });
+});
+
+describe('wholeTemp', () => {
+  it('rounds and uses a real minus sign', () => {
+    expect(wholeTemp(3.4)).toBe('3 °C');
+    expect(wholeTemp(-2.2)).toBe('−2 °C');
+    expect(wholeTemp(-0.3)).toBe('0 °C');
   });
 });

@@ -126,6 +126,10 @@
     <input class="field" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
 </div>
+<div class="row">
+  <div class="t">Trip weather<span>Asks Open-Meteo, from where each trip started, rounded to about 10 km.</span></div>
+  <Toggle label="Trip weather" on={settings.tripWeather} onchange={(v) => onsave({ ...settings, tripWeather: v })} />
+</div>
 
 <div class="grp"><Icon name="contrast" size={13} />Appearance</div>
 <div class="row block">

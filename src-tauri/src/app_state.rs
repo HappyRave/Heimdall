@@ -1,7 +1,7 @@
 use crate::{
     backoff::Backoff, history_store::HistoryStore, map_source::MapSource, open_watch::OpenWatch,
     popup_position::Area, settings::Settings, sidecar::Sidecar, tray::TrayLook,
-    tray_menu::TrayMenu,
+    tray_menu::TrayMenu, weather::WeatherSource,
 };
 use serde_json::Value;
 use std::{
@@ -30,6 +30,7 @@ pub struct AppState {
     pub sidecar: Sidecar,
     pub history: HistoryStore,
     pub map: MapSource,
+    pub weather: WeatherSource,
     pub settings: Mutex<Settings>,
     pub settings_path: PathBuf,
     pub settings_changed: Notify,
@@ -57,10 +58,12 @@ pub struct AppState {
 }
 
 impl AppState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         sidecar: Sidecar,
         history: HistoryStore,
         map: MapSource,
+        weather: WeatherSource,
         settings: Settings,
         settings_path: PathBuf,
         taskbar_light: bool,
@@ -70,6 +73,7 @@ impl AppState {
             sidecar,
             history,
             map,
+            weather,
             settings: Mutex::new(settings),
             settings_path,
             settings_changed: Notify::new(),

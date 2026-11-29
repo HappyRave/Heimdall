@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · round 10 · Trips on the History tab</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.45 var(--ui); padding: 32px 24px 80px; max-width: 1500px; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; } .tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; } .tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; max-width: 1100px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box q { color: #9b9da2; }
+section { margin: 34px 0; }
+.vh { display: flex; align-items: center; gap: 12px; }
+.vh .lab { font: 600 13px var(--num); min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.09); }
+.vh h2 { font: 400 22px var(--disp); }
+.idea { color: #9b9da2; margin: 6px 0 12px; max-width: 980px; }
+.idea b { color: #ecebe7; }
+.stage { display: flex; gap: 28px; flex-wrap: wrap; padding: 22px 26px; border-radius: 14px; background: radial-gradient(circle at 20% 30%, #6d2f8f, transparent 55%), radial-gradient(circle at 80% 70%, #1f5f7a, transparent 55%), #23262c; }
+.cap { font-size: 11px; margin-bottom: 8px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+
+/* The popup, with the app's own tokens. */
+.pop { --tx: #ecebe7; --tx2: #9b9da2; --tx3: #6b6e74; --line: rgba(255,255,255,.08); --tile: rgba(255,255,255,.05); --tile2: rgba(255,255,255,.1); --gold: #d6a14b; --goldt: #d6a14b; --ok: #58c27d; --cold: #7fb2ff;
+  width: 340px; color: var(--tx); background: rgba(20,21,24,.62); backdrop-filter: blur(30px) saturate(1.4); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.45); padding: 14px 16px 16px; font: 13px/1.4 var(--ui); }
+.pop.light { --tx: #1b1c1f; --tx2: #5c5f66; --tx3: #8d9096; --line: rgba(0,0,0,.08); --tile: rgba(0,0,0,.04); --tile2: rgba(0,0,0,.075); --gold: #cf9a3e; --goldt: #95641a; --cold: #3a74c9; background: rgba(250,249,246,.78); }
+.grp { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tx3); margin: 12px 0 6px; display: flex; align-items: center; gap: 6px; }
+.grp:first-child { margin-top: 0; }
+.grp .more { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; }
+svg.i { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.num { font: 400 14px var(--num); color: var(--tx); }
+.sm { font-size: 11px; color: var(--tx2); }
+.na { color: var(--tx3); }
+.empty { font-size: 12px; color: var(--tx2); padding: 4px 0; }
+.note { font-size: 11px; color: var(--tx3); margin-top: 8px; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+.kv > div { background: var(--tile); border-radius: 6px; padding: 6px 9px; }
+.kv span { display: block; font-size: 11px; color: var(--tx2); }
+.kv b { font: 400 15px var(--num); } .kv small { font-size: 11px; color: var(--tx2); margin-left: 2px; }
+.ghost { opacity: .35; }
+.ghost .sess { background: var(--tile); border-radius: 6px; height: 46px; }
+.ghost .sess + .sess { margin-top: 4px; }
+
+/* T1 ledger */
+.t1 { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; background: var(--tile); border-radius: 6px; padding: 6px 9px; font-size: 11px; color: var(--tx2); }
+.t1 + .t1 { margin-top: 4px; }
+.t1 .r { text-align: right; }
+
+/* T2 efficiency bars */
+.t2 { background: var(--tile); border-radius: 6px; padding: 6px 9px 7px; font-size: 11px; color: var(--tx2); }
+.t2 + .t2 { margin-top: 4px; }
+.t2 .top { display: flex; justify-content: space-between; align-items: baseline; }
+.t2 .eff { display: grid; grid-template-columns: 1fr 64px; gap: 8px; align-items: center; margin-top: 4px; }
+.t2 .bar { height: 4px; border-radius: 2px; background: var(--tile2); position: relative; }
+.t2 .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--gold); }
+.t2 .bar u { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--tx3); }
+.t2 .eff b { font: 400 13px var(--num); color: var(--tx); text-align: right; }
+.t2 .eff b small { font: 11px var(--ui); color: var(--tx2); margin-left: 2px; }
+.t2 .c { color: var(--cold); }
+
+/* T3 cold chart */
+.chart { background: var(--tile); border-radius: 6px; padding: 8px 9px; }
+.chart .hi { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--tx2); margin-bottom: 2px; }
+.chart .hi b { font: 400 15px var(--num); color: var(--tx); } .chart .hi small { font-size: 11px; color: var(--tx2); margin-left: 2px; }
+.chart svg { display: block; width: 100%; }
+.chart text { font: 9px var(--num); fill: var(--tx3); }
+.t3 { display: grid; grid-template-columns: 1fr 50px 44px 58px; gap: 6px; font-size: 11px; color: var(--tx2); padding: 4px 2px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.t3 b { font: 400 13px var(--num); color: var(--tx); }
+.t3 .r { text-align: right; }
+
+/* T4 map */
+.map { height: 120px; border-radius: 6px; overflow: hidden; position: relative; background: #1d2024; }
+.pop.light .map { background: #e9e6df; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map .lbl { position: absolute; left: 8px; bottom: 6px; font-size: 10px; color: var(--tx3); }
+.t4 { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; border-radius: 6px; padding: 5px 9px; font-size: 11px; color: var(--tx2); border: 1px solid transparent; }
+.t4.sel { background: var(--tile2); border-color: var(--line); }
+.t4 .r { text-align: right; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="car" viewBox="0 0 24 24"><path d="M5 16V12l2-5h10l2 5v4M3 16h18M7 19v-3M17 19v-3M7 12h10"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+</svg>
+
+<h1>Round 10 · Trips</h1>
+<p class="meta">Where the trip log sits on the History tab, and how each trip reads. All trip numbers are sample data. 2026-11-30.</p>
+
+<div class="box">
+  <h3>Already decided · 2026-11-30</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> A <b>Trips</b> section on the <b>History</b> tab, not its own tab.</li>
+    <li><span class="tag dec">decided</span> <b>Last 10 trips</b>, the same as charging sessions.</li>
+    <li><span class="tag dec">decided</span> kWh/100 km is <b>always shown</b>, short trips included (a 2 km trip can read 35+).</li>
+    <li><span class="tag dec">decided</span> Polling stays at the user's interval. No faster polling while driving.</li>
+  </ul>
+</div>
+
+<div class="box">
+  <h3>What a trip has (built, in Rust)</h3>
+  <ul>
+    <li>Start and end time: the reading before the car moved, and the first reading at a new parked spot. With a 30-min refresh, both are only that precise.</li>
+    <li>km (odometer), kWh (drop in charge × capacity), kWh/100 km, average outside °C, start and end coordinates.</li>
+    <li>Charging on the way (a Supercharger stop) → kWh and kWh/100 km are <b>—</b>. km still counts.</li>
+    <li>No place names. We only have coordinates (see open question 2).</li>
+  </ul>
+</div>
+
+<!-- ============ T1 ============ -->
+<section>
+  <div class="vh"><span class="lab">T1</span><h2>Ledger</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">Rows built exactly like the <b>Charging</b> rows above them. km and °C on the left, kWh and kWh/100 km on the right, time underneath. The quietest option. Efficiency is just another number, so nothing stands out.</p>
+  <div class="stage">
+    <div>
+      <div class="cap">Normal</div>
+      <div class="pop">
+        <div class="ghost"><div class="grp"><svg class="i"><use href="#bolt"/></svg>Charging</div><div class="sess"></div></div>
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips</div>
+        <div class="t1"><span><b class="num">37.5 km</b> · 3 °C</span><span class="r"><b class="num">20.0</b> kWh/100 km</span><span>Today 08:12–08:41</span><span class="r">7.5 kWh</span></div>
+        <div class="t1"><span><b class="num">36.9 km</b> · 7 °C</span><span class="r"><b class="num">16.3</b> kWh/100 km</span><span>Yesterday 17:30–18:02</span><span class="r">6.0 kWh</span></div>
+        <div class="t1"><span><b class="num">2.1 km</b> · 8 °C</span><span class="r"><b class="num">35.7</b> kWh/100 km</span><span>Yesterday 12:05–12:20</span><span class="r">0.8 kWh</span></div>
+        <div class="t1"><span><b class="num">412.8 km</b> · 5 °C</span><span class="r"><b class="num na">—</b> charged on the way</span><span>Sat 09:58–14:31</span><span class="r"></span></div>
+        <div class="t1"><span><b class="num">38.0 km</b> · −2 °C</span><span class="r"><b class="num">21.8</b> kWh/100 km</span><span>Fri 08:10–08:44</span><span class="r">8.3 kWh</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="cap">Empty</div>
+      <div class="pop">
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips</div>
+        <p class="empty">No trips recorded yet. They show up after the next drive.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ T2 ============ -->
+<section>
+  <div class="vh"><span class="lab">T2</span><h2>Efficiency bar</h2><span class="tag pick">Claude's pick</span></div>
+  <p class="idea">Each row has a <b>bar for kWh/100 km</b>, with a thin tick at this month's average. You see at a glance which drives cost more, and the °C next to them says why. Same tile shape as the Charging rows, so the tab still reads as one list. Below the list: <b>km and average kWh/100 km for the month</b>, matching the "Charged this month" readouts.<br><b>Why my pick:</b> it answers "was that drive expensive?" without reading numbers, and it costs one extra line per row.</p>
+  <div class="stage">
+    <div>
+      <div class="cap">Normal · dark</div>
+      <div class="pop">
+        <div class="ghost"><div class="grp"><svg class="i"><use href="#bolt"/></svg>Charging</div><div class="sess"></div></div>
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips<span class="more">kWh/100 km · tick = month average</span></div>
+        <div class="t2"><div class="top"><span><b class="num">37.5 km</b> · <span class="">3 °C</span> · 7.5 kWh</span><span>Today 08:12–08:41</span></div><div class="eff"><div class="bar"><i style="width:56.0%"></i><u style="left:54.3%"></u></div><b>20.0<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">36.9 km</b> · <span class="">7 °C</span> · 6.0 kWh</span><span>Yesterday 17:30–18:02</span></div><div class="eff"><div class="bar"><i style="width:45.7%"></i><u style="left:54.3%"></u></div><b>16.3<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">2.1 km</b> · <span class="">8 °C</span> · 0.8 kWh</span><span>Yesterday 12:05–12:20</span></div><div class="eff"><div class="bar"><i style="width:100%"></i><u style="left:54.3%"></u></div><b>35.7<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">412.8 km</b> · <span class="">5 °C</span></span><span>Sat 09:58–14:31</span></div><div class="eff"><div class="bar"><u style="left:54.3%"></u></div><b><span class="na">charged</span></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">38.0 km</b> · <span class="c">−2 °C</span> · 8.3 kWh</span><span>Fri 08:10–08:44</span></div><div class="eff"><div class="bar"><i style="width:61.1%"></i><u style="left:54.3%"></u></div><b>21.8<small>/100</small></b></div></div>
+        <div class="kv"><div><span>Driven this month</span><b>1 284<small>km</small></b></div><div><span>Average this month</span><b>19.4<small>kWh/100 km</small></b></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="cap">Normal · light</div>
+      <div class="pop light">
+        <div class="ghost"><div class="grp"><svg class="i"><use href="#bolt"/></svg>Charging</div><div class="sess"></div></div>
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips<span class="more">kWh/100 km · tick = month average</span></div>
+        <div class="t2"><div class="top"><span><b class="num">37.5 km</b> · <span class="">3 °C</span> · 7.5 kWh</span><span>Today 08:12–08:41</span></div><div class="eff"><div class="bar"><i style="width:56.0%"></i><u style="left:54.3%"></u></div><b>20.0<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">36.9 km</b> · <span class="">7 °C</span> · 6.0 kWh</span><span>Yesterday 17:30–18:02</span></div><div class="eff"><div class="bar"><i style="width:45.7%"></i><u style="left:54.3%"></u></div><b>16.3<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">2.1 km</b> · <span class="">8 °C</span> · 0.8 kWh</span><span>Yesterday 12:05–12:20</span></div><div class="eff"><div class="bar"><i style="width:100%"></i><u style="left:54.3%"></u></div><b>35.7<small>/100</small></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">412.8 km</b> · <span class="">5 °C</span></span><span>Sat 09:58–14:31</span></div><div class="eff"><div class="bar"><u style="left:54.3%"></u></div><b><span class="na">charged</span></b></div></div>
+        <div class="t2"><div class="top"><span><b class="num">38.0 km</b> · <span class="c">−2 °C</span> · 8.3 kWh</span><span>Fri 08:10–08:44</span></div><div class="eff"><div class="bar"><i style="width:61.1%"></i><u style="left:54.3%"></u></div><b>21.8<small>/100</small></b></div></div>
+        <div class="kv"><div><span>Driven this month</span><b>1 284<small>km</small></b></div><div><span>Average this month</span><b>19.4<small>kWh/100 km</small></b></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="cap">Empty</div>
+      <div class="pop">
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips</div>
+        <p class="empty">No trips recorded yet. They show up after the next drive.</p>
+        <div class="kv"><div><span>Driven this month</span><b>0<small>km</small></b></div><div><span>Average this month</span><b class="na">—</b></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ T3 ============ -->
+<section>
+  <div class="vh"><span class="lab">T3</span><h2>Cold chart</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">A <b>chart of kWh/100 km against outside °C</b>, one dot per trip, bigger for longer drives, then a one-line-per-trip table. It answers "how much does the cold cost me" directly. But with 10 trips in a mild week the dots bunch up and say little, and the table is denser than anything else in the app.</p>
+  <div class="stage">
+    <div>
+      <div class="cap">Normal</div>
+      <div class="pop">
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips</div>
+        <div class="chart">
+          <div class="hi"><span>kWh/100 km by outside °C · grey = older trips</span><b>19.4<small>month avg</small></b></div>
+          <svg viewBox="0 0 290 92">
+            <line x1="22" y1="8" x2="22" y2="78" stroke="var(--line)"/><line x1="22" y1="78" x2="286" y2="78" stroke="var(--line)"/>
+            <text x="0" y="12">35</text><text x="0" y="45">20</text><text x="0" y="78">5</text>
+            <text x="22" y="90">−5°</text><text x="104" y="90">0°</text><text x="186" y="90">5°</text><text x="262" y="90">10°</text>
+            <line x1="22" y1="44" x2="286" y2="44" stroke="var(--tx3)" stroke-dasharray="2 3"/>
+            <circle cx="163" cy="43" r="6" fill="var(--gold)" opacity=".85"/>
+            <circle cx="233" cy="52" r="6" fill="var(--gold)" opacity=".85"/>
+            <circle cx="251" cy="6" r="2.5" fill="var(--gold)" opacity=".85"/>
+            <circle cx="75" cy="39" r="6" fill="var(--gold)" opacity=".85"/>
+            <circle cx="198" cy="55" r="5" fill="var(--tx3)" opacity=".7"/>
+            <circle cx="120" cy="46" r="4" fill="var(--tx3)" opacity=".7"/>
+          </svg>
+        </div>
+        <div style="margin-top:6px">
+          <div class="t3"><span>Today 08:12</span><span class="r"><b>37.5</b> km</span><span class="r">3 °C</span><span class="r"><b>20.0</b></span></div>
+          <div class="t3"><span>Yest. 17:30</span><span class="r"><b>36.9</b> km</span><span class="r">7 °C</span><span class="r"><b>16.3</b></span></div>
+          <div class="t3"><span>Yest. 12:05</span><span class="r"><b>2.1</b> km</span><span class="r">8 °C</span><span class="r"><b>35.7</b></span></div>
+          <div class="t3"><span>Sat 09:58</span><span class="r"><b>412.8</b> km</span><span class="r">5 °C</span><span class="r"><b class="na">—</b></span></div>
+          <div class="t3"><span>Fri 08:10</span><span class="r"><b>38.0</b> km</span><span class="r">−2 °C</span><span class="r"><b>21.8</b></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ T4 ============ -->
+<section>
+  <div class="vh"><span class="lab">T4</span><h2>Trip map</h2><span class="tag prop">proposal</span></div>
+  <p class="idea">A <b>small map</b> on top shows where the selected trip started and ended. Click a row to select it. We only have the two parked spots, not the route, so the line is a dashed straight line labelled "as the crow flies". It looks the richest, but it's the heaviest to build (a second map renderer on this tab), and the straight line could be mistaken for the route.</p>
+  <div class="stage">
+    <div>
+      <div class="cap">Selected trip</div>
+      <div class="pop">
+        <div class="grp"><svg class="i"><use href="#car"/></svg>Trips</div>
+        <div class="map">
+          <svg viewBox="0 0 306 120" preserveAspectRatio="none">
+            <g stroke="rgba(255,255,255,.07)" stroke-width="5" fill="none">
+              <path d="M-10 90 C60 80 90 40 160 50 S260 20 320 30"/><path d="M40 -10 L70 130"/><path d="M200 -10 C190 50 230 80 220 130"/>
+            </g>
+            <g stroke="rgba(255,255,255,.04)" stroke-width="2" fill="none"><path d="M0 30 H320 M0 60 H320 M100 0 V120 M260 0 V120"/></g>
+            <path d="M58 88 L236 30" stroke="#d6a14b" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="58" cy="88" r="5" fill="none" stroke="#d6a14b" stroke-width="2"/>
+            <circle cx="236" cy="30" r="5.5" fill="#d6a14b"/>
+          </svg>
+          <span class="lbl">as the crow flies · 21 km apart</span>
+        </div>
+        <div style="margin-top:4px">
+          <div class="t4 sel"><span><b class="num">37.5 km</b> · 3 °C</span><span class="r"><b class="num">20.0</b> kWh/100 km</span><span>Today 08:12–08:41</span><span class="r">7.5 kWh</span></div>
+          <div class="t4"><span><b class="num">36.9 km</b> · 7 °C</span><span class="r"><b class="num">16.3</b> kWh/100 km</span><span>Yesterday 17:30–18:02</span><span class="r">6.0 kWh</span></div>
+          <div class="t4"><span><b class="num">2.1 km</b> · 8 °C</span><span class="r"><b class="num">35.7</b> kWh/100 km</span><span>Yesterday 12:05–12:20</span><span class="r">0.8 kWh</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="box">
+  <h3>Verdict · 2026-11-30</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> <b>T2 Efficiency bar</b>: <q>T2 as drawn</q>. That includes Trips after Charging, the month readouts, the tick at the month average, and "charged" rows kept in the list.</li>
+    <li><span class="tag dec">decided</span> A trip caught mid-drive is <b>hidden until the car parks</b>.</li>
+    <li><span class="tag open">open</span> Place names stay a possible follow-up.</li>
+  </ul>
+</div>
+
+<div class="box">
+  <h3>Open questions (as asked)</h3>
+  <ul>
+    <li><span class="tag open">open 1</span> <b>Which variant?</b> T2 is my pick. Parts can mix, e.g. T1 rows plus T2's month readouts.</li>
+    <li><span class="tag open">open 2</span> <b>Place names</b> ("Home → Work")? Possible offline by taking the nearest street label from the map tiles Heimdall already caches. A follow-up, not part of this round.</li>
+    <li><span class="tag open">open 3</span> <b>Order on the tab:</b> Use chart → Charging → Trips (shown), or Trips right after the Use chart, since daily kWh is mostly driving?</li>
+    <li><span class="tag open">open 4</span> <b>A trip caught mid-drive</b> (the last reading shows the odometer moving but no new spot yet): show it as "Driving now", like "Charging now", or hide it until the car parks?</li>
+    <li><span class="tag open">open 5</span> <b>"Charged on the way"</b>: show the row with —, as drawn, or leave those trips out?</li>
+  </ul>
+</div>
+
+</body>
+</html>

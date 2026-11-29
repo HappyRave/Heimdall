@@ -19,7 +19,10 @@ mod taskbar_theme;
 mod tray;
 mod tray_menu;
 mod tray_summary;
+mod trip_weather;
+mod trips;
 mod updater;
+mod weather;
 mod window_bounds;
 
 use app_state::AppState;
@@ -29,6 +32,7 @@ use settings::Settings;
 use sidecar::Sidecar;
 use tauri::{App, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use weather::WeatherSource;
 
 pub const AUTOSTART_ARG: &str = "--autostart";
 
@@ -50,12 +54,14 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
     let map = MapSource::new(app.path().app_cache_dir()?.join("map"))?;
+    let weather = WeatherSource::new()?;
     let handle = app.handle().clone();
     let sidecar = Sidecar::start(move |name, data| car_sync::on_event(&handle, name, data))?;
     app.manage(AppState::new(
         sidecar,
         history,
         map,
+        weather,
         settings,
         settings_path,
         taskbar_theme::taskbar_is_light(),

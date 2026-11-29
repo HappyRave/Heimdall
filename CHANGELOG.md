@@ -2,6 +2,13 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
+## Unreleased
+
+### Added
+
+- **Trips** on the History tab: your last 10 drives with distance, energy, kWh/100 km and outside temperature, a bar comparing each drive with the month's average, and the km driven and average use this month. A drive shows up once the car has parked, and is only as precise as the auto refresh.
+- **Trip weather**: a small icon next to each trip's temperature shows the weather where and when it started, from Open-Meteo. Only the start spot, rounded to about 10 km, leaves your PC. Turn it off under Settings → Energy.
+
 ## v0.2.1 · 2026-11-29
 
 ### Fixed

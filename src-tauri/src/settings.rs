@@ -91,6 +91,8 @@ pub struct Settings {
     pub capacity_kwh: f64,
     /// Electricity price per kWh for history costs; `None` hides costs.
     pub price_per_kwh: Option<f64>,
+    /// Looks up each trip's weather at Open-Meteo, from its start spot rounded to about 10 km.
+    pub trip_weather: bool,
 }
 
 impl Default for Settings {
@@ -109,6 +111,7 @@ impl Default for Settings {
             notify: Notify::default(),
             capacity_kwh: 75.0,
             price_per_kwh: Some(0.25),
+            trip_weather: true,
         }
     }
 }
@@ -208,7 +211,14 @@ mod tests {
         assert_eq!(s.theme, Theme::System);
         assert!(s.transparent);
         assert_eq!(s.tray_icon, TrayIcon::Ring);
+        assert!(s.trip_weather);
         assert!(s.validate().is_ok());
+    }
+
+    #[test]
+    fn older_settings_get_trip_weather_on() {
+        let s: Settings = serde_json::from_str(r#"{"carName": "Ghost"}"#).unwrap();
+        assert!(s.trip_weather);
     }
 
     #[test]
