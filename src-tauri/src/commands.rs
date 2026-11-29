@@ -8,6 +8,7 @@ use crate::{
     updater::{self, UpdateState, Updater},
 };
 use serde_json::{Value, json};
+use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -28,9 +29,15 @@ const CAR_COMMANDS: [&str; 11] = [
 
 /// Everything the popup needs to draw itself when it loads.
 #[tauri::command]
-pub fn snapshot(state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
+pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
     let settings = state.settings.lock().expect("settings lock").clone();
     let s = state.session();
+    if state.show_on_start.swap(false, Ordering::AcqRel) {
+        let handle = app.clone();
+        if let Err(e) = app.run_on_main_thread(move || tray::show_popup(&handle)) {
+            eprintln!("Can't open popup on launch: {e}");
+        }
+    }
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "update": updater.state(),

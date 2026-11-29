@@ -2,7 +2,7 @@ use crate::{
     alerts::Alert,
     app_state::AppState,
     car_sync::{self, climate_running},
-    popup_position::{Area, fit_height, place},
+    popup_position::{Area, fit_height, place, place_fallback},
     ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
     settings::{Theme, TrayIcon},
     tray_menu::TrayMenu,
@@ -11,7 +11,10 @@ use crate::{
     window_bounds::set_bounds,
 };
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
 use tauri::{
     AppHandle, Emitter, Manager, Rect, WebviewWindow,
     image::Image,
@@ -145,7 +148,7 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
         .expect("tray_rect lock");
     let monitor = match tray {
         Some(t) => app.monitor_from_point(f64::from(t.x + t.w / 2), f64::from(t.y + t.h / 2)),
-        None => window.current_monitor(),
+        None => app.primary_monitor().or_else(|_| window.current_monitor()),
     };
     let monitor = match monitor {
         Ok(Some(m)) => m,
@@ -158,14 +161,13 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
             return None;
         }
     };
-    let (outer, inner, pos, window_scale) = match (
+    let (outer, inner, window_scale) = match (
         window.outer_size(),
         window.inner_size(),
-        window.outer_position(),
         window.scale_factor(),
     ) {
-        (Ok(o), Ok(i), Ok(p), Ok(s)) => (o, i, p, s),
-        (Err(e), ..) | (_, Err(e), ..) | (_, _, Err(e), _) | (.., Err(e)) => {
+        (Ok(o), Ok(i), Ok(s)) => (o, i, s),
+        (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => {
             eprintln!("Can't read the popup size: {e}");
             return None;
         }
@@ -186,8 +188,11 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
     let gap = (GAP * scale).round() as i32;
     let w = (POPUP_WIDTH * scale).round() as i32 + frame_w;
     let h = fit_height((POPUP_HEIGHT * scale).round() as i32 + frame_h, work, gap);
-    // Until the tray icon has been hovered or clicked its position is unknown: resize in place.
-    let (x, y) = tray.map_or((pos.x, pos.y), |t| place(t, (w, h), work, gap));
+    // Before the tray icon has been hovered or clicked, anchor to the primary monitor's bottom-right corner.
+    let (x, y) = tray.map_or_else(
+        || place_fallback((w, h), work, gap),
+        |t| place(t, (w, h), work, gap),
+    );
     if let Err(e) = set_bounds(window, x, y, w, h) {
         eprintln!("Can't move the popup: {e}");
         return None;
@@ -238,14 +243,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { car_sync::refresh_logged(&app).await });
         }
-        "open" => {
-            let visible = app
-                .get_webview_window(POPUP)
-                .is_some_and(|w| w.is_visible().unwrap_or(false));
-            if !visible {
-                toggle_popup(app);
-            }
-        }
+        "open" => show_popup(app),
         "update" => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
@@ -346,22 +344,15 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn toggle_popup(app: &AppHandle) {
+pub fn show_popup(app: &AppHandle) {
     let Some(window) = app.get_webview_window(POPUP) else {
         eprintln!("Popup window missing");
         return;
     };
-    if window.is_visible().unwrap_or(false) {
-        hide_popup(app, &window);
-        return;
-    }
     let st = app.state::<AppState>();
-    let just_hidden = st
-        .hidden_at
-        .lock()
-        .expect("hidden_at lock")
-        .is_some_and(|t| t.elapsed() < REOPEN_GUARD);
-    if just_hidden {
+    st.show_on_start.store(false, Ordering::Release);
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.set_focus();
         return;
     }
     place_popup(app, &window);
@@ -382,6 +373,27 @@ pub fn toggle_popup(app: &AppHandle) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move { car_sync::refresh_logged(&app).await });
     }
+}
+
+pub fn toggle_popup(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(POPUP) else {
+        eprintln!("Popup window missing");
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        hide_popup(app, &window);
+        return;
+    }
+    let just_hidden = app
+        .state::<AppState>()
+        .hidden_at
+        .lock()
+        .expect("hidden_at lock")
+        .is_some_and(|t| t.elapsed() < REOPEN_GUARD);
+    if just_hidden {
+        return;
+    }
+    show_popup(app);
 }
 
 /// Hides the window and tells the page to blank itself: the page keeps drawing while hidden, so

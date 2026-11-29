@@ -28,12 +28,24 @@ use map_source::MapSource;
 use settings::Settings;
 use sidecar::Sidecar;
 use tauri::{App, Manager, WindowEvent};
-use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+pub const AUTOSTART_ARG: &str = "--autostart";
+
+fn launched_by_autostart<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().any(|a| a.as_ref() == AUTOSTART_ARG)
+}
 
 fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let settings = Settings::load(&settings_path)?;
     let (initial_theme, initial_transparent) = (settings.theme, settings.transparent);
+    let autostart_enabled = settings.start_with_windows;
+    let show_on_start = !launched_by_autostart(std::env::args());
     let data_dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&data_dir)?;
     let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
@@ -47,7 +59,13 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         settings,
         settings_path,
         taskbar_theme::taskbar_is_light(),
+        show_on_start,
     ));
+    if autostart_enabled {
+        if let Err(e) = app.autolaunch().enable() {
+            eprintln!("Can't update Start with Windows: {e}");
+        }
+    }
     app.manage(updater::Updater::new());
     tray::create(app.handle())?;
 
@@ -77,12 +95,14 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            tray::toggle_popup(app)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !launched_by_autostart(&args) {
+                tray::show_popup(app);
+            }
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -112,4 +132,15 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Heimdall");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn autostart_flag_distinguishes_login_from_manual_launch() {
+        assert!(!launched_by_autostart(["heimdall.exe"]));
+        assert!(launched_by_autostart(["heimdall.exe", AUTOSTART_ARG]));
+    }
 }

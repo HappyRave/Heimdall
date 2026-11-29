@@ -34,6 +34,15 @@ pub fn fit_height(want: i32, work: Area, gap: i32) -> i32 {
     want.min(work.h - 2 * gap)
 }
 
+/// Bottom-right fallback corner inside `work`, used when the tray icon position isn't known yet.
+pub fn place_fallback(popup: (i32, i32), work: Area, gap: i32) -> (i32, i32) {
+    let (w, h) = popup;
+    (
+        work.x + work.w - w - gap,
+        (work.y + work.h - h - gap).max(work.y + gap),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +176,16 @@ mod tests {
             h: 24,
         };
         assert_eq!(place(tray, POPUP, work, GAP).1, 12);
+    }
+
+    #[test]
+    fn fallback_places_in_bottom_right_and_clamps_tall_popup() {
+        let work = Area { h: 1032, ..SCREEN };
+        assert_eq!(
+            place_fallback(POPUP, work, GAP),
+            (1920 - 340 - 12, 1032 - 500 - 12)
+        );
+        let short = Area { h: 400, ..SCREEN };
+        assert_eq!(place_fallback(POPUP, short, GAP).1, 12);
     }
 }

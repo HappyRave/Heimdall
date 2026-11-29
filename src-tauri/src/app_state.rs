@@ -49,6 +49,8 @@ pub struct AppState {
     pub tray_look: Mutex<Option<TrayLook>>,
     /// Whether the Windows taskbar is light; read at launch and when the theme changes.
     taskbar_light: AtomicBool,
+    /// Open the main popup once the webview finishes mounting on a manual launch.
+    pub show_on_start: AtomicBool,
     pub open_watch: Mutex<OpenWatch>,
     /// Unix seconds of the last history row, to thin out live updates.
     pub last_recorded: Mutex<i64>,
@@ -62,6 +64,7 @@ impl AppState {
         settings: Settings,
         settings_path: PathBuf,
         taskbar_light: bool,
+        show_on_start: bool,
     ) -> Self {
         Self {
             sidecar,
@@ -83,6 +86,7 @@ impl AppState {
             tray_menu: Mutex::new(None),
             tray_look: Mutex::new(None),
             taskbar_light: AtomicBool::new(taskbar_light),
+            show_on_start: AtomicBool::new(show_on_start),
             open_watch: Mutex::new(OpenWatch::default()),
             last_recorded: Mutex::new(0),
         }
