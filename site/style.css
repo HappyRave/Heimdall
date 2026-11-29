@@ -75,8 +75,8 @@ h1 { font: 600 clamp(40px, 5.2vw, 70px)/1.02 var(--disp); letter-spacing: -0.03e
 .scen button.on::before { background: currentColor; box-shadow: inset 0 0 0 2px #fff3a8; }
 .scen button:hover { background: rgba(59, 52, 24, 0.08); }
 
-.hint { position: absolute; right: 120px; bottom: 66px; display: flex; flex-direction: column; align-items: flex-end; font: 600 16px 'Segoe Print', 'Comic Sans MS', var(--ui); text-shadow: 0 2px 12px #000; transition: opacity 0.3s; pointer-events: none; }
-.hint svg { width: 90px; height: 70px; stroke-width: 2.4; margin-right: -54px; }
+.hint { position: absolute; right: 8px; bottom: 56px; display: flex; align-items: flex-start; gap: 4px; line-height: 24px; white-space: nowrap; font: 600 16px 'Segoe Print', 'Comic Sans MS', var(--ui); text-shadow: 0 2px 12px #000; transition: opacity 0.3s; pointer-events: none; }
+.ring .hint svg { width: 90px; height: 70px; stroke-width: 2.4; margin-top: 6px; }
 .hint.gone { opacity: 0; }
 
 /* The popup, where Windows puts Heimdall's: above the tray, flush right. */
@@ -243,7 +243,6 @@ h1 { font: 600 clamp(40px, 5.2vw, 70px)/1.02 var(--disp); letter-spacing: -0.03e
   .sticky > span { display: none; }
   .scen { grid-template-columns: repeat(3, 1fr); }
   .scen button { white-space: nowrap; }
-  .hint { right: 60px; }
 }
 @media (max-width: 960px) {
   .hint { display: none; }
