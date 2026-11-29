@@ -1,5 +1,5 @@
 use crate::{
-    app_state::AppState,
+    app_state::{AppState, Session},
     car_sync,
     history::{self, DAY, Report},
     map_data::MapData,
@@ -8,7 +8,10 @@ use crate::{
     updater::{self, UpdateState, Updater},
 };
 use serde_json::{Value, json};
-use std::sync::atomic::Ordering;
+use std::sync::{
+    Mutex, MutexGuard,
+    atomic::{AtomicBool, Ordering},
+};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -27,26 +30,48 @@ const CAR_COMMANDS: [&str; 11] = [
     "delete_climate_timer",
 ];
 
-/// Everything the popup needs to draw itself when it loads.
-#[tauri::command]
-pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
-    let settings = state.settings.lock().expect("settings lock").clone();
-    let s = state.session();
-    if state.show_on_start.swap(false, Ordering::AcqRel) {
-        let handle = app.clone();
-        if let Err(e) = app.run_on_main_thread(move || tray::show_popup(&handle)) {
-            eprintln!("Can't open popup on launch: {e}");
-        }
+fn take_snapshot<'a>(
+    settings: &Mutex<Settings>,
+    session: impl FnOnce() -> MutexGuard<'a, Session>,
+    show_on_start: &AtomicBool,
+    update: UpdateState,
+    show: impl FnOnce(),
+) -> Value {
+    let settings = settings.lock().expect("settings lock").clone();
+    let data = {
+        let s = session();
+        json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "update": update,
+            "settings": settings,
+            "status": s.status,
+            "signedIn": s.signed_in,
+            "email": s.email,
+            "live": s.live,
+        })
+    };
+    if show_on_start.swap(false, Ordering::AcqRel) {
+        show();
     }
-    json!({
-        "version": env!("CARGO_PKG_VERSION"),
-        "update": updater.state(),
-        "settings": settings,
-        "status": s.status,
-        "signedIn": s.signed_in,
-        "email": s.email,
-        "live": s.live,
-    })
+    data
+}
+
+/// Everything the popup needs to draw itself when it loads. Runs off the main thread so
+/// `run_on_main_thread` queues opening the popup rather than running inline during IPC.
+#[tauri::command(async)]
+pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
+    take_snapshot(
+        &state.settings,
+        || state.session(),
+        &state.show_on_start,
+        updater.state(),
+        || {
+            let handle = app.clone();
+            if let Err(e) = app.run_on_main_thread(move || tray::show_popup(&handle)) {
+                eprintln!("Can't open popup on launch: {e}");
+            }
+        },
+    )
 }
 
 #[tauri::command]
@@ -206,4 +231,77 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
 #[tauri::command]
 pub fn hide(app: AppHandle, window: WebviewWindow) {
     tray::hide_popup(&app, &window);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn snapshot_releases_locks_before_opening_popup_once() {
+        let settings = Mutex::new(Settings {
+            car_name: "Mako".into(),
+            ..Default::default()
+        });
+        let session = Mutex::new(Session {
+            signed_in: Some(true),
+            email: Some("driver@example.com".into()),
+            status: Some(json!({ "online": true })),
+            live: true,
+        });
+        let show_on_start = AtomicBool::new(true);
+        let opened = AtomicUsize::new(0);
+
+        let first = take_snapshot(
+            &settings,
+            || session.lock().expect("session lock"),
+            &show_on_start,
+            UpdateState::Idle,
+            || {
+                assert!(settings.try_lock().is_ok());
+                assert!(session.try_lock().is_ok());
+                opened.fetch_add(1, Ordering::Relaxed);
+            },
+        );
+
+        assert_eq!(opened.load(Ordering::Relaxed), 1);
+        assert_eq!(first["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(first["settings"]["carName"], "Mako");
+        assert_eq!(first["signedIn"], true);
+        assert_eq!(first["email"], "driver@example.com");
+        assert_eq!(first["status"], json!({ "online": true }));
+        assert_eq!(first["live"], true);
+
+        take_snapshot(
+            &settings,
+            || session.lock().expect("session lock"),
+            &show_on_start,
+            UpdateState::Idle,
+            || {
+                opened.fetch_add(1, Ordering::Relaxed);
+            },
+        );
+        assert_eq!(opened.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn snapshot_skips_opening_popup_on_autostart() {
+        let settings = Mutex::new(Settings::default());
+        let session = Mutex::new(Session::default());
+        let show_on_start = AtomicBool::new(false);
+        let opened = AtomicUsize::new(0);
+
+        take_snapshot(
+            &settings,
+            || session.lock().expect("session lock"),
+            &show_on_start,
+            UpdateState::Idle,
+            || {
+                opened.fetch_add(1, Ordering::Relaxed);
+            },
+        );
+
+        assert_eq!(opened.load(Ordering::Relaxed), 0);
+    }
 }
