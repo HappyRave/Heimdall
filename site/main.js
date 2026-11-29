@@ -232,7 +232,7 @@ const FEATURES = [
   {
     title: 'History', icon: 'chart', visual: () => live('parked', 'history'),
     text: 'Heimdall logs every reading to a local database, so you can see where the kWh went.',
-    points: ['Energy used, day by day for a week', 'AC and DC sessions with peak power', 'Monthly kWh and cost, at your own price'],
+    points: ['Energy used, day by day for a week', 'AC and DC sessions with peak power, cost at your own price', 'Trips with kWh/100 km, temperature and weather'],
   },
   {
     title: 'Sensors & health', icon: 'gauge', visual: () => live('parked', 'sensors'),

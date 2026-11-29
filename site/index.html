@@ -149,9 +149,11 @@
 <ul>
   <li><b>Energy used</b> on each of the last seven days.</li>
   <li><b>Charging sessions</b>: from and to %, AC or DC, peak power, kWh and cost.</li>
-  <li><b>This month</b>: total kWh charged and what it cost.</li>
+  <li><b>Trips</b>: your last 10 drives with km, kWh, kWh/100 km, the outside temperature and the weather. The bar compares each drive with this month's average; a tick marks the average.</li>
+  <li><b>This month</b>: kWh charged and what it cost, km driven and the average kWh/100 km.</li>
 </ul>
 <p class="tip">Costs need your electricity price under Settings → Price. kWh are worked out from your battery's usable capacity, which is 75 kWh unless you change it.</p>
+<p class="tip">A trip shows up once the car has parked, and it's only as precise as the refresh: with a 30-minute refresh, two short errands can land in one trip. A trip where the car charged on the way shows <i>charged</i> instead of kWh/100 km.</p>
 
 <h3 id="g-sensors">7. Sensors</h3>
 <ul>
@@ -179,6 +181,7 @@
   <li><b>Refresh</b>: read the car every 10, 30 or 60 minutes, or only when you ask. <b>Live while charging</b> keeps a live connection while the car charges, so the numbers move as it fills.</li>
   <li><b>Start with Windows</b>: launches quietly into the tray when you log in.</li>
   <li><b>Car name</b>, <b>usable capacity</b> and <b>electricity price</b>.</li>
+  <li><b>Trip weather</b>: the weather icon on each trip. Turn it off and Heimdall stops asking Open-Meteo.</li>
   <li><b>Theme</b> (System, Light, Dark), <b>Transparency</b> (see-through blur, or solid), <b>Tray icon</b> (Ring, Heimdall, Polestar).</li>
   <li><b>Sign out</b> forgets your Polestar ID on this PC.</li>
 </ul>
@@ -188,7 +191,7 @@
 
 <h3 id="g-privacy">11. Privacy</h3>
 <ul>
-  <li>No Heimdall server, no analytics, no telemetry. The app talks to Polestar's API (through the open-source <a href="https://github.com/pypolestar/polestar_api">unofficial-polestar-api</a>), to OpenFreeMap for map tiles, and to GitHub for updates.</li>
+  <li>No Heimdall server, no analytics, no telemetry. The app talks to Polestar's API (through the open-source <a href="https://github.com/pypolestar/polestar_api">unofficial-polestar-api</a>), to OpenFreeMap for map tiles, to GitHub for updates, and to <a href="https://open-meteo.com">Open-Meteo</a> for trip weather. Open-Meteo only gets where each trip started, rounded to about 10 km.</li>
   <li>Settings, history and cached map tiles stay on your PC, in your AppData folder under <code>dev.max.heimdall</code>.</li>
   <li>This website doesn't track you either. The demo runs entirely in your browser, on a pretend car.</li>
 </ul>
