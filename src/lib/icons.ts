@@ -7,7 +7,7 @@ export const icons = {
   flash: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   win: '<path d="M5 18V9.5L9.5 5H19v13z"/><path d="M12 15.5V10M9.8 12l2.2-2.2 2.2 2.2"/>',
   bolt: '<path d="M13 3L6 13.5h5L10 21l7-10.5h-5z"/>',
-  refresh: '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  refresh: '<path d="M4.8 10.1a7.5 7.5 0 0 1 13.7-1.9"/><path d="M18.5 4.4v3.8h-3.8"/><path d="M19.2 13.9a7.5 7.5 0 0 1-13.7 1.9"/><path d="M5.5 19.6v-3.8h3.8"/>',
   gauge: '<path d="M6.3 18.2a8 8 0 1 1 11.4 0"/><path d="M12 12.5l3.2-3.2"/><circle cx="12" cy="12.5" r="1.3"/>',
   sliders: '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>',
   warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',

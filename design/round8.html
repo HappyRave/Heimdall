@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · design lab — refresh icon</title>
+<style>
+:root {
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --num: Bahnschrift, "Segoe UI", sans-serif;
+  --tx: #ecebe7;
+  --tx2: #9b9da2;
+  --tx3: #64676e;
+  --ok: #58c27d;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: var(--tx); font: 13px/1.45 var(--ui); padding: 32px 24px 80px; max-width: 1700px; }
+a { color: #d6a14b; }
+h1 { font: 300 30px var(--disp); }
+.meta { color: var(--tx2); margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.dec { background: rgba(88,194,125,.15); color: #58c27d; }
+.tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; }
+.tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; }
+.tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; max-width: 1100px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--tx2); margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; }
+.box p { color: var(--tx2); margin-top: 8px; }
+.controls { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.toggle-btn {
+  background: rgba(255,255,255,.08);
+  color: var(--tx);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 7px;
+  padding: 6px 12px;
+  font: 600 12px var(--ui);
+  cursor: pointer;
+}
+.toggle-btn:hover { background: rgba(255,255,255,.14); }
+.toggle-btn.active { background: #d6a14b; color: #16181d; border-color: #d6a14b; }
+.hint { color: var(--tx2); font-size: 12px; }
+.stage { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; padding: 20px; border-radius: 14px; background: #212c38 linear-gradient(135deg, #2b3a4a, #171e26); margin: 8px 0 24px; }
+.card { background: rgba(11,12,14,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.card.current { border-color: rgba(255,79,69,.28); }
+.vh { display: flex; align-items: center; gap: 10px; }
+.vh .lab { font: 600 13px var(--num); min-width: 34px; height: 28px; padding: 0 7px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.vh h2 { font: 400 18px var(--disp); }
+.previews { display: flex; flex-direction: column; gap: 8px; }
+.hd-wrap { background: #16181d; border: 1px solid rgba(255,255,255,.07); border-radius: 9px; padding: 10px 14px; display: flex; justify-content: center; }
+.hd {
+  width: 308px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tx2);
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+.car { color: var(--tx); font-weight: 600; letter-spacing: .02em; margin-left: 2px; }
+.upd { margin-left: auto; margin-right: 2px; white-space: nowrap; }
+.ib {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--tx2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ib:hover { background: rgba(255,255,255,.08); color: var(--tx); }
+.ib:last-child { margin-right: -4px; }
+.strip { border-radius: 9px; padding: 12px 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.strip.dark { background: #16181d; border: 1px solid rgba(255,255,255,.07); }
+.strip.light { background: #eceef2; border: 1px solid rgba(0,0,0,.08); color: #3a3d45; }
+.sz { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sz span { font: 500 10px var(--num); color: #8c9099; }
+.strip.light .sz span { color: #5c6068; }
+.sz.light-box { background: #eceef2; color: #2b2e35; border-radius: 6px; padding: 6px 10px 4px; }
+.sz.light-box span { color: #5c6068; }
+.idea { color: #c9cbd0; font-size: 12px; }
+.idea b { color: var(--tx); font-weight: 600; }
+svg.i {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.spinning svg.rf { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<h1>Heimdall — refresh icon propositions</h1>
+<div class="meta">Round 8 · 2026-11-29 · Header refresh button (<code>src/lib/icons.ts</code>) ·
+  <a href="round1.html">Round 1</a> · <a href="round2.html">Round 2</a> · <a href="round3.html">Round 3</a> · <a href="round4.html">Round 4</a> · <a href="round5.html">Round 5</a> · <a href="round6.html">Round 6</a> · <a href="round7.html">Round 7</a><br>
+  <span class="tag dec">decided</span> <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag open">open</span>
+</div>
+
+<div class="box">
+  <h3>Why the current icon looks like a lowercase e</h3>
+  <ul>
+    <li><span class="tag dec">decided</span> 2026-11-29 · Picked <b>R2 · Twin Sync Hooks</b>.</li>
+    <li>The previous path used a 7×7 arrowhead (<code>M19.5 4.5v7h-7</code>) whose horizontal bar cut straight into the center, turning the 16 px icon into an <code>e</code>.</li>
+    <li>Its arc also swept counter-clockwise while <code>Header.svelte</code> spins it clockwise during a refresh.</li>
+  </ul>
+  <p>Each candidate uses Heimdall’s exact icon style (<code>24×24</code> viewBox, <code>1.6</code> stroke, round caps and joins) shown inside the real 16 px header bar beside <code>sliders</code>, plus 16 px, 24 px, and 48 px inspection sizes.</p>
+</div>
+
+<div class="controls">
+  <button class="toggle-btn" id="spinBtn" type="button">Toggle spin</button>
+  <span class="hint">Simulates <code>Header.svelte</code>’s <code>0.9s linear</code> refresh spin</span>
+</div>
+
+<div class="stage" id="variants"></div>
+
+<script>
+const SLIDERS = '<path d="M4 7.5h9M18 7.5h2M4 16.5h3M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/>';
+
+const icon = (inner, size, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
+
+const VARIANTS = [
+  [
+    'Now',
+    'Current (icons.ts)',
+    'open',
+    '<b>Baseline problem.</b> Counter-clockwise sweep with a 7×7 corner hook that reaches into the circle center, reading like a lowercase <code>e</code> at 16 px.',
+    '<path d="M19.5 11.5a7.5 7.5 0 1 0-2.2 5.3"/><path d="M19.5 4.5v7h-7"/>',
+  ],
+  [
+    'R1',
+    'Clockwise Hook',
+    'prop',
+    '<b>Fixed proportions, minimal change.</b> Sweeps clockwise with a compact 4×4 arrowhead kept tight on the rim so the center stays completely open.',
+    '<path d="M19 14.7a7.5 7.5 0 1 1-.5-6.5"/><path d="M18.5 4.2v4h-4"/>',
+  ],
+  [
+    'R2',
+    'Twin Sync Hooks',
+    'dec',
+    '<b>180°-symmetric double arc.</b> Two balanced clockwise arcs with compact 3.8×3.8 heads — zero wobble while spinning and unmistakable at 16 px.',
+    '<path d="M4.8 10.1a7.5 7.5 0 0 1 13.7-1.9"/><path d="M18.5 4.4v3.8h-3.8"/><path d="M19.2 13.9a7.5 7.5 0 0 1-13.7 1.9"/><path d="M5.5 19.6v-3.8h3.8"/>',
+  ],
+  [
+    'R3',
+    'Arc & Tangent Chevron',
+    'prop',
+    '<b>Acute V-chevron arrowhead.</b> Echoes the angled V-tips of <code>win</code> and <code>download</code> instead of a boxy right-angle corner.',
+    '<path d="M18.7 15.4a7.5 7.5 0 1 1-.5-7.6"/><path d="M18.7 4l-.5 3.8-3.7-.9"/>',
+  ],
+  [
+    'R4',
+    'Twin Orbit Chevrons',
+    'prop',
+    '<b>Crisp axis-aligned orbit.</b> Symmetric 12 and 6 o’clock arcs ending in clean 45° chevrons — stays razor-sharp on pixel grids at 16 px.',
+    '<path d="M6.1 16.1a7.2 7.2 0 0 1 5.9-11.3"/><path d="M9.8 2.6l2.2 2.2-2.2 2.2"/><path d="M17.9 7.9a7.2 7.2 0 0 1-5.9 11.3"/><path d="M14.2 17l-2.2 2.2 2.2 2.2"/>',
+  ],
+  [
+    'R5',
+    'Top-Crown Arrow',
+    'pick',
+    '<b>SF Symbols / Apple-style clockwise loop.</b> Ends cleanly at 12 o’clock with a right-pointing <code>&gt;</code> crown — reads instantly at 16 px with zero center clutter.',
+    '<path d="M18.8 9.5a7.2 7.2 0 1 1-6.8-4.7"/><path d="M9.8 2.5l2.2 2.3-2.2 2.3"/>',
+  ],
+  [
+    'R6',
+    'Heimdall Segmented Ring',
+    'prop',
+    '<b>Split-arc callback to the app icon.</b> A primary clockwise arrow arc followed by a short trailing tail segment.',
+    '<path d="M5.9 16.3a7.5 7.5 0 1 1 12.6-8"/><path d="M18.5 4.4v3.8h-3.8"/><path d="M19 14.6a7.5 7.5 0 0 1-8.9 4.6"/>',
+  ],
+];
+
+const tagHtml = (kind) => {
+  if (kind === 'dec') return `<span class="tag dec">decided</span>`;
+  if (kind === 'pick') return `<span class="tag pick">Claude's pick</span>`;
+  if (kind === 'open') return `<span class="tag open">previous</span>`;
+  return `<span class="tag prop">proposal</span>`;
+};
+
+const stage = document.getElementById('variants');
+stage.innerHTML = VARIANTS.map(([id, name, kind, idea, path]) => `
+  <div class="card${id === 'Now' ? ' current' : ''}">
+    <div class="vh">
+      <div class="lab">${id}</div>
+      <h2>${name}</h2>
+      ${tagHtml(kind)}
+    </div>
+    <div class="previews">
+      <div class="hd-wrap">
+        <div class="hd">
+          <span class="dot"></span>
+          <span class="car">Mako</span>
+          <span class="upd">4 min ago</span>
+          <button class="ib" title="Refresh" type="button">${icon(path, 16, 'rf')}</button>
+          <button class="ib" title="Settings" type="button">${icon(SLIDERS, 16)}</button>
+        </div>
+      </div>
+      <div class="strip dark">
+        <div class="sz">${icon(path, 16, 'rf')}<span>16 px</span></div>
+        <div class="sz">${icon(path, 24, 'rf')}<span>24 px</span></div>
+        <div class="sz">${icon(path, 48, 'rf')}<span>48 px</span></div>
+        <div class="sz light-box">${icon(path, 16, 'rf')}<span>16 px light</span></div>
+      </div>
+    </div>
+    <p class="idea">${idea}</p>
+  </div>
+`).join('');
+
+const btn = document.getElementById('spinBtn');
+btn.addEventListener('click', () => {
+  const on = document.body.classList.toggle('spinning');
+  btn.classList.toggle('active', on);
+});
+</script>
+</body>
+</html>
