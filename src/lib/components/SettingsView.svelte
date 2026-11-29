@@ -27,7 +27,7 @@
   } = $props();
 
   const CHOICES: [number | null, string][] = [
-    [null, 'Never'],
+    [null, 'Manual'],
     [60, '60 min'],
     [30, '30 min'],
     [10, '10 min'],
@@ -73,7 +73,7 @@
   />
 </div>
 <div class="row block">
-  <div class="t">Auto refresh<span>The refresh button always works.</span></div>
+  <div class="t">Auto refresh</div>
   <div class="seg">
     {#each CHOICES as [minutes, label]}
       <button class:on={settings.refreshMinutes === minutes} onclick={() => onsave({ ...settings, refreshMinutes: minutes })}>{label}</button>
