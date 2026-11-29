@@ -2,7 +2,7 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
-## Unreleased
+## v0.3.0 · 2026-11-30
 
 ### Added
 
