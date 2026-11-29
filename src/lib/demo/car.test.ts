@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Status } from '$lib/types';
+import { CAR_MS, CHARGE_TICK_MS, FakeCar, SEND_MS } from './car';
+import { NEXT_VERSION } from './fixtures';
+
+describe('FakeCar', () => {
+  let events: [string, unknown][];
+  const emit = (e: string, p: unknown) => events.push([e, p]);
+  const statuses = () => events.filter(([e]) => e === 'status').map(([, p]) => p as Status);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    events = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  async function send(car: FakeCar, cmd: Parameters<FakeCar['car']>[0], args = {}) {
+    const sent = car.car(cmd, args);
+    await vi.advanceTimersByTimeAsync(SEND_MS);
+    return sent;
+  }
+
+  it('starts each scenario in its own state', () => {
+    expect(new FakeCar('parked', emit).snapshot().status?.locked).toBe(true);
+    expect(new FakeCar('open', emit).snapshot().status?.openings).toEqual(['Front left window']);
+    expect(new FakeCar('charging', emit).snapshot().status?.battery?.charging).toBe('charging');
+    expect(new FakeCar('signedOut', emit).snapshot().signedIn).toBe(false);
+    expect(new FakeCar('update', emit).snapshot().update.state).toBe('available');
+  });
+
+  it('hands out copies, so the app cannot change the car', () => {
+    const car = new FakeCar('parked', emit);
+    car.snapshot().status!.locked = false;
+    expect(car.snapshot().status?.locked).toBe(true);
+  });
+
+  it('reports a lock change only after the car would', async () => {
+    const car = new FakeCar('parked', emit);
+    expect(await send(car, 'unlock')).toEqual({ sent: 'unlock' });
+    expect(statuses()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.locked).toBe(false);
+  });
+
+  it('runs the climate through starting to running with the heat preset', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'climate_start');
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.climate).toMatchObject({ starting: true, running: false });
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.climate).toMatchObject({ starting: false, running: true, minutes_left: 30, wheel: 2, seats: { fl: 2 } });
+    await send(car, 'climate_stop');
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.climate).toMatchObject({ running: false, wheel: 0 });
+  });
+
+  it('closes windows', async () => {
+    const car = new FakeCar('open', emit);
+    await send(car, 'close_windows');
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.openings).toEqual([]);
+    expect((await sensorsNow(car)).body?.windows.front_left).toBe(false);
+  });
+
+  async function sensorsNow(car: FakeCar) {
+    const s = car.sensors();
+    await vi.advanceTimersByTimeAsync(SEND_MS);
+    return s;
+  }
+
+  it('keeps charge settings', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'set_amp_limit', { amps: 10 });
+    await send(car, 'set_charge_timer', { start: '23:00', stop: '07:00', active: true });
+    const s = await sensorsNow(car);
+    expect(s.charging.amp_limit).toBe(10);
+    expect(s.charging.timer).toEqual({ start: '23:00', stop: '07:00', active: true });
+    await send(car, 'set_target_soc', { level: 90 });
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(statuses().at(-1)?.battery?.target).toBe(90);
+  });
+
+  it('adds, edits and removes climate timers', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'set_climate_timer', { id: '', hour: 6, minute: 45, active: true, weekdays: [6, 7] });
+    let timers = await car.climateTimers();
+    expect(timers).toHaveLength(2);
+    expect(timers[0]).toMatchObject({ hour: 6, minute: 45, weekdays: [6, 7] });
+    await send(car, 'set_climate_timer', { id: 'demo-1', hour: 8, minute: 0, active: false, weekdays: [1] });
+    timers = await car.climateTimers();
+    expect(timers.find((t) => t.id === 'demo-1')).toMatchObject({ hour: 8, active: false });
+    await send(car, 'delete_climate_timer', { id: 'demo-1' });
+    expect((await car.climateTimers()).map((t) => t.id)).not.toContain('demo-1');
+  });
+
+  it('refuses unknown commands', async () => {
+    const car = new FakeCar('parked', emit);
+    await expect(car.car('self_destruct' as never, {})).rejects.toBe('Unknown car command self_destruct');
+  });
+
+  it('charges up to the limit, then stops', async () => {
+    const car = new FakeCar('charging', emit);
+    await vi.advanceTimersByTimeAsync(CHARGE_TICK_MS);
+    expect(statuses().at(-1)?.battery?.soc).toBe(53);
+    await vi.advanceTimersByTimeAsync(CHARGE_TICK_MS * 30);
+    const b = statuses().at(-1)?.battery;
+    expect(b).toMatchObject({ soc: 80, charging: 'done', power_kw: 0 });
+    expect(events).toContainEqual(['live', false]);
+    expect(car.snapshot().live).toBe(false);
+  });
+
+  it('signs out and back in', async () => {
+    const car = new FakeCar('parked', emit);
+    await car.signOut();
+    expect(events).toContainEqual(['session', { signedIn: false, email: null }]);
+    const bad = car.signIn('nobody', '');
+    const failed = expect(bad).rejects.toMatch(/demo car/);
+    await vi.advanceTimersByTimeAsync(SEND_MS * 2);
+    await failed;
+    const ok = car.signIn('me@example.com', 'x');
+    await vi.advanceTimersByTimeAsync(SEND_MS * 2);
+    await ok;
+    expect(car.snapshot()).toMatchObject({ signedIn: true, email: 'me@example.com' });
+  });
+
+  it('installs an available update', async () => {
+    const car = new FakeCar('update', emit);
+    const done = car.installUpdate();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await done;
+    expect(car.snapshot()).toMatchObject({ version: NEXT_VERSION, update: { state: 'upToDate' } });
+    expect(events.some(([e, p]) => e === 'update' && (p as { state: string }).state === 'downloading')).toBe(true);
+  });
+
+  it('keeps an available update when checking again', async () => {
+    const car = new FakeCar('update', emit);
+    const u = car.checkUpdate();
+    await vi.advanceTimersByTimeAsync(SEND_MS * 2);
+    expect(await u).toMatchObject({ state: 'available', version: NEXT_VERSION });
+  });
+
+  it('offers the next minor version as the update', () => {
+    expect(NEXT_VERSION).toMatch(/^\d+\.\d+\.0$/);
+    expect(NEXT_VERSION).not.toBe(new FakeCar('parked', emit).snapshot().version);
+  });
+});

@@ -1,0 +1,9 @@
+/* Stand-ins for Segoe UI and Bahnschrift where Windows' own fonts aren't installed. */
+@font-face { font-family: 'Selawik'; src: url('selawik-light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Selawik'; src: url('selawik.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Selawik'; src: url('selawik-semibold.woff2') format('woff2'); font-weight: 500 600; font-display: swap; }
+@font-face { font-family: 'Selawik'; src: url('selawik-bold.woff2') format('woff2'); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: 'Barlow SC'; src: url('barlow-sc-200.woff2') format('woff2'); font-weight: 100 200; font-display: swap; }
+@font-face { font-family: 'Barlow SC'; src: url('barlow-sc-300.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Barlow SC'; src: url('barlow-sc-400.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow SC'; src: url('barlow-sc-600.woff2') format('woff2'); font-weight: 600 900; font-display: swap; }

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heimdall · a Windows tray companion for the Polestar 2</title>
+<meta name="description" content="Heimdall puts your Polestar 2's charge, climate, location and health one click from the Windows taskbar. Free and open source.">
+<meta property="og:title" content="Heimdall · your Polestar 2 lives in the tray now">
+<meta property="og:description" content="Charge, climate, map and health of your Polestar 2, one click from your clock. Try the real app in your browser.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+
+<!-- ============ Desktop hero ============ -->
+<header class="desk" id="desk">
+  <nav class="icons" aria-label="Sections">
+    <a href="#features"><i class="ico folder"></i>Features</a>
+    <a href="#guide"><i class="ico note"></i>User guide.md</a>
+    <a href="https://github.com/HappyRave/Heimdall/releases/latest"><i class="ico app"><img src="icon.svg" alt=""></i>Heimdall setup.exe</a>
+    <a href="https://github.com/HappyRave/Heimdall"><i class="ico code">&lt;/&gt;</i>Source code</a>
+  </nav>
+
+  <div class="headline">
+    <p class="eyebrow">For the Polestar 2 · on Windows 10 &amp; 11</p>
+    <h1>Your Polestar 2 lives in the tray now.</h1>
+    <p class="lede">Heimdall is a tiny Windows companion: charge, climate, map and health, one click from your clock. No phone, no browser tab, no account besides your Polestar ID.</p>
+    <div class="ctas">
+      <a class="btn accent" href="https://github.com/HappyRave/Heimdall/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4"/><path d="M5 17v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/></svg>Download for Windows</a>
+      <a class="btn" href="#guide">Read the guide</a>
+    </div>
+    <p class="fine">Free &amp; open source (MIT) · <span id="ver">v0.2.1</span> · not affiliated with Polestar</p>
+  </div>
+
+  <aside class="sticky" aria-label="Demo car">
+    <b>Demo car: Mako</b>
+    <span>Pick a moment, then click the ring ↘</span>
+    <div class="scen" id="scen" role="radiogroup">
+      <button data-s="parked" class="on" role="radio" aria-checked="true">Parked</button>
+      <button data-s="charging" role="radio">Charging</button>
+      <button data-s="open" role="radio">Left open</button>
+      <button data-s="low" role="radio">Low battery</button>
+      <button data-s="update" role="radio">Update ready</button>
+      <button data-s="offline" role="radio">Asleep</button>
+    </div>
+  </aside>
+
+  <div class="hint" id="hint" aria-hidden="true">
+    <span>click the ring — it's the real app</span>
+    <svg viewBox="0 0 90 70"><path d="M6 6 C 50 4, 78 20, 80 60"/><path d="M72 52 L80 62 L87 51"/></svg>
+  </div>
+
+  <div class="pop" id="pop" aria-hidden="true">
+    <iframe id="popFrame" title="Heimdall demo" src="demo/?scenario=parked"></iframe>
+  </div>
+
+  <div class="menu" id="menu" role="menu" hidden>
+    <span class="mh" id="menuHead">Mako · 74% · 348 km</span>
+    <button data-m="climate">Start climate</button>
+    <button data-m="open">Lock</button>
+    <button data-m="open">Flash lights</button>
+    <button data-m="open">Refresh</button>
+    <hr>
+    <button data-m="open"><b>Open Heimdall</b></button>
+    <button data-m="open">Check for updates</button>
+    <hr>
+    <button data-m="quit">Quit</button>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <footer class="taskbar">
+    <div class="apps" aria-hidden="true"><i class="start"></i><i class="search"></i><i></i><i></i><i></i></div>
+    <div class="tray">
+      <span class="chev" aria-hidden="true">⌃</span>
+      <button class="ring" id="ring" aria-label="Open Heimdall"><span class="pulse"></span><span id="ringIcon"></span><span class="tip" id="tip">Mako · 74% · 348 km</span></button>
+      <svg class="sys" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.5a3 3 0 0 1 4 0"/></svg>
+      <svg class="sys" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6"/></svg>
+      <div class="clock" id="clock"></div>
+    </div>
+  </footer>
+</header>
+
+<!-- ============ Features ============ -->
+<main>
+<section class="features" id="features">
+  <div class="sechead">
+    <p class="crumb">This PC › Heimdall › <b>Features</b></p>
+    <h2>Small window. Whole car.</h2>
+    <p>Every window below is the real Heimdall app, running live on the demo car. Click around.</p>
+  </div>
+  <div class="wins" id="wins"></div>
+</section>
+
+<!-- ============ User guide ============ -->
+<section class="guide" id="guide">
+  <div class="sechead">
+    <p class="crumb">This PC › Documents › <b>User guide.md</b></p>
+    <h2>User guide</h2>
+    <p>From the installer to a warm car on a cold morning.</p>
+  </div>
+  <div class="notepad">
+    <div class="np-tabs"><span class="np-tab"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg>User guide.md<i>✕</i></span><span class="np-plus">+</span><span class="np-ctl"><i>—</i><i>▢</i><i>✕</i></span></div>
+    <div class="np-menu"><span>File</span><span>Edit</span><span>View</span></div>
+    <div class="np-body">
+      <nav class="np-toc" id="toc" aria-label="Guide chapters"></nav>
+      <article class="np-doc" id="doc">
+
+<h3 id="g-install">1. Install</h3>
+<ol>
+  <li>Download <code>Heimdall_&lt;version&gt;_x64-setup.exe</code> from the <a href="https://github.com/HappyRave/Heimdall/releases/latest">latest release</a>.</li>
+  <li>Run it. Heimdall installs for your user only, under <code>%LOCALAPPDATA%</code>, so it doesn't need administrator rights.</li>
+  <li>Windows SmartScreen may warn you the first time, because the installer isn't code-signed. Choose <b>More info → Run anyway</b>.</li>
+</ol>
+<p class="tip">Only that first install needs it. Every update after that is signed, and Heimdall checks the signature before it installs anything.</p>
+
+<h3 id="g-signin">2. Sign in</h3>
+<p>Click the Heimdall icon in the tray and sign in with the email and password of your <b>Polestar ID</b>, the account you use in the Polestar app.</p>
+<p>Heimdall talks to Polestar directly. Your credentials and the sign-in token go into <b>Windows Credential Manager</b>, under <code>Heimdall</code>, and nowhere else.</p>
+
+<h3 id="g-tray">3. The tray icon</h3>
+<p>The ring around the icon is your charge level, filling clockwise from the top. It's redrawn whenever the car reports.</p>
+<div class="rings" id="ringStates"></div>
+<ul>
+  <li><b>Click</b> it to open or close the popup. <b>Esc</b> or clicking elsewhere closes it too.</li>
+  <li><b>Hover</b> for a one-line summary: charge, range, or the charging speed and time left.</li>
+  <li><b>Right-click</b> for quick actions without opening anything: start or stop the climate, lock, flash the lights, refresh, check for updates.</li>
+</ul>
+<p class="tip">The ring follows your taskbar: light on a dark taskbar, dark on a light one. Prefer a plain icon? Pick <i>Heimdall</i> or <i>Polestar</i> under Settings → Tray icon.</p>
+
+<h3 id="g-car">4. Car</h3>
+<p>The first tab. The big number is your charge, with range and plug status beside it. The bar under it shows the charge, and a tick marks your charge limit.</p>
+<ul>
+  <li><b>Climate</b>: <i>Start</i> heats or cools the cabin to 22°, the only temperature the car accepts remotely. The chips below it set seat and steering-wheel heat (click to cycle through off and levels 1 to 3), and the chevron shows the rear seats. Your preset is sent with every start.</li>
+  <li><b>Climate timer</b>: set a departure time and days, and the car is warm when you leave.</li>
+  <li><b>Lock</b>: click to lock. Unlocking asks you to confirm first, because the car unlocks wherever it is.</li>
+  <li><b>Flash</b>: blinks the lights, to find the car in a full car park.</li>
+  <li><b>Windows</b>: shows if any is open, and closes them all.</li>
+</ul>
+<p>Commands show <i>Sending</i>, then <i>Sent · waiting for the car</i>, until the car reports that it did it. If a door or window is left open, a red line says so above the tiles.</p>
+
+<h3 id="g-map">5. Map</h3>
+<p>Where the car is parked and which way it faces. The map is drawn on your PC from <a href="https://openfreemap.org">OpenFreeMap</a> tiles, and the tiles are cached for a month.</p>
+<ul>
+  <li><b>Drag</b> to move, <b>scroll</b> or <b>double-click</b> to zoom. The target button brings you back to the car.</li>
+  <li><b>Google Maps</b> opens the spot in your browser, for directions. <b>Flash</b> blinks the lights.</li>
+</ul>
+
+<h3 id="g-history">6. History</h3>
+<p>Heimdall writes every reading to a small local database, and this tab sums it up:</p>
+<ul>
+  <li><b>Energy used</b> on each of the last seven days.</li>
+  <li><b>Charging sessions</b>: from and to %, AC or DC, peak power, kWh and cost.</li>
+  <li><b>This month</b>: total kWh charged and what it cost.</li>
+</ul>
+<p class="tip">Costs need your electricity price under Settings → Price. kWh are worked out from your battery's usable capacity, which is 75 kWh unless you change it.</p>
+
+<h3 id="g-sensors">7. Sensors</h3>
+<ul>
+  <li><b>Charge limit</b> and <b>amp limit</b>: drag a slider and the new value goes to the car when you let go.</li>
+  <li><b>Charge timer</b>: set a start and end time, then <i>Send to car</i>. Use it to charge at off-peak rates.</li>
+  <li><b>Temperature</b>: outside, cabin and battery, over 24 hours or 7 days.</li>
+  <li><b>Body</b>: doors, windows, hood, tailgate and charge lid.</li>
+  <li><b>Distance, position and health</b>: odometer and trips, coordinates, the next service, fluids, lights, the 12V battery and tyre pressures.</li>
+</ul>
+
+<h3 id="g-notify">8. Notifications</h3>
+<p>Heimdall sends Windows notifications. Each kind can be turned off in Settings:</p>
+<ul>
+  <li><b>Charging finished</b>: reached your limit, or full.</li>
+  <li><b>Charging stopped early</b>: unplugged, or the charger reported a fault.</li>
+  <li><b>Left unlocked or open</b>: parked for 10 minutes and still unlocked, or a door or window is open.</li>
+  <li><b>Car health</b>: 12V battery low, service due, fluid or bulb warnings.</li>
+  <li><b>Climate on</b>: when the climate starts, from the app or a timer (off by default).</li>
+  <li><b>App updates</b>: when a new version of Heimdall is ready.</li>
+</ul>
+
+<h3 id="g-settings">9. Settings</h3>
+<p>The sliders icon at the top right.</p>
+<ul>
+  <li><b>Refresh</b>: read the car every 10, 30 or 60 minutes, or only when you ask. <b>Live while charging</b> keeps a live connection while the car charges, so the numbers move as it fills.</li>
+  <li><b>Start with Windows</b>: launches quietly into the tray when you log in.</li>
+  <li><b>Car name</b>, <b>usable capacity</b> and <b>electricity price</b>.</li>
+  <li><b>Theme</b> (System, Light, Dark), <b>Transparency</b> (see-through blur, or solid), <b>Tray icon</b> (Ring, Heimdall, Polestar).</li>
+  <li><b>Sign out</b> forgets your Polestar ID on this PC.</li>
+</ul>
+
+<h3 id="g-updates">10. Updates</h3>
+<p>Heimdall checks GitHub for new versions. When one is ready, a gold banner appears in the popup, and the tray menu says <i>Install update</i>. Click it and Heimdall downloads the update, checks its signature, then runs the installer. You can also check by hand under Settings → About.</p>
+
+<h3 id="g-privacy">11. Privacy</h3>
+<ul>
+  <li>No Heimdall server, no analytics, no telemetry. The app talks to Polestar's API (through the open-source <a href="https://github.com/pypolestar/polestar_api">unofficial-polestar-api</a>), to OpenFreeMap for map tiles, and to GitHub for updates.</li>
+  <li>Settings, history and cached map tiles stay on your PC, in your AppData folder under <code>dev.max.heimdall</code>.</li>
+  <li>This website doesn't track you either. The demo runs entirely in your browser, on a pretend car.</li>
+</ul>
+
+<h3 id="g-faq">12. Troubleshooting</h3>
+<dl>
+  <dt>The header says <i>Offline</i>.</dt><dd>The car is asleep or has no signal. Heimdall shows the last known state, and catches up when the car wakes.</dd>
+  <dt>A command stays on <i>waiting for the car</i>.</dt><dd>The car took the command but hasn't reported yet. Asleep cars can take a minute. After 45 seconds Heimdall stops waiting.</dd>
+  <dt>I can't find the icon.</dt><dd>Windows hides new tray icons behind the <b>⌃</b> arrow. Drag it onto the taskbar to keep it there.</dd>
+  <dt>How do I uninstall?</dt><dd>Windows Settings → Apps → Installed apps → Heimdall → Uninstall.</dd>
+</dl>
+<p class="tip">Something else? <a href="https://github.com/HappyRave/Heimdall/issues">Open an issue</a>.</p>
+      </article>
+    </div>
+    <div class="np-status"><span id="npPos">Ln 1, Col 1</span><span>100%</span><span>Windows (CRLF)</span><span>UTF-8</span></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div><img src="icon.svg" alt="" width="22"> <b>Heimdall</b> · MIT licence · <a href="https://github.com/HappyRave/Heimdall">GitHub</a> · <a href="https://github.com/HappyRave/Heimdall/releases">Releases</a> · <a href="https://github.com/HappyRave/Heimdall/issues">Issues</a></div>
+  <div>Unofficial community project, not affiliated with or endorsed by Polestar. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors via OpenFreeMap. Fonts: Selawik &amp; Barlow, <a href="fonts/OFL-selawik.txt">SIL OFL</a>.</div>
+</footer>
+</body>
+</html>

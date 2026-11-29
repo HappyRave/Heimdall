@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heimdall · round 9 · GitHub page directions</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", sans-serif; --num: Bahnschrift, "Segoe UI", sans-serif; --gold: #d6a14b; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0c0e; color: #ecebe7; font: 13px/1.45 var(--ui); padding: 32px 24px 80px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+a { color: var(--gold); }
+h1 { font: 300 30px var(--disp); }
+.meta { color: #9b9da2; margin: 4px 0 20px; }
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; vertical-align: middle; }
+.tag.pick { background: rgba(214,161,75,.18); color: #d6a14b; } .tag.prop { background: rgba(120,160,255,.15); color: #93b2ff; }
+.tag.ph { background: rgba(255,255,255,.08); color: #9b9da2; } .tag.open { background: rgba(255,79,69,.14); color: #ff8a82; }
+.box { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 14px 18px; margin-bottom: 22px; max-width: 1200px; }
+.box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #9b9da2; margin-bottom: 8px; }
+.box li { margin: 4px 0 4px 18px; } .box p { color: #9b9da2; }
+.switch { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; position: sticky; top: 0; z-index: 50; background: #0b0c0e; padding: 10px 0; }
+.switch button { padding: 8px 14px; border-radius: 8px; background: rgba(255,255,255,.06); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.switch button.on { background: #ecebe7; color: #111; }
+.switch .lab { font: 600 12px var(--num); opacity: .7; }
+.idea { color: #9b9da2; max-width: 1000px; margin: 0 0 14px; }
+.idea b { color: #ecebe7; }
+
+/* Browser frame around each mock site */
+.frame { border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.6); max-width: 1280px; }
+.frame > .bar { height: 34px; background: #202124; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+.frame > .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3c3d41; }
+.frame > .bar span { margin-left: 14px; background: #2d2e31; border-radius: 6px; padding: 3px 14px; font-size: 12px; color: #9b9da2; flex: 1; max-width: 420px; }
+.site { display: none; } .site.on { display: block; }
+
+/* Shared: screenshot popup with clickable tabs */
+.shot { position: relative; width: 340px; aspect-ratio: 680/1160; border-radius: 10px; overflow: hidden; flex: none; box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.09); background: #141518; }
+.shot img { width: 100%; height: 100%; display: block; }
+.shot .hs { position: absolute; top: 8.3%; height: 5.3%; cursor: pointer; border-radius: 6px; }
+.shot .hs:hover { background: rgba(255,255,255,.06); }
+.shot .hs.set { top: 2.2%; height: 4.4%; left: 89%; width: 8%; }
+.ring { width: 18px; height: 18px; }
+.taskbar { height: 48px; background: rgba(32,32,36,.85); backdrop-filter: blur(20px); display: flex; align-items: center; padding: 0 14px; gap: 10px; border-top: 1px solid rgba(255,255,255,.07); color: #ecebe7; font-size: 12px; }
+.taskbar .apps { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.taskbar .apps i { width: 30px; height: 30px; border-radius: 6px; background: rgba(255,255,255,.08); }
+.taskbar .apps i:first-child { background: linear-gradient(135deg,#4cc2ff,#0067c0); }
+.taskbar .tray { display: flex; align-items: center; gap: 12px; }
+.taskbar .tray .hd { padding: 6px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; position: relative; }
+.taskbar .tray .hd:hover, .taskbar .tray .hd.open { background: rgba(255,255,255,.09); }
+.taskbar .clock { text-align: right; line-height: 1.25; font-size: 11px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+
+/* ============ S1 Night Watch ============ */
+.s1 { background: #0b0c0e; color: #ecebe7; }
+.s1 nav { display: flex; align-items: center; gap: 26px; padding: 18px 48px; font-size: 13px; color: #9b9da2; }
+.s1 nav .brand { display: flex; gap: 10px; align-items: center; color: #ecebe7; font-weight: 600; font-size: 15px; margin-right: auto; }
+.s1 nav .dl { color: #1d160a; background: var(--gold); padding: 7px 14px; border-radius: 7px; font-weight: 600; }
+.s1 .hero { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; padding: 50px 48px 0; gap: 40px; position: relative; overflow: hidden; }
+.s1 .hero::before { content: ""; position: absolute; right: -10%; top: -20%; width: 70%; height: 140%; background: radial-gradient(closest-side, rgba(214,161,75,.16), transparent); pointer-events: none; }
+.s1 .eyebrow { font: 600 11px var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.s1 h2.big { font: 200 68px/1.0 var(--disp); letter-spacing: -2px; margin: 14px 0 18px; }
+.s1 h2.big em { font-style: normal; color: var(--gold); }
+.s1 .lede { font-size: 17px; color: #9b9da2; max-width: 470px; }
+.s1 .ctas { display: flex; gap: 10px; margin: 28px 0 14px; }
+.s1 .btn { padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; background: rgba(255,255,255,.07); }
+.s1 .btn.g { background: var(--gold); color: #1d160a; }
+.s1 .fine { color: #6b6e74; font-size: 12px; }
+.s1 .stage { position: relative; height: 640px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; }
+.s1 .stage .shot { margin: 0 24px 14px 0; }
+.s1 .stage .taskbar { width: 120%; margin-right: -48px; border-radius: 0; }
+.s1 .stats { display: flex; gap: 0; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+.s1 .stats div { flex: 1; padding: 22px 48px; border-right: 1px solid rgba(255,255,255,.08); }
+.s1 .stats b { font: 300 34px var(--num); display: block; } .s1 .stats span { color: #9b9da2; }
+.s1 .sec { padding: 80px 48px; }
+.s1 .sec h3 { font: 200 44px var(--disp); letter-spacing: -1px; margin: 10px 0 40px; }
+.s1 .story { display: grid; grid-template-columns: 380px 1fr; gap: 60px; }
+.s1 .story .pin { position: sticky; top: 60px; align-self: start; }
+.s1 .chap { padding: 26px 0 26px 24px; border-left: 2px solid rgba(255,255,255,.08); cursor: pointer; transition: border-color .2s; }
+.s1 .chap.on { border-color: var(--gold); }
+.s1 .chap h4 { font: 400 22px var(--disp); display: flex; gap: 12px; align-items: baseline; }
+.s1 .chap h4 small { font: 600 12px var(--num); color: var(--gold); }
+.s1 .chap p { color: #9b9da2; margin-top: 6px; max-width: 520px; font-size: 14px; }
+.s1 .chap:not(.on) h4 { color: #6b6e74; } .s1 .chap:not(.on) p { color: #55575c; }
+.s1 .try { margin: 0 48px; border-radius: 18px; background: radial-gradient(circle at 30% 0%, #3a2a12, transparent 60%), #141518; border: 1px solid rgba(255,255,255,.08); display: grid; grid-template-columns: 1fr 380px; overflow: hidden; }
+.s1 .try .txt { padding: 60px 48px; }
+.s1 .try .txt h3 { margin-bottom: 18px; }
+.s1 .try ul { list-style: none; padding: 0; color: #9b9da2; font-size: 14px; } .s1 .try li { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.s1 .try .dev { padding: 40px 20px 0; display: flex; justify-content: center; align-items: flex-end; }
+.s1 .guide { display: grid; grid-template-columns: 220px 1fr; gap: 50px; }
+.s1 .guide aside a { display: block; color: #9b9da2; text-decoration: none; padding: 6px 0 6px 12px; border-left: 1px solid rgba(255,255,255,.08); }
+.s1 .guide aside a.on { color: #ecebe7; border-color: var(--gold); }
+.s1 .guide h5 { font: 400 24px var(--disp); margin-bottom: 10px; }
+.s1 .guide p { color: #9b9da2; font-size: 14px; max-width: 640px; margin-bottom: 14px; }
+.s1 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+.s1 .steps div { background: rgba(255,255,255,.04); border-radius: 10px; padding: 16px; }
+.s1 .steps b { font: 300 30px var(--num); color: var(--gold); display: block; }
+.s1 code, .s4 code { background: rgba(255,255,255,.07); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+.s1 footer { padding: 30px 48px; color: #6b6e74; border-top: 1px solid rgba(255,255,255,.08); display: flex; justify-content: space-between; }
+
+/* ============ S2 Bifröst ============ */
+.s2 { background: #07070d; color: #f3f1ff; overflow: hidden; }
+.s2 .sky { position: relative; padding: 0 0 90px; background:
+  radial-gradient(ellipse 60% 50% at 20% 10%, rgba(255,166,64,.35), transparent 70%),
+  radial-gradient(ellipse 50% 60% at 60% 0%, rgba(180,80,255,.35), transparent 70%),
+  radial-gradient(ellipse 60% 50% at 90% 30%, rgba(40,210,200,.3), transparent 70%), #07070d; }
+.s2 nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 48px; }
+.s2 nav .brand { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 16px; }
+.s2 nav .links { display: flex; gap: 6px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 99px; padding: 4px; }
+.s2 nav .links a { color: #f3f1ff; text-decoration: none; padding: 6px 14px; border-radius: 99px; }
+.s2 nav .links a:first-child { background: rgba(255,255,255,.12); }
+.s2 .center { text-align: center; padding-top: 50px; position: relative; }
+.s2 .bigring { position: absolute; left: 50%; top: 210px; transform: translateX(-50%); width: 760px; height: 760px; opacity: .9; pointer-events: none; }
+.s2 h2 { font: 800 76px/0.98 var(--disp); letter-spacing: -3px; background: linear-gradient(90deg, #ffd08a, #ff9ad5 45%, #8fe9ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.s2 .lede { font-size: 18px; color: #c9c6dd; margin: 18px auto 26px; max-width: 560px; }
+.s2 .pillbtn { display: inline-flex; gap: 10px; padding: 14px 26px; border-radius: 99px; background: #fff; color: #111; font-weight: 700; font-size: 15px; box-shadow: 0 10px 40px rgba(255,180,120,.35); }
+.s2 .ghost { display: inline-flex; padding: 14px 22px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); font-weight: 600; margin-left: 8px; }
+.s2 .fan { position: relative; height: 560px; margin-top: 50px; }
+.s2 .fan .shot { position: absolute; left: 50%; top: 0; width: 300px; }
+.s2 .fan .shot:nth-child(1) { transform: translateX(-160%) rotate(-10deg) translateY(60px); opacity: .75; }
+.s2 .fan .shot:nth-child(2) { transform: translateX(-112%) rotate(-5deg) translateY(18px); opacity: .9; }
+.s2 .fan .shot:nth-child(3) { transform: translateX(-50%); z-index: 3; width: 330px; }
+.s2 .fan .shot:nth-child(4) { transform: translateX(12%) rotate(5deg) translateY(18px); opacity: .9; }
+.s2 .fan .shot:nth-child(5) { transform: translateX(60%) rotate(10deg) translateY(60px); opacity: .75; }
+.s2 .sec { padding: 80px 48px; }
+.s2 .sec h3 { font: 800 46px var(--disp); letter-spacing: -1.5px; text-align: center; }
+.s2 .sec .sub { text-align: center; color: #a9a6bf; font-size: 16px; margin: 8px 0 40px; }
+.s2 .bento { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 210px; gap: 14px; }
+.s2 .b { border-radius: 22px; padding: 22px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); position: relative; overflow: hidden; }
+.s2 .b h4 { font: 700 19px var(--disp); } .s2 .b p { color: #a9a6bf; margin-top: 4px; max-width: 280px; }
+.s2 .b.w2 { grid-column: span 2; } .s2 .b.h2 { grid-row: span 2; }
+.s2 .b .crop { position: absolute; right: -10px; bottom: -40px; width: 230px; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.6); }
+.s2 .b .crop img { width: 100%; display: block; }
+.s2 .b.h2 .crop { left: 50%; right: auto; transform: translateX(-50%); bottom: -120px; width: 250px; }
+.s2 .b.glow1 { background: linear-gradient(160deg, rgba(255,166,64,.22), rgba(255,255,255,.03) 60%); }
+.s2 .b.glow2 { background: linear-gradient(160deg, rgba(180,80,255,.22), rgba(255,255,255,.03) 60%); }
+.s2 .b.glow3 { background: linear-gradient(160deg, rgba(40,210,200,.2), rgba(255,255,255,.03) 60%); }
+.s2 .emoji { font-size: 30px; margin-bottom: 10px; display: block; }
+.s2 .toasts { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; width: 240px; }
+.s2 .toast { background: rgba(40,40,48,.9); border-radius: 8px; padding: 8px 10px; font-size: 11px; border: 1px solid rgba(255,255,255,.08); }
+.s2 .toast b { display: block; font-size: 12px; }
+.s2 .tryit { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; background: linear-gradient(120deg, #1d1030, #0d1c2a); border-radius: 30px; padding: 50px; border: 1px solid rgba(255,255,255,.1); }
+.s2 .tryit h3 { text-align: left; } .s2 .tryit .sub { text-align: left; margin-bottom: 20px; }
+.s2 .tryit .shot { transform: perspective(1200px) rotateY(-12deg) rotateX(4deg); margin: auto; }
+.s2 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.s2 .card { border-radius: 20px; padding: 22px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.s2 .card .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #111; background: linear-gradient(135deg,#ffd08a,#ff9ad5); margin-bottom: 14px; }
+.s2 .card h4 { font: 700 17px var(--disp); } .s2 .card p { color: #a9a6bf; margin-top: 6px; }
+
+/* ============ S3 Desktop ============ */
+.s3 { color: #fff; font-family: var(--ui); }
+.s3 .desk { position: relative; height: 780px; overflow: hidden; background:
+  radial-gradient(ellipse 70% 60% at 30% 100%, #1f5f9e, transparent 70%),
+  radial-gradient(ellipse 50% 70% at 85% 80%, #5b2a8a, transparent 70%),
+  linear-gradient(180deg, #0a1530, #10254a 60%, #163a6b); }
+.s3 .icons { position: absolute; left: 22px; top: 22px; display: grid; gap: 18px; }
+.s3 .icons div { width: 80px; text-align: center; font-size: 11px; text-shadow: 0 1px 3px #000; cursor: pointer; padding: 6px 2px; border-radius: 4px; }
+.s3 .icons div:hover { background: rgba(255,255,255,.12); }
+.s3 .icons div i { display: block; width: 42px; height: 42px; margin: 0 auto 4px; border-radius: 8px; background: rgba(255,255,255,.85); }
+.s3 .icons div i.f { background: linear-gradient(#f6c75a, #e0a32b); border-radius: 4px; height: 34px; margin-top: 8px; }
+.s3 .icons div i.n { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Cpath d='M10 12h22M10 19h22M10 26h14' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E"); }
+.s3 .headline { position: absolute; left: 140px; top: 120px; max-width: 560px; }
+.s3 .headline h2 { font: 600 62px/1.02 var(--disp); letter-spacing: -1.5px; text-shadow: 0 4px 30px rgba(0,0,0,.4); }
+.s3 .headline p { font-size: 18px; color: rgba(255,255,255,.8); margin: 16px 0 24px; }
+.s3 .headline .w11 { display: inline-flex; gap: 8px; padding: 11px 18px; background: #4cc2ff; color: #002b44; font-weight: 600; border-radius: 5px; }
+.s3 .headline .w11.s { background: rgba(255,255,255,.12); color: #fff; margin-left: 6px; }
+.s3 .hint { position: absolute; right: 96px; bottom: 64px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: #fff; font: 600 15px var(--disp); text-shadow: 0 2px 10px #000; transition: opacity .3s; }
+.s3 .hint svg { width: 70px; height: 50px; }
+.s3 .pop { position: absolute; right: 12px; bottom: 60px; transform-origin: bottom right; transition: transform .28s cubic-bezier(.1,.9,.2,1), opacity .2s; }
+.s3 .pop.closed { transform: translateY(16px); opacity: 0; pointer-events: none; }
+.s3 .desk .taskbar { position: absolute; left: 0; right: 0; bottom: 0; }
+.s3 .hd .pulse { position: absolute; inset: -4px; border-radius: 8px; border: 2px solid #d6a14b; animation: pulse 1.6s infinite; }
+@keyframes pulse { from { opacity: 1; transform: scale(.8); } to { opacity: 0; transform: scale(1.4); } }
+.s3 .hovertip { position: absolute; bottom: 52px; right: 0; background: #2b2b2f; border: 1px solid rgba(255,255,255,.1); padding: 6px 10px; border-radius: 6px; white-space: nowrap; font-size: 12px; display: none; }
+.s3 .hd:hover .hovertip { display: block; }
+.s3 .wins { background: #202024; padding: 70px 48px; }
+.s3 .wins > h3 { font: 600 40px var(--disp); margin-bottom: 6px; } .s3 .wins > p { color: #a8a8ae; margin-bottom: 34px; font-size: 15px; }
+.s3 .wgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.s3 .win { background: #2b2b30; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+.s3 .win .tb { height: 32px; display: flex; align-items: center; padding-left: 12px; font-size: 12px; gap: 8px; color: #ddd; }
+.s3 .win .tb .ctl { margin-left: auto; display: flex; } .s3 .win .tb .ctl i { width: 40px; height: 32px; display: grid; place-items: center; font-style: normal; color: #aaa; }
+.s3 .win .bd { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
+.s3 .win .bd img { width: 120px; border-radius: 6px; flex: none; }
+.s3 .win h4 { font: 600 16px var(--disp); } .s3 .win p { color: #a8a8ae; margin-top: 4px; font-size: 12.5px; }
+.s3 .notepad { margin-top: 50px; background: #fff; color: #222; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.s3 .notepad .tb { background: #f3f3f3; color: #333; }
+.s3 .notepad .menu { display: flex; gap: 16px; padding: 4px 14px; font-size: 12px; border-bottom: 1px solid #e5e5e5; }
+.s3 .notepad .doc { display: grid; grid-template-columns: 200px 1fr; }
+.s3 .notepad aside { background: #f7f7f7; padding: 16px; font-size: 13px; border-right: 1px solid #eee; }
+.s3 .notepad aside div { padding: 6px 10px; border-radius: 4px; } .s3 .notepad aside div.on { background: #e6eef8; color: #0067c0; font-weight: 600; }
+.s3 .notepad article { padding: 24px 32px; font: 14px/1.6 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; }
+
+/* ============ S4 Brochure ============ */
+.s4 { background: #f4f1ea; color: #17181b; }
+.s4 nav { display: flex; align-items: center; padding: 22px 56px; border-bottom: 1px solid #17181b; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; gap: 30px; }
+.s4 nav .brand { font: 600 13px var(--ui); letter-spacing: .4em; margin-right: auto; display: flex; gap: 12px; align-items: center; }
+.s4 .hero { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #17181b; }
+.s4 .hero .l { padding: 60px 56px; border-right: 1px solid #17181b; display: flex; flex-direction: column; }
+.s4 .hero h2 { font: 300 84px/0.95 var(--disp); letter-spacing: -3px; }
+.s4 .hero .lede { font-size: 17px; max-width: 420px; margin: 26px 0; color: #4b4d52; }
+.s4 .hero .specs { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #17181b; }
+.s4 .hero .specs div { padding: 14px 0; } .s4 .hero .specs b { font: 300 40px var(--num); display: block; } .s4 .hero .specs span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6c6e73; }
+.s4 .hero .r { background: #17181b; display: grid; place-items: center; padding: 50px; position: relative; }
+.s4 .hero .r .cap { position: absolute; left: 20px; bottom: 16px; color: #8d9096; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.s4 .dl { display: inline-flex; align-self: flex-start; gap: 14px; padding: 14px 22px; background: #17181b; color: #f4f1ea; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.s4 .row { display: grid; grid-template-columns: 90px 1fr 1fr; border-bottom: 1px solid #17181b; }
+.s4 .row .no { font: 300 40px var(--num); padding: 30px 0 0 56px; }
+.s4 .row .t { padding: 34px 40px 34px 30px; border-right: 1px solid #d4d0c5; }
+.s4 .row h4 { font: 400 30px var(--disp); letter-spacing: -.5px; }
+.s4 .row p { color: #4b4d52; margin-top: 10px; font-size: 14px; max-width: 440px; }
+.s4 .row ul { margin-top: 14px; padding: 0; list-style: none; font-size: 13px; }
+.s4 .row ul li { padding: 6px 0; border-top: 1px solid #d4d0c5; display: flex; justify-content: space-between; } .s4 .row ul li span { color: #6c6e73; }
+.s4 .row .v { padding: 30px; display: flex; gap: 16px; justify-content: center; background: #ebe7dd; }
+.s4 .row .v img { width: 200px; border-radius: 6px; box-shadow: 0 14px 30px rgba(0,0,0,.22); }
+.s4 .label { padding: 50px 56px 18px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; border-bottom: 1px solid #17181b; display: flex; justify-content: space-between; }
+.s4 .try { display: grid; grid-template-columns: 1fr 420px; border-bottom: 1px solid #17181b; }
+.s4 .try .l { padding: 50px 56px; }
+.s4 .try h3 { font: 300 52px/1 var(--disp); letter-spacing: -1.5px; }
+.s4 .try p { color: #4b4d52; margin-top: 16px; font-size: 15px; max-width: 460px; }
+.s4 .try .r { background: #17181b; display: grid; place-items: center; padding: 30px; }
+.s4 .manual { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.s4 .manual div { padding: 30px 40px 40px 56px; border-right: 1px solid #d4d0c5; }
+.s4 .manual h5 { font: 600 12px var(--ui); letter-spacing: .16em; text-transform: uppercase; margin-bottom: 12px; }
+.s4 .manual ol { padding-left: 18px; color: #4b4d52; font-size: 14px; } .s4 .manual li { margin: 8px 0; }
+.s4 .manual .note { margin-top: 16px; font-size: 12px; color: #6c6e73; border-left: 2px solid var(--gold); padding-left: 10px; }
+.s4 code { background: rgba(0,0,0,.06); }
+.s4 footer { background: #17181b; color: #8d9096; padding: 26px 56px; display: flex; justify-content: space-between; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Heimdall — GitHub page directions</h1>
+<div class="meta">Round 9 · 2026-11-29 · Project site (hero · features · try it · user guide) · previous: <a href="round8.html">Round 8</a><br>
+  <span class="tag pick">Claude's pick</span> <span class="tag prop">proposal</span> <span class="tag ph">placeholder</span> <span class="tag open">open</span></div>
+
+<div class="box">
+  <h3>What this round shows</h3>
+  <ul>
+    <li><span class="tag" style="background:rgba(88,194,125,.15);color:#58c27d">decided</span> 2026-11-29 · Picked <b>S3 Desktop</b>, no mix: <q>no just S3</q>. Feature windows get distinct icons: <q>the icons in the features must be differnet, not the 3/4 ring everywhere</q>. Try-it is the real Svelte app on a fake car; non-Windows visitors get lookalike web fonts; hosted on static GitHub Pages.</li>
+    <li><span class="tag prop">proposal</span> Four directions for the whole site, each showing all four sections in compressed form. Copy is <span class="tag ph">placeholder</span>.</li>
+    <li>App imagery is the real app (spacing-audit / README screenshots). The popups here are <b>clickable</b>: its tabs and the settings icon switch screens — a cheap stand-in for the try-it mock. In the real site, the try-it will be the actual Svelte app.</li>
+    <li><span class="tag pick">Claude's pick</span> <b>S3 Desktop</b>: Heimdall lives in the tray, so the hero <i>is</i> the tray — clicking the ring opens the real popup. Hero and try-it become one thing, and nobody has to imagine where the app lives. Risk: on phones there is no taskbar, so mobile falls back to the popup alone.</li>
+  </ul>
+</div>
+
+<div class="switch" id="switch"></div>
+<p class="idea" id="idea"></p>
+
+<div class="frame"><div class="bar"><i></i><i></i><i></i><span>happyrave.github.io/Heimdall</span></div>
+
+<!-- ========== S1 ========== -->
+<div class="site s1" data-id="S1">
+  <nav><span class="brand"><img src="icon.svg" width="26"> Heimdall</span><span>Features</span><span>Try it</span><span>Guide</span><span>GitHub</span><span class="dl">Download</span></nav>
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Polestar 2 · Windows tray</div>
+      <h2 class="big">Your car,<br>one click from<br>the <em>taskbar.</em></h2>
+      <p class="lede">Charge, climate, location and health of your Polestar 2 — in a quiet popup that lives next to your clock.</p>
+      <div class="ctas"><span class="btn g">Download for Windows</span><span class="btn">Try it in the browser →</span></div>
+      <div class="fine">v0.2.1 · Windows 10/11 · free & open source · no account besides your Polestar ID</div>
+    </div>
+    <div class="stage"><div class="shot" data-shots></div><div class="taskbar"><div class="apps"><i></i><i></i><i></i><i></i></div><div class="tray"><span class="hd" data-ring="74"></span><div class="clock">14:32<br>29/11/2026</div></div></div></div>
+  </div>
+  <div class="stats"><div><b>7</b><span>features</span></div><div><b>0</b><span>servers between you and the car</span></div><div><b>1</b><span>click from the tray</span></div><div><b>MIT</b><span>open source</span></div></div>
+  <div class="sec">
+    <div class="eyebrow">Features</div><h3>Everything the car knows.</h3>
+    <div class="story">
+      <div class="pin"><div class="shot" data-shots data-sync></div></div>
+      <div id="s1chaps"></div>
+    </div>
+  </div>
+  <div class="try">
+    <div class="txt"><div class="eyebrow">Try it yourself</div><h3 style="font:200 44px var(--disp);letter-spacing:-1px;margin-top:10px">The real app, with a demo car.</h3>
+      <ul><li>Start the climate, watch it count down</li><li>Unlock and see the alert tile appear</li><li>Drag the map, flash the lights</li><li>Flip through 7 days of history</li></ul></div>
+    <div class="dev"><div class="shot" data-shots></div></div>
+  </div>
+  <div class="sec">
+    <div class="eyebrow">User guide</div><h3>Up and running in two minutes.</h3>
+    <div class="guide">
+      <aside><a class="on">Install</a><a>Sign in</a><a>The tray ring</a><a>Car</a><a>Map</a><a>History & costs</a><a>Sensors & charging</a><a>Notifications</a><a>Settings</a><a>Updates</a><a>Privacy</a><a>FAQ</a></aside>
+      <div><h5>Install</h5><p>Download <code>Heimdall_0.2.1_x64-setup.exe</code> from the latest release. It installs per user — no administrator rights.</p>
+        <p>SmartScreen may warn on first run: choose <b>More info → Run anyway</b>. Updates after that are signed and verified.</p>
+        <div class="steps"><div><b>01</b>Run the installer</div><div><b>02</b>Sign in with your Polestar ID</div><div><b>03</b>Click the ring in your tray</div></div></div>
+    </div>
+  </div>
+  <footer><span>Unofficial community project — not affiliated with Polestar.</span><span>MIT · GitHub · Releases</span></footer>
+</div>
+
+<!-- ========== S2 ========== -->
+<div class="site s2" data-id="S2">
+  <div class="sky">
+    <nav><span class="brand"><img src="icon.svg" width="28"> Heimdall</span><span class="links"><a>Features</a><a>Try it</a><a>Guide</a><a>GitHub ★</a></span></nav>
+    <div class="center">
+      <svg class="bigring" viewBox="0 0 200 200"><defs><linearGradient id="bf" x1="0" x2="1"><stop offset="0" stop-color="#ffd08a"/><stop offset=".5" stop-color="#ff9ad5"/><stop offset="1" stop-color="#8fe9ff"/></linearGradient></defs>
+        <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="3"/><circle cx="100" cy="100" r="90" fill="none" stroke="url(#bf)" stroke-width="3" stroke-linecap="round" stroke-dasharray="418 600" transform="rotate(-90 100 100)" opacity=".55"/></svg>
+      <h2>The watchman<br>for your Polestar.</h2>
+      <p class="lede">Heimdall keeps an eye on your car from the Windows tray — charge, climate, where it's parked, and whether you left it open.</p>
+      <span class="pillbtn">⬇ Download for Windows</span><span class="ghost">Play with the demo</span>
+      <div class="fan"><div class="shot" data-shots data-start="history"></div><div class="shot" data-shots data-start="map"></div><div class="shot" data-shots></div><div class="shot" data-shots data-start="sensors"></div><div class="shot" data-shots data-start="settings"></div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <h3>Small window. Whole car.</h3><p class="sub">Seven things Heimdall does, so you don't have to open the phone app.</p>
+    <div class="bento">
+      <div class="b w2 h2 glow1"><span class="emoji">🔋</span><h4>Car view</h4><p>Charge, range, ETA, climate with seat & wheel heat, timers, lock, flash, windows.</p><div class="crop"><img src="spacing-audit/car.png"></div></div>
+      <div class="b w2 glow2"><span class="emoji">⭕</span><h4>The tray ring</h4><p>A live charge arc around the icon — charging, low, offline — matched to your taskbar theme.</p>
+        <svg style="position:absolute;right:30px;top:40px" width="120" height="120" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2"/><circle cx="10" cy="10" r="7" fill="none" stroke="#f6dcae" stroke-width="2" stroke-linecap="round" stroke-dasharray="32.5 44" transform="rotate(-90 10 10)"/></svg></div>
+      <div class="b glow3"><span class="emoji">🗺️</span><h4>Live map</h4><p>Local vector tiles, heading, one-click Google Maps.</p></div>
+      <div class="b"><span class="emoji">📈</span><h4>History</h4><p>Sessions, kWh, costs — in local SQLite.</p></div>
+      <div class="b w2 glow3"><span class="emoji">🌡️</span><h4>Sensors & health</h4><p>Charge & amp limits, temperatures, tyres, doors, 12V, service.</p><div class="crop" style="width:200px;bottom:-150px"><img src="spacing-audit/sensors-top.png"></div></div>
+      <div class="b w2 glow2"><span class="emoji">🔔</span><h4>Notifications</h4><p>Charge done, left unlocked, climate ready.</p>
+        <div class="toasts"><div class="toast"><b>Charge complete</b>Mako is at 80% · 352 km</div><div class="toast"><b>Mako is unlocked</b>Parked 10 min ago on Avenue Louise</div></div></div>
+      <div class="b glow1" style="grid-column:span 4;grid-row:auto;height:130px"><span class="emoji">✨</span><h4>Signed auto-updates</h4><p>One click from the banner, tray or settings. Ed25519-verified.</p></div>
+    </div>
+  </div>
+  <div class="sec"><div class="tryit"><div><h3>Go on, poke it.</h3><p class="sub">This is the real Heimdall, running in your browser against a pretend Polestar.</p><span class="pillbtn">Open fullscreen</span></div><div class="shot" data-shots></div></div></div>
+  <div class="sec"><h3>User guide</h3><p class="sub">From download to a warm car on a cold morning.</p>
+    <div class="cards"><div class="card"><div class="n">1</div><h4>Install</h4><p>Per-user installer, no admin. SmartScreen: More info → Run anyway.</p></div><div class="card"><div class="n">2</div><h4>Sign in</h4><p>Polestar ID, stored in Windows Credential Manager.</p></div><div class="card"><div class="n">3</div><h4>Read the ring</h4><p>Gold = charging, red = low, grey = offline.</p></div><div class="card"><div class="n">4</div><h4>Make it yours</h4><p>Theme, transparency, alerts, electricity price.</p></div></div></div>
+</div>
+
+<!-- ========== S3 ========== -->
+<div class="site s3" data-id="S3">
+  <div class="desk">
+    <div class="icons"><div><i class="f"></i>Features</div><div><i class="n"></i>User guide.txt</div><div><i style="background:url(icon.svg) center/cover"></i>Download</div><div><i style="background:#24292f"></i>GitHub</div></div>
+    <div class="headline"><h2>Your Polestar 2 lives in the tray now.</h2><p>Heimdall is a tiny Windows companion: charge, climate, map and health, one click from your clock.</p><span class="w11">⬇ Download for Windows</span><span class="w11 s">Read the guide</span></div>
+    <div class="hint" id="s3hint">click the ring — it's the real app<svg viewBox="0 0 70 50"><path d="M5 5 C 40 5, 60 15, 62 44" fill="none" stroke="#fff" stroke-width="2"/><path d="M55 38 L62 46 L67 37" fill="none" stroke="#fff" stroke-width="2"/></svg></div>
+    <div class="pop closed" id="s3pop"><div class="shot" data-shots></div></div>
+    <div class="taskbar"><div class="apps"><i></i><i></i><i></i><i></i><i></i></div><div class="tray"><span style="opacity:.6">^</span><span class="hd" data-ring="74" id="s3ring"><span class="pulse"></span><span class="hovertip">Mako · 74% · 348 km · Locked</span></span><span style="opacity:.8">ENG</span><div class="clock">07:58<br>29/11/2026</div></div></div>
+  </div>
+  <div class="wins">
+    <h3>Features</h3><p>Every screen of the app, as it really looks.</p>
+    <div class="wgrid" id="s3wins"></div>
+    <div class="notepad"><div class="tb" style="height:32px;display:flex;align-items:center;padding-left:12px;font-size:12px">User guide.txt — Notepad<span style="margin-left:auto;display:flex"><i style="width:40px;text-align:center;font-style:normal">—</i><i style="width:40px;text-align:center;font-style:normal">▢</i><i style="width:40px;text-align:center;font-style:normal">✕</i></span></div>
+      <div class="menu"><span>File</span><span>Edit</span><span>View</span></div>
+      <div class="doc"><aside><div class="on">1. Install</div><div>2. Sign in</div><div>3. The tray ring</div><div>4. Car</div><div>5. Map</div><div>6. History</div><div>7. Sensors</div><div>8. Notifications</div><div>9. Settings & updates</div><div>10. Privacy</div></aside>
+<article>1. INSTALL
+--------------------------------------------------
+Download Heimdall_0.2.1_x64-setup.exe from Releases.
+It installs per user — no admin rights needed.
+
+SmartScreen may warn the first time:
+  More info → Run anyway
+
+After that, updates are signed and verified
+before they install.</article></div></div>
+  </div>
+</div>
+
+<!-- ========== S4 ========== -->
+<div class="site s4" data-id="S4">
+  <nav><span class="brand"><img src="icon.svg" width="24"> HEIMDALL</span><span>Features</span><span>Try it</span><span>Manual</span><span>Download ↓</span></nav>
+  <div class="hero">
+    <div class="l"><h2>A companion<br>for the<br>Polestar 2.</h2><p class="lede">Heimdall sits in the Windows tray and shows what the car knows — charge, climate, position and health — in one quiet window.</p><span class="dl">Download v0.2.1 &nbsp;→</span>
+      <div class="specs"><div><b>74%</b><span>in the tray ring</span></div><div><b>1 click</b><span>to warm the car</span></div><div><b>0</b><span>servers in between</span></div></div></div>
+    <div class="r"><div class="shot" data-shots></div><span class="cap">Fig. 1 — Car view, dark theme</span></div>
+  </div>
+  <div class="label"><span>Features</span><span>01 — 07</span></div>
+  <div id="s4rows"></div>
+  <div class="label"><span>Try it yourself</span><span>Demo car</span></div>
+  <div class="try"><div class="l"><h3>Take it for<br>a test drive.</h3><p>The real app, running here against a demo car. Nothing you do reaches a real Polestar.</p></div><div class="r"><div class="shot" data-shots></div></div></div>
+  <div class="label"><span>Owner's manual</span><span>Ch. 1 — 10</span></div>
+  <div class="manual">
+    <div><h5>1 · Install</h5><ol><li>Download the setup from Releases.</li><li>Run it — no admin rights.</li><li>SmartScreen: <b>More info → Run anyway</b>.</li></ol><p class="note">Updates after this are Ed25519-signed.</p></div>
+    <div><h5>2 · Sign in</h5><ol><li>Click the tray icon.</li><li>Enter your Polestar ID.</li><li>Pick the car if you have several.</li></ol><p class="note">Credentials stay in Windows Credential Manager.</p></div>
+    <div><h5>3 · Read the ring</h5><ol><li>Ivory arc — charge level.</li><li>Gold — charging.</li><li>Red — low. Grey — offline.</li></ol><p class="note">Hover the icon for a one-line summary.</p></div>
+  </div>
+  <footer><span>Unofficial — not affiliated with Polestar. MIT licence.</span><span>Map data © OpenStreetMap contributors</span></footer>
+</div>
+</div>
+
+<script>
+const SHOTS = { car: 'spacing-audit/car.png', map: 'spacing-audit/map.png', history: 'spacing-audit/history.png', sensors: 'spacing-audit/sensors-top.png', settings: 'spacing-audit/settings-top.png' };
+const TABS = ['car', 'map', 'history', 'sensors'];
+const TAB_X = [[5.3, 22], [27.5, 22], [49.5, 22], [71.5, 24]];
+
+const ring = pct => {
+  const c = 2 * Math.PI * 7, on = c * pct / 100;
+  return `<svg class="ring" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2.4"/><circle cx="10" cy="10" r="7" fill="none" stroke="#f4f0e7" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${on} ${c}" transform="rotate(-90 10 10)"/></svg>`;
+};
+document.querySelectorAll('[data-ring]').forEach(el => el.insertAdjacentHTML('afterbegin', ring(+el.dataset.ring)));
+
+const synced = [];
+function show(shot, key) { shot.querySelector('img').src = SHOTS[key]; shot.dataset.cur = key; }
+document.querySelectorAll('[data-shots]').forEach(shot => {
+  shot.innerHTML = `<img src="${SHOTS[shot.dataset.start || 'car']}" alt="">` +
+    TABS.map((t, i) => `<span class="hs" style="left:${TAB_X[i][0]}%;width:${TAB_X[i][1]}%" data-k="${t}"></span>`).join('') +
+    `<span class="hs set" data-k="settings"></span>`;
+  shot.addEventListener('click', e => { const k = e.target.dataset.k; if (k) { show(shot, k); } });
+  if (shot.dataset.sync !== undefined) { synced.push(shot); }
+});
+
+const FEATURES = [
+  ['Tray ring', 'car', 'A live charge arc around the tray icon — charging, low, offline — that adapts to light and dark taskbars. Hover for a summary, right-click for quick actions.'],
+  ['Car', 'car', 'Battery, range, charging power and ETA. Climate with per-seat and wheel heat, timers, lock, flash and close windows.'],
+  ['Map', 'map', 'Your car\'s position and heading, drawn locally from cached OpenFreeMap tiles. One click hands off to Google Maps.'],
+  ['History', 'history', 'Seven days of consumption, AC/DC sessions with peak power, monthly kWh and optional cost estimates — all in local SQLite.'],
+  ['Sensors & health', 'sensors', 'Charge and amp limits, charge timer, temperature chart, doors and windows, tyres, 12V, service countdown.'],
+  ['Notifications', 'settings', 'Per-alert toggles: charge complete, charge stopped, left unlocked or open, health warnings, climate ready.'],
+  ['Signed updates', 'settings', 'Update from the popup banner, the tray menu or Settings → About. Every update is Ed25519-verified.'],
+];
+
+const chaps = document.getElementById('s1chaps');
+chaps.innerHTML = FEATURES.map((f, i) => `<div class="chap${i ? '' : ' on'}" data-k="${f[1]}"><h4><small>0${i + 1}</small>${f[0]}</h4><p>${f[2]}</p></div>`).join('');
+chaps.addEventListener('click', e => {
+  const c = e.target.closest('.chap'); if (!c) { return; }
+  chaps.querySelectorAll('.chap').forEach(x => x.classList.toggle('on', x === c));
+  synced.forEach(s => show(s, c.dataset.k));
+});
+
+document.getElementById('s3wins').innerHTML = FEATURES.slice(0, 6).map(f =>
+  `<div class="win"><div class="tb">${ring(74)} Heimdall — ${f[0]}<span class="ctl"><i>—</i><i>▢</i><i>✕</i></span></div><div class="bd"><img src="${SHOTS[f[1]]}"><div><h4>${f[0]}</h4><p>${f[2]}</p></div></div></div>`).join('');
+
+const SPEC = {
+  car: [['Charge', 'SoC · range · power · ETA'], ['Climate', 'seats · wheel · timers'], ['Actions', 'lock · flash · windows']],
+  map: [['Tiles', 'OpenFreeMap, cached'], ['Handoff', 'Google Maps'], ['Find it', 'flash lights']],
+  history: [['Window', '7 days · monthly'], ['Sessions', 'AC / DC, peak kW'], ['Cost', 'optional €/kWh']],
+  sensors: [['Charging', 'limit · amps · timer'], ['Climate', 'outside · cabin · battery'], ['Health', 'tyres · 12V · service']],
+};
+document.getElementById('s4rows').innerHTML = FEATURES.slice(1, 5).map((f, i) =>
+  `<div class="row"><div class="no">0${i + 1}</div><div class="t"><h4>${f[0]}</h4><p>${f[2]}</p><ul>${SPEC[f[1]].map(s => `<li>${s[0]}<span>${s[1]}</span></li>`).join('')}</ul></div><div class="v"><img src="${SHOTS[f[1]]}"></div></div>`).join('');
+
+const pop = document.getElementById('s3pop'), hint = document.getElementById('s3hint'), s3ring = document.getElementById('s3ring');
+s3ring.addEventListener('click', () => {
+  const open = pop.classList.toggle('closed') === false;
+  s3ring.classList.toggle('open', open); hint.style.opacity = open ? 0 : 1;
+  s3ring.querySelector('.pulse')?.remove();
+});
+
+const DIRS = [
+  ['S1', 'Night Watch', '<b>Night Watch</b> — the app\'s own palette (charcoal, ivory, gold, Bahnschrift numbers) scaled up. Hero shows the popup rising from a taskbar. Features are a sticky scroll story: the popup stays pinned and switches screens as you scroll the chapters (click a chapter here). Docs-style guide with a side nav. Calm, premium, closest to the product.'],
+  ['S2', 'Bifröst', '<b>Bifröst</b> — leans into the myth: aurora rainbow-bridge gradients, the tray ring blown up as a halo, a fan of all five screens. Bento-grid features, tilted 3D try-it, card-based guide. Loud and playful; furthest from the app\'s own restraint.'],
+  ['S3', 'Desktop', '<b>Desktop</b> <span class="tag pick">Claude\'s pick</span> — the hero is a Windows 11 desktop. The taskbar ring pulses; <b>click it</b> and the real popup opens. Hero = try-it. Features are app windows, the user guide is a Notepad window. Instantly tells you what kind of app this is. Phone fallback needed.'],
+  ['S4', 'Brochure', '<b>Brochure</b> — light ivory, hairline rules, huge thin numerals, like a Polestar printed spec sheet. Each feature is a numbered spec row with a "figure". The guide is an owner\'s manual in three columns. The most grown-up and readable; least playful.'],
+];
+const sw = document.getElementById('switch'), idea = document.getElementById('idea');
+sw.innerHTML = DIRS.map(d => `<button data-id="${d[0]}"><span class="lab">${d[0]}</span>${d[1]}${d[0] === 'S3' ? ' ★' : ''}</button>`).join('');
+function pick(id) {
+  sw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  document.querySelectorAll('.site').forEach(s => s.classList.toggle('on', s.dataset.id === id));
+  idea.innerHTML = DIRS.find(d => d[0] === id)[2];
+  location.hash = id;
+}
+sw.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pick(b.dataset.id); } });
+pick(location.hash.slice(1) || 'S1');
+</script>
+</body>
+</html>
