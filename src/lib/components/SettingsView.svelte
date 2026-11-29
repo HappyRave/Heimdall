@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ago } from '$lib/format';
-  import type { Notify, Settings, UpdateState } from '$lib/types';
+  import type { Notify, Settings, Theme, TrayIcon, UpdateState } from '$lib/types';
   import Icon from './Icon.svelte';
   import Toggle from './Toggle.svelte';
 
@@ -31,6 +31,18 @@
     [60, '60 min'],
     [30, '30 min'],
     [10, '10 min'],
+  ];
+
+  const THEMES: [Theme, string][] = [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ];
+
+  const TRAY_ICONS: [TrayIcon, string][] = [
+    ['ring', 'Ring'],
+    ['heimdall', 'Heimdall'],
+    ['polestar', 'Polestar'],
   ];
 
   const NOTIFY: [keyof Notify, string, string][] = [
@@ -113,6 +125,48 @@
   <label class="num">
     <input class="field" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
+</div>
+
+<div class="grp"><Icon name="contrast" size={13} />Appearance</div>
+<div class="row block">
+  <div class="t">Theme</div>
+  <div class="seg">
+    {#each THEMES as [value, label]}
+      <button class:on={settings.theme === value} onclick={() => onsave({ ...settings, theme: value })}>{label}</button>
+    {/each}
+  </div>
+</div>
+<div class="row block">
+  <div class="t">Tray icon</div>
+  <div class="seg icon-seg">
+    {#each TRAY_ICONS as [value, label]}
+      <button class:on={settings.trayIcon === value} onclick={() => onsave({ ...settings, trayIcon: value })}>
+        <svg class="tray-prev" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+          {#if value === 'ring'}
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" opacity="0.25" />
+            <path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="currentColor" stroke-width="2" />
+          {:else if value === 'heimdall'}
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" opacity="0.25" />
+            <path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="currentColor" stroke-width="2" />
+            <polygon points="8,4.2 8.95,7.05 11.8,8 8.95,8.95 8,11.8 7.05,8.95 4.2,8 7.05,7.05" fill="currentColor" />
+            <circle cx="8" cy="8" r="0.65" fill="var(--gold)" />
+          {:else}
+            <polygon points="8.5,1 8.24,1.35 8.24,7.76 14.65,7.76 15,7.5 9.55,6.45" fill="currentColor" />
+            <polygon points="7.5,15 7.76,14.65 7.76,8.24 1.35,8.24 1,8.5 6.45,9.55" fill="currentColor" />
+          {/if}
+        </svg>
+        <span>{label}</span>
+      </button>
+    {/each}
+  </div>
+</div>
+<div class="row">
+  <div class="t">Transparency</div>
+  <Toggle
+    label="Transparency"
+    on={settings.transparent}
+    onchange={(v) => onsave({ ...settings, transparent: v })}
+  />
 </div>
 
 <div class="grp"><Icon name="download" size={13} />About</div>
@@ -203,6 +257,15 @@
   .seg button.on {
     background: var(--gold);
     color: var(--on-gold);
+  }
+  .seg.icon-seg button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .tray-prev {
+    flex: none;
   }
   .grp + .row {
     border-top: 0;

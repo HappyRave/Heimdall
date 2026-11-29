@@ -131,7 +131,7 @@
   <MapCanvas {location} {now} onopen={onmap} />
 {/if}
 
-<Footer v12ok={status.v12_ok} outside={status.outside_c} />
+<Footer v12ok={status.v12_ok} outside={status.outside_c} push={!location} />
 
 <style>
   .hero {

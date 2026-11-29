@@ -58,6 +58,9 @@ export type UpdateState =
   | { state: 'upToDate'; checkedAt: number }
   | { state: 'error'; message: string };
 
+export type Theme = 'system' | 'light' | 'dark';
+export type TrayIcon = 'ring' | 'heimdall' | 'polestar';
+
 export type Settings = {
   carName: string;
   refreshMinutes: number | null;
@@ -65,6 +68,9 @@ export type Settings = {
   rearSeatsOpen: boolean;
   startWithWindows: boolean;
   autoCheckUpdates: boolean;
+  theme: Theme;
+  transparent: boolean;
+  trayIcon: TrayIcon;
   heat: Heat;
   notify: Notify;
   capacityKwh: number;

@@ -4,6 +4,7 @@ use crate::{
     car_sync::{self, climate_running},
     popup_position::{Area, fit_height, place},
     ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
+    settings::{Theme, TrayIcon},
     tray_menu::TrayMenu,
     tray_summary::{TraySummary, summarize},
     updater::{self, UpdateState, Updater},
@@ -15,6 +16,7 @@ use tauri::{
     AppHandle, Emitter, Manager, Rect, WebviewWindow,
     image::Image,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    window::{Effect, EffectsBuilder},
 };
 
 pub const POPUP: &str = "main";
@@ -35,18 +37,23 @@ pub struct TrayLook {
     summary: TraySummary,
     climate_running: bool,
     light_taskbar: bool,
+    icon: TrayIcon,
 }
 
 /// Brings the tray icon, tooltip and menu in line with the latest status.
 pub fn update(app: &AppHandle) {
     let st = app.state::<AppState>();
-    let name = st.settings.lock().expect("settings lock").car_name.clone();
+    let (name, icon) = {
+        let s = st.settings.lock().expect("settings lock");
+        (s.car_name.clone(), s.tray_icon)
+    };
     let look = {
         let s = st.session();
         TrayLook {
             summary: summarize(&name, s.status.as_ref()),
             climate_running: s.status.as_ref().is_some_and(climate_running),
             light_taskbar: st.taskbar_light(),
+            icon,
         }
     };
     {
@@ -64,7 +71,13 @@ pub fn update(app: &AppHandle) {
     } else {
         &DARK_TASKBAR
     };
-    let rgba = ring_icon::render(ICON_PX, look.summary.soc, look.summary.state, palette);
+    let rgba = ring_icon::render(
+        ICON_PX,
+        look.summary.soc,
+        look.summary.state,
+        look.icon,
+        palette,
+    );
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         eprintln!("Tray icon missing");
         return;
@@ -74,6 +87,24 @@ pub fn update(app: &AppHandle) {
     }
     if let Err(e) = tray.set_tooltip(Some(look.summary.tooltip)) {
         eprintln!("Can't set tray tooltip: {e}");
+    }
+}
+
+pub fn apply_appearance(app: &AppHandle, theme: Theme, transparent: bool) {
+    let Some(popup) = app.get_webview_window(POPUP) else {
+        return;
+    };
+    let tauri_theme = match theme {
+        Theme::System => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    };
+    if let Err(e) = popup.set_theme(tauri_theme) {
+        eprintln!("Can't set popup theme: {e}");
+    }
+    let effects = transparent.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+    if let Err(e) = popup.set_effects(effects) {
+        eprintln!("Can't set popup transparency: {e}");
     }
 }
 

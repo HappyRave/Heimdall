@@ -52,6 +52,26 @@ impl Default for Notify {
     }
 }
 
+/// Colour theme for the popup window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// Style of the Windows system tray icon.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrayIcon {
+    #[default]
+    Ring,
+    Heimdall,
+    Polestar,
+}
+
 /// Every user preference, stored as JSON in the app config folder.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -62,6 +82,9 @@ pub struct Settings {
     pub rear_seats_open: bool,
     pub start_with_windows: bool,
     pub auto_check_updates: bool,
+    pub theme: Theme,
+    pub transparent: bool,
+    pub tray_icon: TrayIcon,
     pub heat: HeatPreset,
     pub notify: Notify,
     /// Usable battery capacity in kWh, to turn % into energy.
@@ -79,6 +102,9 @@ impl Default for Settings {
             rear_seats_open: false,
             start_with_windows: false,
             auto_check_updates: true,
+            theme: Theme::System,
+            transparent: true,
+            tray_icon: TrayIcon::Ring,
             heat: HeatPreset::default(),
             notify: Notify::default(),
             capacity_kwh: 75.0,
@@ -179,6 +205,9 @@ mod tests {
         assert!(s.live_while_charging);
         assert!(!s.start_with_windows);
         assert!(s.auto_check_updates);
+        assert_eq!(s.theme, Theme::System);
+        assert!(s.transparent);
+        assert_eq!(s.tray_icon, TrayIcon::Ring);
         assert!(s.validate().is_ok());
     }
 
@@ -243,6 +272,58 @@ mod tests {
         assert_eq!(s.car_name, "Ghost");
         assert_eq!(s.refresh_minutes, Some(30));
         assert!(s.auto_check_updates);
+        assert_eq!(s.theme, Theme::System);
+        assert!(s.transparent);
+        assert_eq!(s.tray_icon, TrayIcon::Ring);
+    }
+
+    #[test]
+    fn theme_round_trips_and_rejects_unknown() {
+        for (raw, expected) in [
+            ("system", Theme::System),
+            ("light", Theme::Light),
+            ("dark", Theme::Dark),
+        ] {
+            let path = temp_file(&format!("theme-{raw}"));
+            let s = Settings {
+                theme: expected,
+                transparent: false,
+                ..Default::default()
+            };
+            s.save(&path).unwrap();
+            let json = fs::read_to_string(&path).unwrap();
+            assert!(json.contains(&format!(r#""theme": "{raw}""#)));
+            assert_eq!(Settings::load(&path).unwrap(), s);
+        }
+
+        let bad_path = temp_file("theme-bad");
+        fs::create_dir_all(bad_path.parent().unwrap()).unwrap();
+        fs::write(&bad_path, r#"{"theme":"sepia"}"#).unwrap();
+        assert!(Settings::load(&bad_path).is_err());
+    }
+
+    #[test]
+    fn tray_icon_round_trips_and_rejects_unknown() {
+        for (raw, expected) in [
+            ("ring", TrayIcon::Ring),
+            ("heimdall", TrayIcon::Heimdall),
+            ("polestar", TrayIcon::Polestar),
+        ] {
+            let path = temp_file(&format!("tray-icon-{raw}"));
+            let s = Settings {
+                tray_icon: expected,
+                ..Default::default()
+            };
+            s.save(&path).unwrap();
+            let json = fs::read_to_string(&path).unwrap();
+            assert!(json.contains(&format!(r#""trayIcon": "{raw}""#)));
+            assert_eq!(Settings::load(&path).unwrap(), s);
+        }
+
+        let bad_path = temp_file("tray-icon-bad");
+        fs::create_dir_all(bad_path.parent().unwrap()).unwrap();
+        fs::write(&bad_path, r#"{"trayIcon":"star"}"#).unwrap();
+        assert!(Settings::load(&bad_path).is_err());
     }
 
     #[test]

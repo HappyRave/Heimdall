@@ -30,6 +30,7 @@
   let banner = $state<string | null>(null);
   let dismissedUpdate = $state<string | null>(null);
   let now = $state(Date.now());
+  let systemLight = $state(false);
   const tracker = new CommandTracker();
   let body: HTMLElement;
 
@@ -138,7 +139,18 @@
     api.installUpdate().catch((e) => (banner = String(e)));
   }
 
+  $effect(() => {
+    const theme = snap?.settings.theme ?? 'system';
+    const light = theme === 'light' || (theme === 'system' && systemLight);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    document.documentElement.dataset.transparent = (snap?.settings.transparent ?? true) ? 'true' : 'false';
+  });
+
   onMount(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    systemLight = mq.matches;
+    const onScheme = (e: MediaQueryListEvent) => (systemLight = e.matches);
+    mq.addEventListener('change', onScheme);
     api
       .snapshot()
       .then((s) => {
@@ -181,6 +193,7 @@
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && api.hide();
     window.addEventListener('keydown', onKey);
     return () => {
+      mq.removeEventListener('change', onScheme);
       unlisten.forEach((p) => p.then((off) => off()));
       clearInterval(tick);
       window.removeEventListener('keydown', onKey);

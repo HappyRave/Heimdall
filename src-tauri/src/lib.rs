@@ -33,6 +33,7 @@ use tauri_plugin_autostart::MacosLauncher;
 fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let settings = Settings::load(&settings_path)?;
+    let (initial_theme, initial_transparent) = (settings.theme, settings.transparent);
     let data_dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&data_dir)?;
     let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
@@ -53,6 +54,7 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let popup = app
         .get_webview_window(tray::POPUP)
         .ok_or("popup window missing from tauri.conf.json")?;
+    tray::apply_appearance(app.handle(), initial_theme, initial_transparent);
     let handle = app.handle().clone();
     let window = popup.clone();
     popup.on_window_event(move |event| match event {

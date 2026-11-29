@@ -2,10 +2,10 @@
   import { oneDecimal } from '$lib/format';
   import Icon from './Icon.svelte';
 
-  let { v12ok, outside }: { v12ok: boolean | null; outside: number | null } = $props();
+  let { v12ok, outside, push = true }: { v12ok: boolean | null; outside: number | null; push?: boolean } = $props();
 </script>
 
-<div class="push"></div>
+<div class="push" class:tight={!push}></div>
 <div class="ft">
   {#if v12ok !== null}
     <span class:bad={!v12ok}><Icon name="batt" size={13} />12V {v12ok ? 'ok' : 'low'}</span>
@@ -19,6 +19,9 @@
   /* Keeps the footer at the bottom of a page with room to spare. */
   .push {
     flex: 1 0 12px;
+  }
+  .push.tight {
+    flex: 0 0 12px;
   }
   .ft {
     display: flex;

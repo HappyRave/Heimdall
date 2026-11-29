@@ -183,6 +183,9 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
     if settings.auto_check_updates != previous.auto_check_updates {
         app.state::<Updater>().notify_settings_changed();
     }
+    if settings.theme != previous.theme || settings.transparent != previous.transparent {
+        tray::apply_appearance(&app, settings.theme, settings.transparent);
+    }
     if let Err(e) = app.emit("settings", &settings) {
         eprintln!("Can't send settings to the popup: {e}");
     }

@@ -34,7 +34,7 @@
   import type { CarLocation, MapPoint, NamedStreet } from '$lib/types';
   import Icon from './Icon.svelte';
 
-  // With `onopen` the map is a fixed strip that opens the Map tab when clicked; without it, it fills
+  // With `onopen` the map is a preview strip that fills spare vertical room and opens the Map tab when clicked; without it, it fills
   // the space it is given and can be dragged and zoomed.
   let { location, now, onopen }: { location: CarLocation; now: number; onopen?: () => void } = $props();
 
@@ -295,26 +295,25 @@
   }
   /* Same gap as between the Car tab's other panels. */
   .map.strip {
-    flex: none;
-    height: 128px;
+    flex: 1 0 128px;
     margin-top: 6px;
   }
-  @media (prefers-color-scheme: light) {
-    .map {
-      --m-bg: #eeece7;
-      --m-building: #e1ddd5;
-      --m-park: #dce5d3;
-      --m-water: #c6d6e1;
-      --m-foot: #d9d5cd;
-      --m-service: #fbfaf7;
-      --m-minor: #ffffff;
-      --m-major: #ffffff;
-      --m-casing: #d3cec4;
-      --m-label: #6c6f76;
-      --m-gold: #c78f32;
-    }
+  :global(:root[data-theme='light']) .map {
+    --m-bg: #eeece7;
+    --m-building: #e1ddd5;
+    --m-park: #dce5d3;
+    --m-water: #c6d6e1;
+    --m-foot: #d9d5cd;
+    --m-service: #fbfaf7;
+    --m-minor: #ffffff;
+    --m-major: #ffffff;
+    --m-casing: #d3cec4;
+    --m-label: #6c6f76;
+    --m-gold: #c78f32;
   }
   svg {
+    position: absolute;
+    inset: 0;
     display: block;
     cursor: grab;
     touch-action: none;

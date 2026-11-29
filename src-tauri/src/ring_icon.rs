@@ -1,3 +1,4 @@
+use crate::settings::TrayIcon;
 use std::f32::consts::TAU;
 
 /// What the tray ring is showing.
@@ -48,10 +49,45 @@ const BOLT: [(f32, f32); 6] = [
     (10.0, 7.4),
     (8.0, 7.4),
 ];
+// 4-point star from Heimdall's app icon (design/icon.svg), sized for the ring interior.
+const STAR: [(f32, f32); 8] = [
+    (8.0, 4.2),
+    (8.95, 7.05),
+    (11.8, 8.0),
+    (8.95, 8.95),
+    (8.0, 11.8),
+    (7.05, 8.95),
+    (4.2, 8.0),
+    (7.05, 7.05),
+];
+const STAR_DOT_R: f32 = 0.65;
+// Polestar dual-chevron emblem (upper-right and 180°-mirrored lower-left halves).
+const POLESTAR_TR: [(f32, f32); 6] = [
+    (8.50, 1.00),
+    (8.24, 1.35),
+    (8.24, 7.76),
+    (14.65, 7.76),
+    (15.00, 7.50),
+    (9.55, 6.45),
+];
+const POLESTAR_BL: [(f32, f32); 6] = [
+    (7.50, 15.00),
+    (7.76, 14.65),
+    (7.76, 8.24),
+    (1.35, 8.24),
+    (1.00, 8.50),
+    (6.45, 9.55),
+];
 const SAMPLES: u32 = 4;
 
-/// Renders the battery ring as a `size`×`size` straight-alpha RGBA buffer.
-pub fn render(size: u32, soc: Option<u8>, state: RingState, palette: &Palette) -> Vec<u8> {
+/// Renders the tray icon as a `size`×`size` straight-alpha RGBA buffer.
+pub fn render(
+    size: u32,
+    soc: Option<u8>,
+    state: RingState,
+    style: TrayIcon,
+    palette: &Palette,
+) -> Vec<u8> {
     let fill = f32::from(soc.unwrap_or(0).min(100)) / 100.0;
     let arc_color = match state {
         RingState::Normal => palette.normal,
@@ -70,7 +106,7 @@ pub fn render(size: u32, soc: Option<u8>, state: RingState, palette: &Palette) -
                 for sx in 0..SAMPLES {
                     let x = (px as f32 + (sx as f32 + 0.5) * step) * scale;
                     let y = (py as f32 + (sy as f32 + 0.5) * step) * scale;
-                    if let Some(c) = sample(x, y, fill, state, arc_color, palette) {
+                    if let Some(c) = sample(x, y, fill, state, style, arc_color, palette) {
                         let a = f32::from(c[3]) / 255.0;
                         for i in 0..3 {
                             acc[i] += f32::from(c[i]) * a;
@@ -99,13 +135,39 @@ fn sample(
     y: f32,
     fill: f32,
     state: RingState,
+    style: TrayIcon,
     arc: [u8; 4],
     palette: &Palette,
 ) -> Option<[u8; 4]> {
-    if state == RingState::Charging && in_polygon(x, y, &BOLT) {
-        return Some(palette.charging);
+    if style == TrayIcon::Polestar {
+        return (in_polygon(x, y, &POLESTAR_TR) || in_polygon(x, y, &POLESTAR_BL))
+            .then_some(palette.normal);
     }
     let (dx, dy) = (x - CENTER, y - CENTER);
+    match style {
+        TrayIcon::Ring => {
+            if state == RingState::Charging && in_polygon(x, y, &BOLT) {
+                return Some(palette.charging);
+            }
+        }
+        TrayIcon::Heimdall => {
+            if dx * dx + dy * dy <= STAR_DOT_R * STAR_DOT_R {
+                return Some(match state {
+                    RingState::Offline => palette.offline,
+                    RingState::Low => palette.low,
+                    RingState::Normal | RingState::Charging => palette.charging,
+                });
+            }
+            if in_polygon(x, y, &STAR) {
+                return Some(if state == RingState::Offline {
+                    palette.offline
+                } else {
+                    palette.normal
+                });
+            }
+        }
+        TrayIcon::Polestar => unreachable!(),
+    }
     if ((dx * dx + dy * dy).sqrt() - RADIUS).abs() > HALF_STROKE {
         return None;
     }
@@ -152,14 +214,14 @@ mod tests {
     #[test]
     fn buffer_has_one_rgba_pixel_per_point() {
         assert_eq!(
-            render(SIZE, Some(50), RingState::Normal, &DARK_TASKBAR).len(),
+            render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR).len(),
             (SIZE * SIZE * 4) as usize
         );
     }
 
     #[test]
     fn arc_fills_clockwise_from_the_top() {
-        let buf = render(SIZE, Some(50), RingState::Normal, &DARK_TASKBAR);
+        let buf = render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR);
         assert_eq!(
             at(&buf, 8.4, 2.0),
             DARK_TASKBAR.normal,
@@ -179,28 +241,40 @@ mod tests {
 
     #[test]
     fn full_battery_lights_the_whole_ring() {
-        let buf = render(SIZE, Some(100), RingState::Normal, &LIGHT_TASKBAR);
+        let buf = render(
+            SIZE,
+            Some(100),
+            RingState::Normal,
+            TrayIcon::Ring,
+            &LIGHT_TASKBAR,
+        );
         assert_eq!(at(&buf, 2.0, 8.2), LIGHT_TASKBAR.normal);
     }
 
     #[test]
     fn centre_is_empty_unless_charging() {
-        let idle = render(SIZE, Some(50), RingState::Normal, &DARK_TASKBAR);
+        let idle = render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR);
         assert_eq!(at(&idle, 8.0, 8.0)[3], 0);
-        let charging = render(SIZE, Some(50), RingState::Charging, &DARK_TASKBAR);
+        let charging = render(
+            SIZE,
+            Some(50),
+            RingState::Charging,
+            TrayIcon::Ring,
+            &DARK_TASKBAR,
+        );
         assert_eq!(at(&charging, 8.0, 8.0), DARK_TASKBAR.charging);
         assert_eq!(at(&charging, 14.0, 8.2), DARK_TASKBAR.charging);
     }
 
     #[test]
     fn low_battery_uses_the_low_colour() {
-        let buf = render(SIZE, Some(10), RingState::Low, &DARK_TASKBAR);
+        let buf = render(SIZE, Some(10), RingState::Low, TrayIcon::Ring, &DARK_TASKBAR);
         assert_eq!(at(&buf, 8.4, 2.0), DARK_TASKBAR.low);
     }
 
     #[test]
     fn offline_ring_is_dashed() {
-        let buf = render(SIZE, None, RingState::Offline, &DARK_TASKBAR);
+        let buf = render(SIZE, None, RingState::Offline, TrayIcon::Ring, &DARK_TASKBAR);
         let ring: Vec<[u8; 4]> = (0..64)
             .map(|i| {
                 let a = i as f32 / 64.0 * TAU;
@@ -209,6 +283,55 @@ mod tests {
             .collect();
         assert!(ring.contains(&DARK_TASKBAR.offline));
         assert!(ring.contains(&DARK_TASKBAR.track));
+    }
+
+    #[test]
+    fn heimdall_draws_star_gold_dot_and_adaptive_arc() {
+        let buf = render(
+            SIZE,
+            Some(50),
+            RingState::Normal,
+            TrayIcon::Heimdall,
+            &DARK_TASKBAR,
+        );
+        assert_eq!(at(&buf, 8.0, 8.0), DARK_TASKBAR.charging);
+        assert_eq!(at(&buf, 7.5, 6.5), DARK_TASKBAR.normal);
+        assert_eq!(at(&buf, 14.0, 8.2), DARK_TASKBAR.normal);
+        assert_eq!(at(&buf, 2.0, 8.2), DARK_TASKBAR.track);
+
+        let offline = render(
+            SIZE,
+            None,
+            RingState::Offline,
+            TrayIcon::Heimdall,
+            &DARK_TASKBAR,
+        );
+        assert_eq!(at(&offline, 8.0, 8.0), DARK_TASKBAR.offline);
+        assert_eq!(at(&offline, 7.5, 6.5), DARK_TASKBAR.offline);
+    }
+
+    #[test]
+    fn polestar_draws_two_plain_chevrons_with_center_gap() {
+        let charging = render(
+            SIZE,
+            Some(10),
+            RingState::Charging,
+            TrayIcon::Polestar,
+            &DARK_TASKBAR,
+        );
+        assert_eq!(at(&charging, 8.0, 8.0)[3], 0);
+        assert_eq!(at(&charging, 9.0, 6.9), DARK_TASKBAR.normal);
+        assert_eq!(at(&charging, 7.0, 9.1), DARK_TASKBAR.normal);
+
+        let light = render(
+            SIZE,
+            Some(80),
+            RingState::Low,
+            TrayIcon::Polestar,
+            &LIGHT_TASKBAR,
+        );
+        assert_eq!(at(&light, 9.0, 6.9), LIGHT_TASKBAR.normal);
+        assert_eq!(at(&light, 7.0, 9.1), LIGHT_TASKBAR.normal);
     }
 
     #[test]
