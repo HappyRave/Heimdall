@@ -23,7 +23,8 @@ const COMMANDS: CarCommand[] = [
 ];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const copy = <T>(v: T): T => structuredClone(v);
+// A JSON round trip, like Tauri's IPC: it also copies the app's reactive proxies, which structuredClone refuses.
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 /** A pretend Polestar 2 that answers the app's commands the way the real one does, a little faster. */
 export class FakeCar {

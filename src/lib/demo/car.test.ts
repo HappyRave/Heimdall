@@ -93,6 +93,13 @@ describe('FakeCar', () => {
     expect((await car.climateTimers()).map((t) => t.id)).not.toContain('demo-1');
   });
 
+  it('saves settings handed over as a reactive proxy', async () => {
+    const car = new FakeCar('parked', emit);
+    const next = new Proxy({ ...car.snapshot().settings, refreshMinutes: 10 }, {});
+    expect((await car.saveSettings(next)).refreshMinutes).toBe(10);
+    expect(car.snapshot().settings.refreshMinutes).toBe(10);
+  });
+
   it('refuses unknown commands', async () => {
     const car = new FakeCar('parked', emit);
     await expect(car.car('self_destruct' as never, {})).rejects.toBe('Unknown car command self_destruct');
