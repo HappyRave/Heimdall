@@ -1,3 +1,5 @@
+import { notepadToc } from './notepad.js';
+
 // Same paths as src/lib/icons.ts.
 const ICONS = {
   car: '<path d="M4 16v-3.5l2-5h12l2 5V16z"/><path d="M4 12.5h16M7 16v2M17 16v2"/>',
@@ -280,25 +282,7 @@ const starter = new IntersectionObserver((entries) => {
 document.querySelectorAll('.shot').forEach((s) => starter.observe(s));
 
 // ---------------- Guide ----------------
-const doc = $('doc');
-const heads = [...doc.querySelectorAll('h3')];
-$('toc').innerHTML = heads.map((h) => `<a href="#${h.id}">${h.textContent}</a>`).join('');
-const links = [...$('toc').querySelectorAll('a')];
-$('toc').addEventListener('click', (e) => {
-  const a = e.target.closest('a');
-  if (!a) return;
-  e.preventDefault();
-  doc.scrollTo({ top: $(a.hash.slice(1)).offsetTop - doc.offsetTop - 12 });
-});
-function spy() {
-  const y = doc.scrollTop + 40;
-  let at = 0;
-  heads.forEach((h, i) => h.offsetTop - doc.offsetTop <= y && (at = i));
-  links.forEach((a, i) => a.classList.toggle('on', i === at));
-  $('npPos').textContent = `Ln ${Math.round(doc.scrollTop / 26) + 1}, Col 1`;
-}
-doc.addEventListener('scroll', spy, { passive: true });
-spy();
+notepadToc($('doc'), $('toc'), $('npPos'));
 
 $('ringStates').innerHTML = [
   [{ soc: 74 }, 'Charge level'],

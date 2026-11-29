@@ -5,6 +5,7 @@
   <p>
     <a href="https://happyrave.github.io/Heimdall/">Website &amp; live demo</a> ·
     <a href="https://github.com/HappyRave/Heimdall/releases/latest">Latest release</a> ·
+    <a href="CHANGELOG.md">Changelog</a> ·
     <a href="https://github.com/HappyRave/Heimdall/issues">Issues</a>
   </p>
 </div>
@@ -84,7 +85,7 @@ Omit `-Unsigned` to sign updater artifacts with `TAURI_SIGNING_PRIVATE_KEY` (def
 
 ### Website
 
-The project site lives in `site/` (plain HTML, CSS and JS). Its popups are the real Svelte app, built with `pnpm build:demo` into `site/demo/`: that build swaps `src/lib/api.ts` and the Tauri event API for a pretend car (`src/lib/demo/`) and fetches map tiles straight from OpenFreeMap. To preview it locally:
+The project site lives in `site/` (plain HTML, CSS and JS). Its popups are the real Svelte app, built with `pnpm build:demo` into `site/demo/`: that build swaps `src/lib/api.ts` and the Tauri event API for a pretend car (`src/lib/demo/`) and fetches map tiles straight from OpenFreeMap. It also copies `CHANGELOG.md` next to the site, where `changelog.html` renders it. To preview it locally:
 
 ```powershell
 pnpm build:demo

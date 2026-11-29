@@ -1,0 +1,52 @@
+# Changelog
+
+What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
+
+## v0.2.1 · 2026-11-29
+
+### Fixed
+
+- Opening Heimdall from the Start menu could freeze the app before the popup appeared.
+
+## v0.2.0 · 2026-11-29
+
+### Added
+
+- **Appearance** settings: **Theme** (System, Light, Dark), **Transparency** (see-through blur, or solid) and **Tray icon** (Ring, Heimdall, Polestar), each with a live preview.
+- **Check automatically** for updates can be turned off under Settings → About, which now shows when it last checked.
+
+### Changed
+
+- Starting Heimdall yourself, from the Start menu or a shortcut, opens the popup straight away. Starting with Windows still goes quietly to the tray.
+- The map on the Car tab fills the space down to the footer.
+- A new refresh icon: two matching sync arrows.
+- Auto refresh's *Never* is now called *Manual*.
+
+## v0.1.0 · 2026-11-28
+
+The first release.
+
+### Added
+
+- A Windows installer that sets Heimdall up for your user only, with no administrator rights needed.
+- **Signed auto-updates** from GitHub Releases: Heimdall checks for new versions, shows a banner in the popup and an item in the tray menu, and verifies each update's signature before installing it.
+- The Heimdall app icon.
+
+### Changed
+
+- The same spacing, margins and control sizes on every tab.
+
+## Prerelease · 2026-11-27 to 28
+
+Heimdall was built and tested on a real Polestar 2 before the first release.
+
+### Added
+
+- **Tray ring**: your charge as a ring around the tray icon, gold with a bolt while charging, red when low and dashed when the car sleeps. Hover it for a summary, right-click it for quick actions.
+- **Car** tab: charge, range and charging status, climate with seat and steering-wheel heat, climate timers, lock, flash lights, close windows, and where the car is parked.
+- **Map** tab: the car's spot and heading on a map drawn on your PC from OpenFreeMap tiles, with drag, zoom, street names and a Google Maps link.
+- **History** tab: energy used each day, charging sessions with peak power and cost, and this month's totals, all kept on your PC.
+- **Sensors** tab: charge limit, amp limit and charge timer, a temperature graph, doors and windows, tyre pressures, fluids, lights, the 12V battery, the next service and the odometer.
+- **Notifications**: charging finished or stopped early, car left unlocked or open, car health warnings, and climate on.
+- Sign-in with your Polestar ID, kept in Windows Credential Manager.
+- Smooth animations when the popup opens, tabs switch and numbers refresh.

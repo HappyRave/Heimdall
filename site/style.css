@@ -217,6 +217,21 @@ h1 { font: 600 clamp(40px, 5.2vw, 70px)/1.02 var(--disp); letter-spacing: -0.03e
 .np-status { display: flex; gap: 26px; padding: 5px 16px; border-top: 1px solid #e6e6e6; font-size: 12px; color: #555; background: #f3f3f3; }
 .np-status span:first-child { margin-right: auto; }
 
+.topbar { max-width: 1240px; margin: 0 auto; padding: 18px 24px; display: flex; align-items: center; gap: 24px; }
+.topbar .home { display: flex; align-items: center; gap: 10px; color: var(--tx); text-decoration: none; font: 600 17px var(--disp); }
+.topbar nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 14px; }
+.topbar nav a:not(.btn) { color: var(--tx2); text-decoration: none; }
+.topbar nav a:not(.btn):hover { color: var(--tx); }
+.changelog { padding-top: 40px; }
+.changelog .np-doc h3 { display: flex; align-items: baseline; gap: 12px; padding-top: 26px; border-top: 1px solid #ececec; }
+.changelog .np-doc h3:first-of-type { border-top: 0; padding-top: 0; }
+.changelog .np-doc h3 em { font: 600 11px var(--ui); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; color: #7a5410; background: #f6e7c8; padding: 2px 8px; border-radius: 99px; align-self: center; }
+.changelog .np-doc h3 time { margin-left: auto; font: 400 14px var(--ui); color: #777; }
+.changelog .np-doc h4 { font: 600 11.5px var(--ui); text-transform: uppercase; letter-spacing: 0.07em; margin: 16px 0 4px; color: #555; }
+.changelog .np-doc h4.added { color: #1d7a46; }
+.changelog .np-doc h4.changed { color: #0b5cad; }
+.changelog .np-doc h4.fixed { color: #a3401f; }
+
 .foot { border-top: 1px solid var(--line); padding: 26px 24px 34px; color: var(--tx2); font-size: 13px; display: grid; gap: 6px; justify-items: center; text-align: center; }
 .foot img { vertical-align: -6px; margin-right: 4px; }
 .foot b { color: var(--tx); }
@@ -250,6 +265,8 @@ h1 { font: 600 clamp(40px, 5.2vw, 70px)/1.02 var(--disp); letter-spacing: -0.03e
   .np-toc { display: none; }
   .np-doc { padding: 22px 20px 40px; overflow: visible; }
   .np-tab { min-width: 0; }
+  .topbar nav a:not(.btn) { display: none; }
+  .changelog .np-doc h3 { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
