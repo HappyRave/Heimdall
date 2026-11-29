@@ -55,7 +55,7 @@ export type UpdateState =
   | { state: 'checking' }
   | { state: 'available'; version: string; notes: string | null }
   | { state: 'downloading'; version: string; percent: number | null }
-  | { state: 'upToDate' }
+  | { state: 'upToDate'; checkedAt: number }
   | { state: 'error'; message: string };
 
 export type Settings = {
@@ -64,6 +64,7 @@ export type Settings = {
   liveWhileCharging: boolean;
   rearSeatsOpen: boolean;
   startWithWindows: boolean;
+  autoCheckUpdates: boolean;
   heat: Heat;
   notify: Notify;
   capacityKwh: number;

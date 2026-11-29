@@ -61,6 +61,7 @@ pub struct Settings {
     pub live_while_charging: bool,
     pub rear_seats_open: bool,
     pub start_with_windows: bool,
+    pub auto_check_updates: bool,
     pub heat: HeatPreset,
     pub notify: Notify,
     /// Usable battery capacity in kWh, to turn % into energy.
@@ -77,6 +78,7 @@ impl Default for Settings {
             live_while_charging: true,
             rear_seats_open: false,
             start_with_windows: false,
+            auto_check_updates: true,
             heat: HeatPreset::default(),
             notify: Notify::default(),
             capacity_kwh: 75.0,
@@ -176,6 +178,7 @@ mod tests {
         assert_eq!(s.refresh_minutes, Some(30));
         assert!(s.live_while_charging);
         assert!(!s.start_with_windows);
+        assert!(s.auto_check_updates);
         assert!(s.validate().is_ok());
     }
 
@@ -239,6 +242,7 @@ mod tests {
         let s = Settings::load(&path).unwrap();
         assert_eq!(s.car_name, "Ghost");
         assert_eq!(s.refresh_minutes, Some(30));
+        assert!(s.auto_check_updates);
     }
 
     #[test]

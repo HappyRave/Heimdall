@@ -240,7 +240,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                                 },
                             );
                         }
-                        UpdateState::UpToDate => {
+                        UpdateState::UpToDate { .. } => {
                             car_sync::notify(
                                 &app,
                                 &Alert {

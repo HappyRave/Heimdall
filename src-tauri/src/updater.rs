@@ -10,10 +10,11 @@ use std::{
         Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use tokio::sync::Notify;
 
 const INITIAL_DELAY: Duration = Duration::from_secs(120);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 3600);
@@ -33,7 +34,10 @@ pub enum UpdateState {
         version: String,
         percent: Option<u8>,
     },
-    UpToDate,
+    #[serde(rename_all = "camelCase")]
+    UpToDate {
+        checked_at: i64,
+    },
     Error {
         message: String,
     },
@@ -45,6 +49,7 @@ pub struct Updater {
     pending: tokio::sync::Mutex<Option<Update>>,
     notified_version: Mutex<Option<String>>,
     busy: AtomicBool,
+    changed: Notify,
 }
 
 impl Updater {
@@ -54,7 +59,12 @@ impl Updater {
             pending: tokio::sync::Mutex::new(None),
             notified_version: Mutex::new(None),
             busy: AtomicBool::new(false),
+            changed: Notify::new(),
         }
+    }
+
+    pub fn notify_settings_changed(&self) {
+        self.changed.notify_waiters();
     }
 
     pub fn state(&self) -> UpdateState {
@@ -72,6 +82,12 @@ impl Drop for BusyGuard<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 pub fn download_percent(downloaded: u64, total: Option<u64>) -> Option<u8> {
@@ -185,11 +201,12 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         Ok(None) => {
             *updater.pending.lock().await = None;
             tray::update_available(app, None);
-            if manual {
-                set_state(app, UpdateState::UpToDate)
-            } else {
-                set_state(app, UpdateState::Idle)
-            }
+            set_state(
+                app,
+                UpdateState::UpToDate {
+                    checked_at: unix_now(),
+                },
+            )
         }
         Err(e) => {
             eprintln!("Update check failed: {e}");
@@ -265,12 +282,40 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     }
 }
 
-/// Checks for updates shortly after launch, then once a day.
+/// Checks for updates shortly after launch, then once a day, when enabled in settings.
 pub async fn run(app: AppHandle) {
-    tokio::time::sleep(INITIAL_DELAY).await;
+    let mut delay = INITIAL_DELAY;
     loop {
-        let _ = check(&app, false).await;
-        tokio::time::sleep(CHECK_INTERVAL).await;
+        let updater = app.state::<Updater>();
+        let changed = updater.changed.notified();
+        tokio::pin!(changed);
+        changed.as_mut().enable();
+        let enabled = app
+            .state::<AppState>()
+            .settings
+            .lock()
+            .expect("settings lock")
+            .auto_check_updates;
+        if !enabled {
+            changed.await;
+            delay = INITIAL_DELAY;
+            continue;
+        }
+        tokio::select! {
+            () = tokio::time::sleep(delay) => {
+                let still_enabled = app
+                    .state::<AppState>()
+                    .settings
+                    .lock()
+                    .expect("settings lock")
+                    .auto_check_updates;
+                if still_enabled {
+                    let _ = check(&app, false).await;
+                }
+                delay = CHECK_INTERVAL;
+            }
+            () = changed => {}
+        }
     }
 }
 
@@ -306,8 +351,11 @@ mod tests {
             json!({ "state": "idle" })
         );
         assert_eq!(
-            serde_json::to_value(UpdateState::UpToDate).unwrap(),
-            json!({ "state": "upToDate" })
+            serde_json::to_value(UpdateState::UpToDate {
+                checked_at: 1_700_000_000
+            })
+            .unwrap(),
+            json!({ "state": "upToDate", "checkedAt": 1_700_000_000 })
         );
         assert_eq!(
             serde_json::to_value(UpdateState::Available {

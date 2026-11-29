@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ago } from '$lib/format';
   import type { Notify, Settings, UpdateState } from '$lib/types';
   import Icon from './Icon.svelte';
   import Toggle from './Toggle.svelte';
@@ -8,6 +9,7 @@
     email,
     version,
     update,
+    now,
     onsave,
     onsignout,
     oncheckupdate,
@@ -17,6 +19,7 @@
     email: string | null;
     version: string;
     update: UpdateState;
+    now: number;
     onsave: (s: Settings) => void;
     onsignout: () => void;
     oncheckupdate: () => void;
@@ -117,12 +120,12 @@
   <div class="t">
     Heimdall v{version}
     <span>
-      {#if update.state === 'checking'}Checking for updates…
-      {:else if update.state === 'available'}v{update.version} ready to install
-      {:else if update.state === 'downloading'}Downloading v{update.version}{update.percent === null ? '…' : ` (${update.percent}%)`}
-      {:else if update.state === 'upToDate'}Up to date
+      {#if update.state === 'checking'}Checking…
+      {:else if update.state === 'available'}v{update.version} available
+      {:else if update.state === 'downloading'}Downloading{update.percent === null ? '…' : ` (${update.percent}%)`}
+      {:else if update.state === 'upToDate'}Up to date · {ago(update.checkedAt, now).toLowerCase()}
       {:else if update.state === 'error'}{update.message}
-      {:else}Checks GitHub Releases automatically
+      {:else}Not checked yet
       {/if}
     </span>
   </div>
@@ -137,6 +140,14 @@
       {update.state === 'checking' ? 'Checking…' : update.state === 'downloading' ? 'Downloading…' : 'Check for updates'}
     </button>
   {/if}
+</div>
+<div class="row">
+  <div class="t">Check automatically</div>
+  <Toggle
+    label="Check automatically"
+    on={settings.autoCheckUpdates}
+    onchange={(v) => onsave({ ...settings, autoCheckUpdates: v })}
+  />
 </div>
 
 <style>
@@ -160,6 +171,7 @@
   }
   .t {
     flex: 1;
+    min-width: 0;
   }
   .t span {
     display: block;

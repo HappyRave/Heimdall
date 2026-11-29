@@ -180,6 +180,9 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
     if settings.refresh_minutes != previous.refresh_minutes {
         st.settings_changed.notify_waiters();
     }
+    if settings.auto_check_updates != previous.auto_check_updates {
+        app.state::<Updater>().notify_settings_changed();
+    }
     if let Err(e) = app.emit("settings", &settings) {
         eprintln!("Can't send settings to the popup: {e}");
     }

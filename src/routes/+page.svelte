@@ -243,6 +243,7 @@
         email={snap.email}
         version={snap.version}
         update={snap.update}
+        {now}
         onsave={save}
         onsignout={() => api.signOut().catch((e) => (banner = String(e)))}
         oncheckupdate={checkUpdate}
