@@ -2,6 +2,12 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
+## v0.3.1 · 2026-11-30
+
+### Fixed
+
+- Folding the Climate tile's rear seats and timer away no longer jumps at the end.
+
 ## v0.3.0 · 2026-11-30
 
 ### Added
