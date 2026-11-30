@@ -46,21 +46,23 @@
   {:else}
     <button class="btn gold" onclick={onstart} disabled={!!busy || !climate}>Start</button>
   {/if}
-  <div class="chips">
-    <HeatChip label="Left" level={shown.fl} disabled={active} onclick={() => cycle('fl')} />
-    <HeatChip label="Right" level={shown.fr} disabled={active} onclick={() => cycle('fr')} />
-    <HeatChip label="Wheel" icon="wheel" level={shown.wheel} disabled={active} onclick={() => cycle('wheel')} />
-    <button class="chip more" class:open={rearOpen} onclick={onrear} title="Rear seats and timer" aria-label="Rear seats and timer"><Icon name="down" size={14} /></button>
-  </div>
-  {#if rearOpen}
-    <div class="more" transition:slide={{ duration: ms(MOTION.fold) }}>
-      <div class="chips rear">
-        <HeatChip label="Rear left" level={shown.rl} disabled={active} onclick={() => cycle('rl')} />
-        <HeatChip label="Rear right" level={shown.rr} disabled={active} onclick={() => cycle('rr')} />
-      </div>
-      <TimerRow {tracker} />
+  <div class="foot">
+    <div class="chips">
+      <HeatChip label="Left" level={shown.fl} disabled={active} onclick={() => cycle('fl')} />
+      <HeatChip label="Right" level={shown.fr} disabled={active} onclick={() => cycle('fr')} />
+      <HeatChip label="Wheel" icon="wheel" level={shown.wheel} disabled={active} onclick={() => cycle('wheel')} />
+      <button class="chip more" class:open={rearOpen} onclick={onrear} title="Rear seats and timer" aria-label="Rear seats and timer"><Icon name="down" size={14} /></button>
     </div>
-  {/if}
+    {#if rearOpen}
+      <div class="more" transition:slide={{ duration: ms(MOTION.fold) }}>
+        <div class="chips rear">
+          <HeatChip label="Rear left" level={shown.rl} disabled={active} onclick={() => cycle('rl')} />
+          <HeatChip label="Rear right" level={shown.rr} disabled={active} onclick={() => cycle('rr')} />
+        </div>
+        <TimerRow {tracker} />
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -86,17 +88,19 @@
     color: var(--tx2);
     font-size: 11px;
   }
-  .chips {
+  .foot {
     grid-column: 1 / -1;
+  }
+  .chips {
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
   }
   .more {
-    grid-column: 1 / -1;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    padding-top: 8px;
   }
   .chips.rear {
     padding-top: 8px;
