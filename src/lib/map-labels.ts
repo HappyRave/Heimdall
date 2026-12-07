@@ -1,5 +1,5 @@
-import { placer, type Size, type View } from './map-draw';
-import type { NamedStreet } from './types';
+import { placer, type Size, type View } from './map-draw.ts';
+import type { NamedStreet } from './types.ts';
 
 type Pt = [number, number];
 type Box = { x0: number; y0: number; x1: number; y1: number };

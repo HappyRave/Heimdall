@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { oneDecimal } from '$lib/format';
+  import { oneDecimal } from '#lib/format.ts';
   import Icon from './Icon.svelte';
 
   let { v12ok, outside, push = true }: { v12ok: boolean | null; outside: number | null; push?: boolean } = $props();

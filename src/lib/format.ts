@@ -1,4 +1,4 @@
-import type { Battery, Climate, Status } from './types';
+import type { Battery, Climate, Status } from './types.ts';
 
 // The only temperature the car accepts remotely.
 export const CLIMATE_C = 22;
@@ -18,6 +18,16 @@ export function ago(epochSeconds: number | null, nowMs: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;
+}
+
+/** `ago` inside a sentence: "updated 5 min ago". */
+export function agoLower(epochSeconds: number | null, nowMs: number): string {
+  return ago(epochSeconds, nowMs).toLowerCase();
+}
+
+/** A car-reported name such as "front_left" as words. */
+export function words(name: string): string {
+  return name.replaceAll('_', ' ');
 }
 
 export function chargeLine(b: Battery): string {
@@ -67,7 +77,7 @@ export function wholeTemp(c: number): string {
   return `${Math.round(c)} °C`.replace('-', '−');
 }
 
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Days are 1 (Monday) to 7 (Sunday), as the car uses them. */
 export function weekdaysLabel(days: number[]): string {
@@ -83,27 +93,26 @@ export function hhmm(hour: number, minute: number): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-/** Local midnight today and the first of this month, in unix seconds. */
-export function localDayStarts(now: Date): { today: number; month: number } {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const month = new Date(now.getFullYear(), now.getMonth(), 1);
-  return { today: today.getTime() / 1000, month: month.getTime() / 1000 };
-}
-
 function clock(d: Date): string {
   return hhmm(d.getHours(), d.getMinutes());
+}
+
+/** Calendar days from `a` to `b`, by local date. */
+function daysBetween(a: Date, b: Date): number {
+  return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000);
 }
 
 /** "Today 18:42–23:10", "Mon 07:05–07:38" within a week, "21 Nov 18:00–19:10" before that. */
 export function sessionWhen(start: number, end: number, now: Date): string {
   const s = new Date(start * 1000);
-  const days = Math.round((localDayStarts(now).today - localDayStarts(s).today) / 86400);
-  const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? DAY_NAMES[(s.getDay() + 6) % 7] : `${s.getDate()} ${s.toLocaleString('en', { month: 'short' })}`;
+  const days = daysBetween(s, now);
+  const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? dayName(start) : `${s.getDate()} ${s.toLocaleString('en', { month: 'short' })}`;
   return `${day} ${clock(s)}–${clock(new Date(end * 1000))}`;
 }
 
-export function dayLetter(dayStart: number): string {
-  return DAY_NAMES[(new Date(dayStart * 1000).getDay() + 6) % 7];
+/** "Mon" for a moment on a Monday. */
+export function dayName(at: number): string {
+  return DAY_NAMES[(new Date(at * 1000).getDay() + 6) % 7];
 }
 
 export function euros(x: number): string {

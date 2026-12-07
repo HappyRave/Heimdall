@@ -1,4 +1,4 @@
-import type { CarLocation, MapPoint, MapShape } from './types';
+import type { CarLocation, MapPoint, MapShape } from './types.ts';
 
 /** Whether the heading is worth drawing: a car that leaves heading, altitude and speed all at 0 reports none of them. */
 export function hasHeading(loc: CarLocation): boolean {

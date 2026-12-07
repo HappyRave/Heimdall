@@ -5,6 +5,7 @@ node_modules
 /site/CHANGELOG.md
 /.svelte-kit
 /package
+/coverage
 .env
 .env.*
 !.env.example

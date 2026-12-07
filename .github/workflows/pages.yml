@@ -9,11 +9,8 @@ on:
       - 'src/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
-      - 'svelte.config.js'
       - 'vite.config.js'
       - '.github/workflows/pages.yml'
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { IconName } from '$lib/icons';
-  import type { View } from '$lib/types';
+  import type { IconName } from '#lib/icons.ts';
+  import type { View } from '#lib/types.ts';
   import Icon from './Icon.svelte';
 
   let { view, busy, onview }: { view: View; busy: View | null; onview: (v: View) => void } = $props();
@@ -11,16 +11,17 @@
     ['history', 'chart', 'History'],
     ['sensors', 'gauge', 'Sensors'],
   ];
-  // Settings has no tab: the highlight fades out where it was.
   const at = $derived(TABS.findIndex(([v]) => v === view));
-  let last = $state(0);
-  $effect(() => {
+  // Settings has no tab: the highlight fades out where it was.
+  let last = 0;
+  const shown = $derived.by(() => {
     if (at >= 0) last = at;
+    return last;
   });
 </script>
 
-<nav class="tabs">
-  <span class="pill" class:gone={at < 0} style:transform="translateX(calc({at < 0 ? last : at} * (100% + 2px)))"></span>
+<nav class="seg tabs" style:--tabs={TABS.length}>
+  <span class="pill" class:gone={at < 0} style:transform="translateX(calc({shown} * (100% + 2px)))"></span>
   {#each TABS as [v, icon, label]}
     <button class:on={view === v} class:busy={busy === v} onclick={() => onview(v)}><Icon name={icon} size={14} />{label}</button>
   {/each}
@@ -28,20 +29,16 @@
 
 <style>
   .tabs {
-    display: flex;
-    gap: 2px;
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 2px;
     margin-top: 10px;
     position: relative;
   }
+  /* One tab wide: the row less its padding and the gaps between tabs. */
   .pill {
     position: absolute;
     top: 2px;
     bottom: 2px;
     left: 2px;
-    width: calc((100% - 10px) / 4);
+    width: calc((100% - 4px - (var(--tabs) - 1) * 2px) / var(--tabs));
     border-radius: 4px;
     background: var(--tile2);
     transition:
@@ -56,10 +53,8 @@
     position: relative;
     flex: 1;
     padding: 5px 0;
-    border-radius: 4px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--tx2);
     display: flex;
     align-items: center;
     justify-content: center;

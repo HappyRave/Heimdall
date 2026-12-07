@@ -4,7 +4,7 @@ import asyncio
 import dataclasses
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from polestar_api import PolestarApi
@@ -75,8 +75,13 @@ def _daily_time(text: str, zone: TimeZoneOffset) -> DailyTime:
     return DailyTime(hour=int(m[1]), minute=int(m[2]), time_zone=zone)
 
 
+def _is_int(v) -> bool:
+    # JSON true/false arrive as bools, which Python also counts as ints.
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
 def _heat(level: int) -> HeatingIntensity:
-    if not isinstance(level, int) or not 0 <= level <= 3:
+    if not _is_int(level) or not 0 <= level <= 3:
         raise CommandError(f"Heat level must be 0–3, got {level!r}")
     return LEVELS[level]
 
@@ -109,13 +114,17 @@ class CarService:
             try:
                 await self._connect(*saved)
             except AuthError as e:
-                log.warning("Saved login rejected: %s", e)
+                # Forgotten, so retries can't lock the Polestar ID with a stale password.
+                log.warning("Saved login rejected, forgetting it: %s", e)
+                self._credentials.clear()
+                self._tokens.clear()
                 return {"signed_in": False, "email": saved[0]}
             return {"signed_in": True, "email": saved[0]}
 
     async def sign_in(self, email: str, password: str) -> dict:
         async with self._session:
-            # A token kept from an earlier login may belong to another account.
+            # A token kept from an earlier login may belong to another account. The running
+            # session keeps its own copy, so it carries on if this login fails.
             self._tokens.clear()
             await self._connect(email, password)
             self._credentials.save(email, password)
@@ -133,7 +142,7 @@ class CarService:
             await self._disconnect()
 
     async def _connect(self, email: str, password: str) -> None:
-        await self._disconnect()
+        """Signs in, and only once that worked replaces the current session."""
         api = self._api_factory(email=email, password=password, token_store=self._tokens)
         try:
             await api.async_init()
@@ -143,6 +152,7 @@ class CarService:
         except BaseException:
             await api.close()
             raise
+        await self._disconnect()
         self._api, self._car = api, cars[0]
 
     async def _disconnect(self) -> None:
@@ -158,16 +168,17 @@ class CarService:
 
     # -- Reads
 
-    async def _readings(self) -> Readings:
+    async def _read(self, *extra: Callable[[], Awaitable]) -> tuple[Readings, list]:
+        """The status readings plus the `extra` reads, all in one parallel round."""
         car = self._vehicle()
         # One call first, so an expired login is renewed once rather than by every parallel read.
         availability = await car.get_availability()
-        battery, exterior, climate, health, weather, target = await asyncio.gather(
+        battery, exterior, climate, health, weather, target, *more = await asyncio.gather(
             car.get_battery(), car.get_exterior(), car.get_climate(), car.get_health(),
-            car.get_weather(), car.get_target_soc(),
+            car.get_weather(), car.get_target_soc(), *(read() for read in extra),
         )
         self._target = target
-        return Readings(battery, exterior, climate, health, weather, availability, target)
+        return Readings(battery, exterior, climate, health, weather, availability, target), more
 
     async def _car_details(self) -> dict:
         """What never changes for a car (model, software, amp range), read once per session."""
@@ -181,17 +192,17 @@ class CarService:
         return self._details
 
     async def status(self) -> dict:
-        data = snapshot.status(await self._readings())
         car = self._vehicle()
-        odometer, parked = await asyncio.gather(car.get_odometer(), car.get_parked_location())
+        readings, (odometer, parked) = await self._read(car.get_odometer, car.get_parked_location)
+        data = snapshot.status(readings)
         data["odometer_km"] = snapshot.odometer_km(odometer)
         data["parked"] = snapshot.location(parked)
         return data
 
     async def sensors(self) -> dict:
         car = self._vehicle()
-        readings, odometer, amp, timer, details = await asyncio.gather(
-            self._readings(), car.get_odometer(), car.get_amp_limit(), car.get_charge_timer(), self._car_details(),
+        readings, (odometer, amp, timer, details) = await self._read(
+            car.get_odometer, car.get_amp_limit, car.get_charge_timer, self._car_details,
         )
         # The library answers 0 when the car doesn't reply in time; 0 A is never a real limit.
         data = snapshot.sensors(readings, odometer, amp.amperage_limit or None, timer, details["info"])
@@ -227,7 +238,7 @@ class CarService:
         return _invocation(await self._vehicle().close_windows())
 
     async def set_target_soc(self, level: int) -> dict:
-        if not 40 <= level <= 100 or level % 10:
+        if not _is_int(level) or not 40 <= level <= 100 or level % 10:
             raise CommandError(f"Charge limit must be 40–100% in steps of 10, got {level}")
         t = self._target
         # An unanswered read comes back as UNSPECIFIED, which the car won't accept as a setting type.
@@ -242,7 +253,7 @@ class CarService:
         if amp_range is None:
             raise CommandError("This car doesn't report the amp limits it accepts")
         low, high = amp_range
-        if not isinstance(amps, int) or not low <= amps <= high:
+        if not _is_int(amps) or not low <= amps <= high:
             raise CommandError(f"Amp limit must be {low}–{high} A, got {amps!r}")
         return _chronos(await self._vehicle().set_amp_limit(amps))
 
@@ -261,11 +272,11 @@ class CarService:
         return [snapshot.timer(t) for t in await self._vehicle().get_climate_timers()]
 
     async def set_climate_timer(self, hour: int, minute: int, active: bool, weekdays: list[int], id: str = "") -> dict:
-        if not (0 <= hour <= 23 and 0 <= minute <= 59):
-            raise CommandError(f"Invalid time {hour}:{minute:02d}")
-        days = tuple(Weekday(d) for d in sorted(set(weekdays)))
-        if Weekday.UNSPECIFIED in days:
+        if not (_is_int(hour) and _is_int(minute) and 0 <= hour <= 23 and 0 <= minute <= 59):
+            raise CommandError(f"Invalid time {hour!r}:{minute!r}")
+        if not isinstance(weekdays, list) or not all(_is_int(d) and 1 <= d <= 7 for d in weekdays):
             raise CommandError("Weekdays go from 1 (Monday) to 7 (Sunday)")
+        days = tuple(Weekday(d) for d in sorted(set(weekdays)))
         async with self._timer_writes:
             existing = await self._vehicle().get_climate_timers()
             mine = next((t for t in existing if t.timer_id == id), None) if id else None

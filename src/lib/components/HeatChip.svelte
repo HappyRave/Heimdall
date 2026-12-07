@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { IconName } from '$lib/icons';
+  import type { IconName } from '#lib/icons.ts';
   import Icon from './Icon.svelte';
 
   let {
@@ -24,7 +24,7 @@
   }
   .chip.on {
     color: var(--tx);
-    background: rgba(214, 161, 75, 0.16);
+    background: var(--gold-soft);
   }
   .lv {
     display: inline-flex;

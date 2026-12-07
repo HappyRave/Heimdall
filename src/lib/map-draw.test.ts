@@ -15,8 +15,8 @@ import {
   unproject,
   worldPlacer,
   zoomAround,
-} from './map-draw';
-import type { MapPoint } from './types';
+} from './map-draw.ts';
+import type { MapPoint } from './types.ts';
 
 const CAR: MapPoint = [50.827, 4.3718];
 const HOME = { lat: CAR[0], lon: CAR[1], zoom: HOME_ZOOM };

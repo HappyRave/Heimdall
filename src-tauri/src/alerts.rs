@@ -1,4 +1,8 @@
-use crate::settings::Notify;
+use crate::{
+    open_watch,
+    settings::Notifications,
+    status::{climate_running, is_charging},
+};
 use serde_json::Value;
 
 /// One Windows notification to show.
@@ -8,6 +12,8 @@ pub struct Alert {
     pub body: String,
 }
 
+/// The only temperature the car accepts remotely, shown when it doesn't report its target.
+const CLIMATE_C: f64 = 22.0;
 /// Usage modes where someone is in or at the car, so an open door is expected.
 const IN_USE: [&str; 4] = ["active", "driving", "engine_on", "convenience"];
 /// Charging states that are fine to move to from "charging".
@@ -41,13 +47,23 @@ pub fn open_problem(status: &Value) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(", "))
 }
 
+pub fn update_available(version: &str) -> Alert {
+    Alert {
+        title: format!("Heimdall v{version} is available"),
+        body: "Open Heimdall or right-click the tray icon to install.".into(),
+    }
+}
+
 pub fn left_open(name: &str, problem: &str) -> Alert {
     Alert {
         title: format!(
             "{name} is {}",
             problem.split(", ").next().unwrap_or(problem)
         ),
-        body: format!("Parked for 10 minutes and still {problem}."),
+        body: format!(
+            "Parked for {} minutes and still {problem}.",
+            open_watch::DELAY.as_secs() / 60
+        ),
     }
 }
 
@@ -58,14 +74,14 @@ fn strings(v: &Value) -> Vec<&str> {
 }
 
 /// Notifications for what changed between two status reads.
-pub fn changes(name: &str, prev: &Value, cur: &Value, on: &Notify) -> Vec<Alert> {
+pub fn changes(name: &str, prev: &Value, cur: &Value, on: &Notifications) -> Vec<Alert> {
     let mut out = Vec::new();
-    let (b0, b1) = (&prev["battery"], &cur["battery"]);
+    let b1 = &cur["battery"];
     let soc = b1["soc"].as_i64().unwrap_or(0);
     let target = b1["target"].as_i64();
     let now = b1["charging"].as_str().unwrap_or("");
 
-    if b0["charging"] == "charging" {
+    if is_charging(prev) {
         if now == "done" && on.charge_done {
             let why = match target {
                 Some(t) if soc >= t && t < 100 => format!("stopped at your {t}% limit"),
@@ -108,12 +124,13 @@ pub fn changes(name: &str, prev: &Value, cur: &Value, on: &Notify) -> Vec<Alert>
         }
     }
 
-    let running = |s: &Value| s["climate"]["running"] == Value::Bool(true);
-    if on.climate_ready && !running(prev) && running(cur) {
-        let mins = cur["climate"]["minutes_left"].as_i64().unwrap_or(0);
+    if on.climate_ready && !climate_running(prev) && climate_running(cur) {
+        let climate = &cur["climate"];
+        let mins = climate["minutes_left"].as_i64().unwrap_or(0);
+        let at = climate["target_c"].as_f64().unwrap_or(CLIMATE_C);
         out.push(Alert {
             title: format!("{name}: climate is on"),
-            body: format!("Running at 22° · {mins} min left"),
+            body: format!("Running at {at}° · {mins} min left"),
         });
     }
     out
@@ -134,7 +151,7 @@ mod tests {
             "Ghost",
             &status("charging", 88),
             &status("done", 90),
-            &Notify::default(),
+            &Notifications::default(),
         );
         assert_eq!(
             a,
@@ -150,7 +167,13 @@ mod tests {
         let mut done = status("done", 100);
         done["battery"]["target"] = json!(100);
         assert_eq!(
-            changes("Ghost", &status("charging", 99), &done, &Notify::default())[0].body,
+            changes(
+                "Ghost",
+                &status("charging", 99),
+                &done,
+                &Notifications::default()
+            )[0]
+            .body,
             "100% · 300 km · full"
         );
     }
@@ -161,7 +184,7 @@ mod tests {
             "Ghost",
             &status("charging", 61),
             &status("idle", 62),
-            &Notify::default(),
+            &Notifications::default(),
         );
         assert_eq!(a[0].title, "Ghost stopped charging at 62%");
         assert_eq!(
@@ -172,7 +195,7 @@ mod tests {
             "Ghost",
             &status("charging", 61),
             &status("error", 62),
-            &Notify::default(),
+            &Notifications::default(),
         );
         assert!(fault[0].body.ends_with("The charger reported a fault."));
     }
@@ -184,7 +207,7 @@ mod tests {
                 "Ghost",
                 &status("charging", 61),
                 &status("smart_charging_paused", 62),
-                &Notify::default()
+                &Notifications::default()
             )
             .is_empty()
         );
@@ -192,10 +215,10 @@ mod tests {
 
     #[test]
     fn switches_silence_their_kind() {
-        let off = Notify {
+        let off = Notifications {
             charge_done: false,
             charge_stopped: false,
-            ..Notify::default()
+            ..Notifications::default()
         };
         assert!(changes("Ghost", &status("charging", 88), &status("done", 90), &off).is_empty());
         assert!(changes("Ghost", &status("charging", 61), &status("idle", 62), &off).is_empty());
@@ -207,7 +230,7 @@ mod tests {
         prev["warnings"] = json!(["Washer fluid low"]);
         let mut cur = prev.clone();
         cur["warnings"] = json!(["Washer fluid low", "12V battery low"]);
-        let a = changes("Ghost", &prev, &cur, &Notify::default());
+        let a = changes("Ghost", &prev, &cur, &Notifications::default());
         assert_eq!(a.len(), 1);
         assert_eq!(a[0].title, "Ghost: 12v battery low");
     }
@@ -215,15 +238,28 @@ mod tests {
     #[test]
     fn climate_ready_only_when_switched_on() {
         let mut on = status("idle", 50);
-        on["climate"] = json!({"running": true, "minutes_left": 30});
-        assert!(changes("Ghost", &status("idle", 50), &on, &Notify::default()).is_empty());
-        let notify = Notify {
+        on["climate"] = json!({"running": true, "minutes_left": 30, "target_c": 21.5});
+        assert!(changes("Ghost", &status("idle", 50), &on, &Notifications::default()).is_empty());
+        let notify = Notifications {
             climate_ready: true,
-            ..Notify::default()
+            ..Notifications::default()
         };
         assert_eq!(
             changes("Ghost", &status("idle", 50), &on, &notify)[0].body,
+            "Running at 21.5° · 30 min left"
+        );
+        on["climate"]["target_c"] = Value::Null;
+        assert_eq!(
+            changes("Ghost", &status("idle", 50), &on, &notify)[0].body,
             "Running at 22° · 30 min left"
+        );
+    }
+
+    #[test]
+    fn left_open_names_the_real_delay() {
+        assert_eq!(
+            left_open("Ghost", "unlocked").body,
+            "Parked for 10 minutes and still unlocked."
         );
     }
 

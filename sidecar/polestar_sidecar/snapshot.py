@@ -148,6 +148,10 @@ def online(a: Availability | None) -> bool | None:
     return None if a is None else a.availability_status == AvailabilityStatus.AVAILABLE
 
 
+def outside_c(r: Readings) -> float | None:
+    return None if r.weather is None else r.weather.temperature_celsius
+
+
 def status(r: Readings) -> dict:
     return {
         "online": online(r.availability),
@@ -159,7 +163,7 @@ def status(r: Readings) -> dict:
         "openings": openings(r.exterior),
         "warnings": warnings(r.health),
         "v12_ok": v12_ok(r.health),
-        "outside_c": None if r.weather is None else r.weather.temperature_celsius,
+        "outside_c": outside_c(r),
         "usage": usage(r.availability),
     }
 
@@ -256,17 +260,19 @@ def sensors(r: Readings, odometer: OdometerStatus | None, amp_limit: int | None,
             timer: ChargeTimerResponse | None, car: MyCarEntry | None) -> dict:
     t = None if timer is None else timer.timer
     details = None if car is None else car.details
+    km = odometer_km(odometer)
     return {
         "status": status(r),
         "body": body(r.exterior),
         "health": health(r.health),
         "temps": {
-            "outside_c": None if r.weather is None else r.weather.temperature_celsius,
+            "outside_c": outside_c(r),
             "cabin_c": None if r.climate is None else r.climate.current_temperature_celsius,
+            # No Polestar API reports it yet; kept so the app shows it once one does.
             "battery_c": None,
         },
-        "distance": None if odometer is None else {
-            "odometer_km": round(odometer.odometer_meters / 1000),
+        "distance": None if km is None else {
+            "odometer_km": round(km),
             "trip_km": round(odometer.trip_meter_manual_km, 1),
             "last_trip_km": round(odometer.trip_meter_automatic_km, 1),
         },

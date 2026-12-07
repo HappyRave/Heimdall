@@ -1,53 +1,47 @@
 use crate::{
     app_state::{AppState, Session},
+    calendar,
+    car_commands::Phase,
     car_sync,
-    history::{self, DAY, Report},
+    clock::unix_now,
+    history::{self, DAYS_SHOWN, Report},
     map_data::MapData,
     settings::Settings,
-    tray, trip_weather,
+    status, tray, trip_weather,
     updater::{self, UpdateState, Updater},
 };
 use serde_json::{Value, json};
-use std::sync::{
-    Mutex, MutexGuard,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{
+        MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
-const CAR_COMMANDS: [&str; 11] = [
-    "climate_start",
-    "climate_stop",
-    "lock",
-    "unlock",
-    "flash",
-    "close_windows",
-    "set_target_soc",
-    "set_amp_limit",
-    "set_charge_timer",
-    "set_climate_timer",
-    "delete_climate_timer",
-];
-
 fn take_snapshot<'a>(
-    settings: &Mutex<Settings>,
+    settings: Settings,
     session: impl FnOnce() -> MutexGuard<'a, Session>,
+    commands: HashMap<String, Phase>,
     show_on_start: &AtomicBool,
     update: UpdateState,
     show: impl FnOnce(),
 ) -> Value {
-    let settings = settings.lock().expect("settings lock").clone();
     let data = {
         let s = session();
         json!({
             "version": env!("CARGO_PKG_VERSION"),
             "update": update,
+            "status": s.status.as_ref().map(|st| status::for_popup(st, &settings.heat)),
             "settings": settings,
-            "status": s.status,
             "signedIn": s.signed_in,
             "email": s.email,
             "live": s.live,
+            "commands": commands,
         })
     };
     if show_on_start.swap(false, Ordering::AcqRel) {
@@ -61,8 +55,9 @@ fn take_snapshot<'a>(
 #[tauri::command(async)]
 pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, Updater>) -> Value {
     take_snapshot(
-        &state.settings,
+        state.settings().clone(),
         || state.session(),
+        state.commands().phases(),
         &state.show_on_start,
         updater.state(),
         || {
@@ -127,51 +122,55 @@ pub async fn climate_timers(state: State<'_, AppState>) -> Result<Value, String>
     state.sidecar.request("climate_timers", json!({})).await
 }
 
-/// The History page and temperature graph; `today` and `month` are the local midnight and
-/// first of the month in unix seconds, which the popup knows from its time zone. Trips get
-/// their weather when that setting is on; a failed lookup only costs the icons.
+/// The History page and temperature graph, by local day. Trips get their weather when that
+/// setting is on; a failed lookup only costs the icons.
 #[tauri::command]
-pub async fn history(state: State<'_, AppState>, today: i64, month: i64) -> Result<Report, String> {
+pub async fn history(app: AppHandle) -> Result<Report, String> {
+    let st = app.state::<AppState>();
     let (capacity, price, weather) = {
-        let s = state.settings.lock().expect("settings lock");
+        let s = st.settings();
         (s.capacity_kwh, s.price_per_kwh, s.trip_weather)
     };
-    // A month back too, so the last trips show early in the month.
-    let from = month.min(today - 30 * DAY);
-    let readings = state.history.since(from).map_err(|e| e.to_string())?;
-    let since = state.history.first_at().map_err(|e| e.to_string())?;
-    let mut report = history::report(&readings, since, capacity, price, today, month);
-    if weather {
-        let now = car_sync::unix_now();
-        if let Err(e) =
-            trip_weather::fill_from(&state.weather, &state.history, &mut report.trips, now).await
-        {
-            eprintln!("Can't get trip weather: {e}");
-        }
+    let days = calendar::local_days_now(DAYS_SHOWN)?;
+    let reader = app.clone();
+    let mut report = tauri::async_runtime::spawn_blocking(move || {
+        let store = &reader.state::<AppState>().history;
+        let readings = store
+            .since(history::report_from(&days))
+            .map_err(|e| e.to_string())?;
+        let since = store.first_at().map_err(|e| e.to_string())?;
+        Ok::<_, String>(history::report(&readings, since, capacity, price, &days))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if weather
+        && let Err(e) =
+            trip_weather::fill_from(&st.weather, &st.history, &mut report.trips, unix_now()).await
+    {
+        eprintln!("Can't get trip weather: {e}");
     }
     Ok(report)
 }
 
-/// Sends one command to the car, then reads it again shortly after. Climate starts with the
-/// seat and wheel heat from settings.
+/// Outside temperatures over the days the History page shows, for the Sensors graph.
 #[tauri::command]
-pub async fn car(app: AppHandle, cmd: String, args: Value) -> Result<Value, String> {
-    if !CAR_COMMANDS.contains(&cmd.as_str()) {
-        return Err(format!("Unknown car command {cmd}"));
-    }
-    let st = app.state::<AppState>();
-    let args = if cmd == "climate_start" {
-        st.settings
-            .lock()
-            .expect("settings lock")
-            .heat
-            .climate_args()
-    } else {
-        args
-    };
-    let reply = st.sidecar.request(&cmd, args).await?;
-    car_sync::follow_up(app);
-    Ok(reply)
+pub async fn temperatures(app: AppHandle) -> Result<Vec<(i64, f64)>, String> {
+    let from = calendar::local_days_now(DAYS_SHOWN)?.first();
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppState>()
+            .history
+            .since(from)
+            .map(|rs| history::temps(&rs))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Sends one command to the car for the popup tile `group`.
+#[tauri::command]
+pub async fn car(app: AppHandle, group: String, cmd: String, args: Value) -> Result<Value, String> {
+    car_sync::run_command(&app, &group, &cmd, args).await
 }
 
 #[tauri::command]
@@ -198,24 +197,53 @@ pub async fn sign_out(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Turns Start with Windows on or off.
+fn set_autostart(app: &AppHandle, on: bool) -> Result<(), String> {
+    let autostart = app.autolaunch();
+    let result = if on {
+        autostart.enable()
+    } else {
+        autostart.disable()
+    };
+    result.map_err(|e| format!("Can't change Start with Windows: {e}"))
+}
+
+/// Writes `next` to `path` and sets Start with Windows to match. The two change together or not
+/// at all: when Start with Windows can't change, the file goes back to `previous`.
+fn store(
+    path: &Path,
+    previous: &Settings,
+    next: &Settings,
+    set_autostart: impl FnOnce(bool) -> Result<(), String>,
+) -> Result<(), String> {
+    next.save(path)
+        .map_err(|e| format!("Can't save settings: {e}"))?;
+    if next.start_with_windows != previous.start_with_windows
+        && let Err(e) = set_autostart(next.start_with_windows)
+    {
+        if let Err(undo) = previous.save(path) {
+            eprintln!("Can't restore the previous settings: {undo}");
+        }
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Validates and stores new settings, then applies what changed.
 #[tauri::command]
 pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Settings, String> {
     settings.validate()?;
     let st = app.state::<AppState>();
-    let previous = st.settings.lock().expect("settings lock").clone();
-    if settings.start_with_windows != previous.start_with_windows {
-        let autostart = app.autolaunch();
-        let result = if settings.start_with_windows {
-            autostart.enable()
-        } else {
-            autostart.disable()
-        };
-        result.map_err(|e| format!("Can't change Start with Windows: {e}"))?;
-    }
-    settings
-        .save(&st.settings_path)
-        .map_err(|e| format!("Can't save settings: {e}"))?;
-    *st.settings.lock().expect("settings lock") = settings.clone();
+    let previous = {
+        // Held throughout, so two saves can't interleave.
+        let mut current = st.settings();
+        let previous = current.clone();
+        store(&st.settings_path, &previous, &settings, |on| {
+            set_autostart(&app, on)
+        })?;
+        *current = settings.clone();
+        previous
+    };
     // Only a new interval restarts the scheduler's wait; renaming the car shouldn't.
     if settings.refresh_minutes != previous.refresh_minutes {
         st.settings_changed.notify_waiters();
@@ -228,6 +256,9 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
     }
     if let Err(e) = app.emit("settings", &settings) {
         eprintln!("Can't send settings to the popup: {e}");
+    }
+    if settings.heat != previous.heat {
+        car_sync::republish_status(&app);
     }
     tray::update(&app);
     if settings.live_while_charging != previous.live_while_charging {
@@ -244,65 +275,65 @@ pub fn hide(app: AppHandle, window: WebviewWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::{Mutex, atomic::AtomicUsize};
 
     #[test]
     fn snapshot_releases_locks_before_opening_popup_once() {
-        let settings = Mutex::new(Settings {
+        let settings = Settings {
             car_name: "Mako".into(),
             ..Default::default()
-        });
+        };
         let session = Mutex::new(Session {
             signed_in: Some(true),
             email: Some("driver@example.com".into()),
             status: Some(json!({ "online": true })),
             live: true,
+            ..Default::default()
         });
         let show_on_start = AtomicBool::new(true);
         let opened = AtomicUsize::new(0);
+        let snap = |show: &dyn Fn()| {
+            take_snapshot(
+                settings.clone(),
+                || session.lock().expect("session lock"),
+                HashMap::from([("lock".to_string(), Phase::Waiting)]),
+                &show_on_start,
+                UpdateState::Idle,
+                show,
+            )
+        };
 
-        let first = take_snapshot(
-            &settings,
-            || session.lock().expect("session lock"),
-            &show_on_start,
-            UpdateState::Idle,
-            || {
-                assert!(settings.try_lock().is_ok());
-                assert!(session.try_lock().is_ok());
-                opened.fetch_add(1, Ordering::Relaxed);
-            },
-        );
+        let first = snap(&|| {
+            assert!(session.try_lock().is_ok());
+            opened.fetch_add(1, Ordering::Relaxed);
+        });
 
         assert_eq!(opened.load(Ordering::Relaxed), 1);
         assert_eq!(first["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(first["settings"]["carName"], "Mako");
         assert_eq!(first["signedIn"], true);
         assert_eq!(first["email"], "driver@example.com");
-        assert_eq!(first["status"], json!({ "online": true }));
+        assert_eq!(first["status"]["online"], true);
+        assert_eq!(first["status"]["heat"]["wheel"], 0);
         assert_eq!(first["live"], true);
+        assert_eq!(first["commands"], json!({ "lock": "waiting" }));
 
-        take_snapshot(
-            &settings,
-            || session.lock().expect("session lock"),
-            &show_on_start,
-            UpdateState::Idle,
-            || {
-                opened.fetch_add(1, Ordering::Relaxed);
-            },
-        );
+        snap(&|| {
+            opened.fetch_add(1, Ordering::Relaxed);
+        });
         assert_eq!(opened.load(Ordering::Relaxed), 1);
     }
 
     #[test]
     fn snapshot_skips_opening_popup_on_autostart() {
-        let settings = Mutex::new(Settings::default());
         let session = Mutex::new(Session::default());
         let show_on_start = AtomicBool::new(false);
         let opened = AtomicUsize::new(0);
 
         take_snapshot(
-            &settings,
+            Settings::default(),
             || session.lock().expect("session lock"),
+            HashMap::new(),
             &show_on_start,
             UpdateState::Idle,
             || {
@@ -311,5 +342,51 @@ mod tests {
         );
 
         assert_eq!(opened.load(Ordering::Relaxed), 0);
+    }
+
+    fn settings_file(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("heimdall-cmd-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("settings.json")
+    }
+
+    #[test]
+    fn store_saves_and_sets_start_with_windows_only_when_it_changed() {
+        let path = settings_file("store");
+        let before = Settings::default();
+        let renamed = Settings {
+            car_name: "Mako".into(),
+            ..before.clone()
+        };
+        store(&path, &before, &renamed, |_| panic!("autostart unchanged")).unwrap();
+        assert_eq!(Settings::load(&path).unwrap(), renamed);
+
+        let flipped = Settings {
+            start_with_windows: !renamed.start_with_windows,
+            ..renamed.clone()
+        };
+        let asked = Mutex::new(None);
+        store(&path, &renamed, &flipped, |on| {
+            *asked.lock().unwrap() = Some(on);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(*asked.lock().unwrap(), Some(flipped.start_with_windows));
+        assert_eq!(Settings::load(&path).unwrap(), flipped);
+    }
+
+    #[test]
+    fn store_puts_the_file_back_when_start_with_windows_fails() {
+        let path = settings_file("rollback");
+        let before = Settings::default();
+        before.save(&path).unwrap();
+        let next = Settings {
+            car_name: "Mako".into(),
+            start_with_windows: !before.start_with_windows,
+            ..before.clone()
+        };
+        let e = store(&path, &before, &next, |_| Err("registry says no".into())).unwrap_err();
+        assert_eq!(e, "registry says no");
+        assert_eq!(Settings::load(&path).unwrap(), before);
     }
 }

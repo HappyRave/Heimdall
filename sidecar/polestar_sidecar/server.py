@@ -35,7 +35,8 @@ class Server:
         try:
             request = json.loads(line)
         except json.JSONDecodeError as e:
-            log.error("Unreadable request %r: %s", line, e)
+            # Not the line itself: a sign-in request carries the password.
+            log.error("Unreadable request: %s", e)
             return {"id": None, "ok": False, "error": f"Unreadable request: {e}"}
         if not isinstance(request, dict):
             return {"id": None, "ok": False, "error": "A request must be a JSON object"}

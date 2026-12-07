@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { weatherIcon } from './weather';
+import { weatherIcon } from './weather.ts';
 
 describe('weatherIcon', () => {
   it('splits clear and partly cloudy into day and night', () => {

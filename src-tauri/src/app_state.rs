@@ -1,7 +1,7 @@
 use crate::{
-    backoff::Backoff, history_store::HistoryStore, map_source::MapSource, open_watch::OpenWatch,
-    popup_position::Area, settings::Settings, sidecar::Sidecar, tray::TrayLook,
-    tray_menu::TrayMenu, weather::WeatherSource,
+    backoff::Backoff, car_commands::Tracker, history_store::HistoryStore, map_source::MapSource,
+    open_watch::OpenWatch, popup_position::Area, settings::Settings, sidecar::Sidecar,
+    tray::TrayLook, tray_menu::TrayMenu, weather::WeatherSource,
 };
 use serde_json::Value;
 use std::{
@@ -23,6 +23,10 @@ pub struct Session {
     /// Latest status snapshot from the car, `None` until the first read.
     pub status: Option<Value>,
     pub live: bool,
+    /// Counts live battery updates, so a status read that started before one keeps its battery.
+    pub battery_updates: u64,
+    /// When the last full status read finished.
+    pub read_at: Option<Instant>,
 }
 
 /// Everything the app shares between the tray, the popup commands and the scheduler.
@@ -31,14 +35,17 @@ pub struct AppState {
     pub history: HistoryStore,
     pub map: MapSource,
     pub weather: WeatherSource,
-    pub settings: Mutex<Settings>,
+    settings: Mutex<Settings>,
     pub settings_path: PathBuf,
     pub settings_changed: Notify,
     session: Mutex<Session>,
-    /// Held across a status read and its use, so an older answer never overwrites a newer one.
+    pub commands: Mutex<Tracker>,
+    /// Held across a status read and its use, so reads don't overlap.
     pub status_reads: tokio::sync::Mutex<()>,
     /// Whether a sign-in with the saved login is running, so only one runs at a time.
     pub starting: AtomicBool,
+    /// Cuts short the wait between sign-in tries, when a fresh car service is ready.
+    pub start_now: Notify,
     /// Waits between restarts of a car service that keeps stopping.
     pub sidecar_restarts: Mutex<Backoff>,
     /// When the popup last hid itself on losing focus, so a tray click right after closes it.
@@ -78,8 +85,10 @@ impl AppState {
             settings_path,
             settings_changed: Notify::new(),
             session: Mutex::new(Session::default()),
+            commands: Mutex::new(Tracker::default()),
             status_reads: tokio::sync::Mutex::new(()),
             starting: AtomicBool::new(false),
+            start_now: Notify::new(),
             sidecar_restarts: Mutex::new(Backoff::new(
                 Duration::from_secs(1),
                 Duration::from_secs(60),
@@ -96,8 +105,16 @@ impl AppState {
         }
     }
 
+    pub fn settings(&self) -> MutexGuard<'_, Settings> {
+        self.settings.lock().expect("settings lock")
+    }
+
     pub fn session(&self) -> MutexGuard<'_, Session> {
         self.session.lock().expect("session lock")
+    }
+
+    pub fn commands(&self) -> MutexGuard<'_, Tracker> {
+        self.commands.lock().expect("commands lock")
     }
 
     pub fn signed_in(&self) -> bool {

@@ -8,7 +8,7 @@ pub async fn run(app: AppHandle) {
     loop {
         let st = app.state::<AppState>();
         let changed = st.settings_changed.notified();
-        let minutes = st.settings.lock().expect("settings lock").refresh_minutes;
+        let minutes = st.settings().refresh_minutes;
         let Some(minutes) = minutes else {
             changed.await;
             continue;

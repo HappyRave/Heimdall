@@ -1,11 +1,15 @@
 mod alerts;
 mod app_state;
 mod backoff;
+mod calendar;
+mod car_commands;
 mod car_sync;
+mod clock;
 mod commands;
 mod fatal;
 mod history;
 mod history_store;
+mod http;
 mod map_data;
 mod map_source;
 mod open_watch;
@@ -15,6 +19,7 @@ mod ring_icon;
 mod scheduler;
 mod settings;
 mod sidecar;
+mod status;
 mod taskbar_theme;
 mod tray;
 mod tray_menu;
@@ -53,8 +58,9 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&data_dir)?;
     let history = HistoryStore::open(&data_dir.join("history.sqlite"))?;
-    let map = MapSource::new(app.path().app_cache_dir()?.join("map"))?;
-    let weather = WeatherSource::new()?;
+    let client = http::client()?;
+    let map = MapSource::new(client.clone(), app.path().app_cache_dir()?.join("map"));
+    let weather = WeatherSource::new(client);
     let handle = app.handle().clone();
     let sidecar = Sidecar::start(move |name, data| car_sync::on_event(&handle, name, data))?;
     app.manage(AppState::new(
@@ -67,10 +73,8 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         taskbar_theme::taskbar_is_light(),
         show_on_start,
     ));
-    if autostart_enabled {
-        if let Err(e) = app.autolaunch().enable() {
-            eprintln!("Can't update Start with Windows: {e}");
-        }
+    if autostart_enabled && let Err(e) = app.autolaunch().enable() {
+        eprintln!("Can't update Start with Windows: {e}");
     }
     app.manage(updater::Updater::new());
     tray::create(app.handle())?;
@@ -130,6 +134,7 @@ pub fn run() {
             commands::open_maps,
             commands::map_tile,
             commands::history,
+            commands::temperatures,
             commands::car,
             commands::sign_in,
             commands::sign_out,

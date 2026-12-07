@@ -1,11 +1,12 @@
+use crate::calendar::LocalDays;
 use crate::reading::Reading;
-use crate::trips::{Trip, month_totals, trips};
+use crate::trips::{Trip, month_totals, round1, trips};
 use serde::Serialize;
 
 pub const DAY: i64 = 86_400;
 /// A reading this close before a charge run gives its starting %, since polling can catch a charge late.
 const SESSION_LOOKBACK: i64 = 2 * 3600;
-const DAYS_SHOWN: usize = 7;
+pub const DAYS_SHOWN: usize = 7;
 const SESSIONS_SHOWN: usize = 10;
 const TRIPS_SHOWN: usize = 10;
 
@@ -30,11 +31,10 @@ pub struct DayUse {
     pub kwh: f64,
 }
 
-/// Everything the History page and the temperature graph show.
+/// Everything the History page shows.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Report {
     pub since: Option<i64>,
-    pub temps: Vec<(i64, f64)>,
     pub daily: Vec<DayUse>,
     pub sessions: Vec<Session>,
     pub trips: Vec<Trip>,
@@ -45,7 +45,7 @@ pub struct Report {
 }
 
 fn kwh(pct: i64, capacity: f64) -> f64 {
-    (pct as f64 / 100.0 * capacity * 10.0).round() / 10.0
+    round1(pct as f64 / 100.0 * capacity)
 }
 
 fn money(x: f64) -> f64 {
@@ -59,25 +59,26 @@ pub fn temps(rs: &[Reading]) -> Vec<(i64, f64)> {
         .collect()
 }
 
-/// kWh used per local day for the `days` days ending with the one starting at `today`.
+/// kWh used per local day, for the days `starts` bounds (see [`LocalDays::starts`]).
 /// Counts every drop in charge between two readings taken while not charging.
-pub fn daily_use(rs: &[Reading], capacity: f64, today: i64, days: usize) -> Vec<DayUse> {
-    let first_day = today - (days as i64 - 1) * DAY;
+pub fn daily_use(rs: &[Reading], capacity: f64, starts: &[i64]) -> Vec<DayUse> {
+    let days = starts.len() - 1;
     let mut pct = vec![0i64; days];
     for pair in rs.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
-        if a.is_charging() || b.is_charging() || b.soc >= a.soc || b.at < first_day {
+        if a.is_charging() || b.is_charging() || b.soc >= a.soc {
             continue;
         }
-        let idx = ((b.at - first_day) / DAY) as usize;
-        if idx < days {
-            pct[idx] += a.soc - b.soc;
+        let after = starts.partition_point(|&s| s <= b.at);
+        if (1..=days).contains(&after) {
+            pct[after - 1] += a.soc - b.soc;
         }
     }
-    pct.iter()
-        .enumerate()
-        .map(|(i, &p)| DayUse {
-            day: first_day + i as i64 * DAY,
+    starts
+        .iter()
+        .zip(pct)
+        .map(|(&day, p)| DayUse {
+            day,
             kwh: kwh(p, capacity),
         })
         .collect()
@@ -128,27 +129,29 @@ pub fn sessions(rs: &[Reading], capacity: f64, price: Option<f64>) -> Vec<Sessio
     out
 }
 
-/// Builds the History report from readings that start at least 7 days before `today`
-/// and at the start of the month.
+/// The earliest reading [`report`] needs: the first shown day, or a month back so the last
+/// trips show early in the month.
+pub fn report_from(days: &LocalDays) -> i64 {
+    days.month.min(days.today() - 30 * DAY)
+}
+
+/// Builds the History report from readings since [`report_from`].
 pub fn report(
     rs: &[Reading],
     since: Option<i64>,
     capacity: f64,
     price: Option<f64>,
-    today: i64,
-    month: i64,
+    days: &LocalDays,
 ) -> Report {
-    let week_ago = today - (DAYS_SHOWN as i64 - 1) * DAY;
     let all = sessions(rs, capacity, price);
-    let this_month: Vec<&Session> = all.iter().filter(|s| s.start >= month).collect();
-    let month_kwh = (this_month.iter().map(|s| s.kwh).sum::<f64>() * 10.0).round() / 10.0;
+    let this_month: Vec<&Session> = all.iter().filter(|s| s.start >= days.month).collect();
+    let month_kwh = round1(this_month.iter().map(|s| s.kwh).sum());
     let month_cost = price.map(|_| money(this_month.iter().filter_map(|s| s.cost).sum()));
     let all_trips = trips(rs, capacity);
-    let (month_km, month_kwh_per_100km) = month_totals(&all_trips, month);
+    let (month_km, month_kwh_per_100km) = month_totals(&all_trips, days.month);
     Report {
         since,
-        temps: temps(&rs[rs.partition_point(|r| r.at < week_ago)..]),
-        daily: daily_use(rs, capacity, today, DAYS_SHOWN),
+        daily: daily_use(rs, capacity, &days.starts),
         sessions: all.into_iter().take(SESSIONS_SHOWN).collect(),
         trips: all_trips.into_iter().take(TRIPS_SHOWN).collect(),
         month_kwh,
@@ -179,6 +182,14 @@ mod tests {
 
     const TODAY: i64 = 10 * DAY;
 
+    /// A week of 24-hour days ending today, with the month starting at `month`.
+    fn week(month: i64) -> LocalDays {
+        LocalDays {
+            starts: (0..=7).map(|i| TODAY - (6 - i) * DAY).collect(),
+            month,
+        }
+    }
+
     #[test]
     fn daily_use_counts_drops_outside_charging() {
         let rs = [
@@ -188,7 +199,7 @@ mod tests {
             r(TODAY + 200, 75, "charging"),
             r(TODAY + 300, 74, "idle"),
         ];
-        let d = daily_use(&rs, 75.0, TODAY, 7);
+        let d = daily_use(&rs, 75.0, &week(TODAY).starts);
         assert_eq!(d.len(), 7);
         assert_eq!(
             d[6],
@@ -207,7 +218,21 @@ mod tests {
             r(TODAY - 9 * DAY, 90, "idle"),
             r(TODAY - 8 * DAY, 50, "idle"),
         ];
-        assert!(daily_use(&rs, 75.0, TODAY, 7).iter().all(|d| d.kwh == 0.0));
+        assert!(
+            daily_use(&rs, 75.0, &week(TODAY).starts)
+                .iter()
+                .all(|d| d.kwh == 0.0)
+        );
+    }
+
+    #[test]
+    fn daily_use_follows_uneven_days() {
+        // A 23-hour day: a drop 23.5 h after its midnight belongs to the next day.
+        let starts = [0, 23 * 3600, 47 * 3600];
+        let rs = [r(100, 90, "idle"), r(23 * 3600 + 1800, 80, "idle")];
+        let d = daily_use(&rs, 75.0, &starts);
+        assert_eq!((d[0].kwh, d[1].kwh), (0.0, 7.5));
+        assert_eq!(d[1].day, 23 * 3600);
     }
 
     #[test]
@@ -275,18 +300,30 @@ mod tests {
             r(month + 100, 40, "charging"),
             r(month + 200, 80, "done"),
         ];
-        let rep = report(&rs, Some(month - 500), 75.0, Some(0.25), TODAY, month);
+        let rep = report(&rs, Some(month - 500), 75.0, Some(0.25), &week(month));
         assert_eq!(rep.sessions.len(), 2);
         assert_eq!(rep.month_kwh, 30.0);
         assert_eq!(rep.month_cost, Some(7.5));
         assert_eq!(rep.since, Some(month - 500));
-        assert_eq!(rep.temps.len(), 4);
     }
 
     #[test]
     fn report_without_price_has_no_cost() {
-        let rep = report(&[], None, 75.0, None, TODAY, TODAY);
+        let rep = report(&[], None, 75.0, None, &week(TODAY));
         assert_eq!((rep.month_kwh, rep.month_cost), (0.0, None));
-        assert!(rep.sessions.is_empty() && rep.temps.is_empty());
+        assert!(rep.sessions.is_empty());
+    }
+
+    #[test]
+    fn report_reads_back_a_month_or_to_the_first_of_it_whichever_is_earlier() {
+        assert_eq!(report_from(&week(TODAY - 2 * DAY)), TODAY - 30 * DAY);
+        assert_eq!(report_from(&week(TODAY - 40 * DAY)), TODAY - 40 * DAY);
+    }
+
+    #[test]
+    fn temps_skip_readings_without_one() {
+        let mut no_temp = r(200, 50, "idle");
+        no_temp.outside_c = None;
+        assert_eq!(temps(&[r(100, 40, "idle"), no_temp]), [(100, 4.0)]);
     }
 }

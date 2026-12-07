@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from polestar_api.exceptions import AuthError, NetworkError
@@ -78,10 +79,26 @@ async def test_sign_out_closes_and_forgets():
         await h.service.status()
 
 
-async def test_start_with_a_rejected_login_is_signed_out():
+async def test_start_with_a_rejected_login_is_signed_out_and_forgets_it():
     h = Harness(saved=("me@example.com", "wrong"))
     assert await h.service.start() == {"signed_in": False, "email": "me@example.com"}
     assert h.apis[0].closed
+    assert h.credentials.saved is None and h.tokens.cleared == 1
+
+
+async def test_a_failed_sign_in_keeps_the_working_session():
+    h = await signed_in()
+    with pytest.raises(AuthError):
+        await h.service.sign_in("other@example.com", "wrong")
+    assert not h.apis[0].closed and h.apis[1].closed
+    assert h.credentials.saved == ("me@example.com", "pw")
+    assert (await h.service.status())["battery"]["soc"] == 90
+
+
+async def test_a_good_sign_in_replaces_the_session():
+    h = await signed_in()
+    await h.service.sign_in("other@example.com", "pw")
+    assert h.apis[0].closed and not h.apis[1].closed
 
 
 async def test_start_without_network_raises_so_the_app_retries():
@@ -202,6 +219,31 @@ async def test_refused_command_explains_why():
         await h.service.unlock()
 
 
+async def test_commands_polestar_did_not_answer_are_refused():
+    h = await signed_in()
+    h.car.answer = SimpleNamespace(response=None)
+    with pytest.raises(CommandError, match="No answer from Polestar"):
+        await h.service.lock()
+
+    async def no_status(amps):
+        return AmpLimitResponse()
+
+    h.car.set_amp_limit = no_status
+    with pytest.raises(CommandError, match=r"Refused by the car \(code 0\)"):
+        await h.service.set_amp_limit(10)
+    h.car.chronos_code = 9999
+    with pytest.raises(CommandError, match=r"Refused by the car \(unknown_error\)"):
+        await h.service.delete_climate_timer("a")
+
+
+async def test_amp_limit_needs_the_range_the_car_accepts(monkeypatch):
+    monkeypatch.setattr(fakes.FakeLimits, "supported", False)
+    h = await signed_in()
+    with pytest.raises(CommandError, match="doesn't report the amp limits"):
+        await h.service.set_amp_limit(10)
+    assert h.car.calls == []
+
+
 async def test_target_soc_keeps_the_cars_setting_type():
     h = await signed_in()
     await h.service.status()
@@ -209,7 +251,7 @@ async def test_target_soc_keeps_the_cars_setting_type():
     assert h.car.calls[-1][1] == (80, ChargeTargetLevelSettingType.CUSTOM)
     await h.service.set_target_soc(40)
     assert h.car.calls[-1][1][0] == 40
-    for bad in (30, 75, 110):
+    for bad in (30, 75, 110, 80.0, True, "80"):
         with pytest.raises(CommandError, match="40–100"):
             await h.service.set_target_soc(bad)
 
@@ -260,8 +302,11 @@ async def test_timer_validation_and_refusal():
     h = await signed_in()
     with pytest.raises(CommandError, match="Invalid time"):
         await h.service.set_climate_timer(24, 0, True, [])
-    with pytest.raises(CommandError, match="Weekdays"):
-        await h.service.set_climate_timer(7, 0, True, [0])
+    with pytest.raises(CommandError, match="Invalid time"):
+        await h.service.set_climate_timer("7", 0.5, True, [])
+    for bad in ([0], [8], ["1"], [True], 1):
+        with pytest.raises(CommandError, match="Weekdays"):
+            await h.service.set_climate_timer(7, 0, True, bad)
     with pytest.raises(CommandError, match="no longer exists"):
         await h.service.set_climate_timer(7, 0, True, [], id="gone")
     h.car.chronos_code = 0
@@ -318,5 +363,7 @@ async def test_live_off_cancels_a_running_stream():
 
     h.car.stream_battery = endless
     await h.service.live(True)
+    # Let the stream start, so it is cancelled mid-read.
+    await asyncio.sleep(0.01)
     assert await h.service.live(False) == {"live": False}
     assert h.events == []

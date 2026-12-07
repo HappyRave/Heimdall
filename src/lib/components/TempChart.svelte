@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hhmm, oneDecimal } from '$lib/format';
+  import { hhmm, oneDecimal } from '#lib/format.ts';
   import Icon from './Icon.svelte';
 
   let { temps, now, current }: { temps: [number, number][]; now: number; current: number | null } = $props();
@@ -59,17 +59,10 @@
     text-transform: none;
     letter-spacing: 0;
     font-weight: 400;
-    display: flex;
-    gap: 2px;
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 2px;
   }
   .seg button {
     padding: 2px 8px;
-    border-radius: 4px;
     font-size: 11px;
-    color: var(--tx2);
   }
   .seg button.on {
     background: var(--tile2);

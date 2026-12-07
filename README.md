@@ -23,7 +23,7 @@
 - **Car view** — Battery percentage, range, charging status/power/ETA, climate preconditioning with per-seat and steering-wheel heat presets, recurring climate timers, lock/unlock, flash lights, and close windows.
 - **Interactive vector map** — Car position and heading rendered locally from cached [OpenFreeMap](https://openfreemap.org/) vector tiles (`© OpenMapTiles · Data from OpenStreetMap`) with one-click Google Maps handoff and light flash.
 - **History** — Local SQLite logging of 7-day energy consumption, AC/DC charging sessions with peak power, trips with kWh/100 km, outside temperature and a weather icon, monthly kWh and km totals, and optional electricity cost estimates.
-- **Sensors & health** — Charge limit, amp limit, and charge timer controls; 24h / 7d outside, cabin, and battery temperature chart; doors, windows, hood, tailgate, and charge lid state; tyre pressures, fluid & light checks, 12V battery health, service countdown, odometer, and car software version.
+- **Sensors & health** — Charge limit, amp limit, and charge timer controls; 24h / 7d outside temperature chart and cabin temperature; doors, windows, hood, tailgate, and charge lid state; tyre pressures, fluid & light checks, 12V battery health, service countdown, odometer, and car software version.
 - **Windows notifications** — Per-alert toggles for charge complete, charge stopped, car left unlocked or open, vehicle health warnings, climate ready, and app updates.
 - **Signed auto-updates** — In-app update checks and installation via GitHub Releases from the popup banner, tray menu, and **Settings → About**.
 
@@ -63,6 +63,8 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r sidecar\requirements.txt
 ```
 
+The requirements pin PyInstaller too, which the release build uses from `.venv`.
+
 ### Run & test
 
 ```powershell
@@ -75,6 +77,8 @@ pnpm test
 cargo test --manifest-path src-tauri/Cargo.toml
 .\.venv\Scripts\pytest sidecar
 ```
+
+The Rust tests drive a stand-in sidecar script, so they need `python` on `PATH`. `pnpm coverage` reports the frontend's test coverage.
 
 ### Local release build
 
@@ -93,7 +97,7 @@ pnpm build:demo
 python -m http.server 8766 --directory site
 ```
 
-The `Site` workflow (`.github/workflows/pages.yml`) builds and deploys it to GitHub Pages on every push to `main` that touches the site or the app, and on each release.
+The `Site` workflow (`.github/workflows/pages.yml`) builds and deploys it to GitHub Pages on every push to `main` that touches the site, the app or `CHANGELOG.md`.
 
 ## Disclaimer & License
 

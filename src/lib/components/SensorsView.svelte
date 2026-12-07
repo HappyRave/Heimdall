@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { CommandTracker } from '$lib/command-tracker.svelte';
-  import { ago, grouped, temp } from '$lib/format';
-  import type { CarLocation, Sensors, Side } from '$lib/types';
+  import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
+  import { agoLower, grouped, temp, words } from '#lib/format.ts';
+  import type { CarLocation, Sensors, Side } from '#lib/types.ts';
   import Icon from './Icon.svelte';
   import RangeRow from './RangeRow.svelte';
   import TempChart from './TempChart.svelte';
@@ -35,6 +35,8 @@
   $effect(() => {
     void sensors;
     timerSent = null;
+    ampDraft = null;
+    limitDraft = null;
   });
   const timerChanged = $derived(
     timerDraft !== null && !!saved && (timerDraft.start !== saved.start || timerDraft.stop !== saved.stop || timerDraft.active !== saved.active),
@@ -80,7 +82,7 @@
       <div><span>Average use</span><b>{b.avg_use}<small>kWh/100 km</small></b></div>
       <div><span>Charge limit</span><b>{limit ?? '—'}<small>%</small></b></div>
       <div><span>Plug</span><b>{b.plugged ? 'Connected' : 'Unplugged'}{#if b.plugged && b.type}<small>{b.type}</small>{/if}</b></div>
-      <div><span>Charging</span><b class="cap">{b.charging.replaceAll('_', ' ')}</b></div>
+      <div><span>Charging</span><b class="cap">{words(b.charging)}</b></div>
       {#if b.charging === 'charging'}
         <div><span>Power</span><b>{b.power_kw}<small>kW</small></b></div>
         <div><span>Current · voltage</span><b>{b.amps}<small>A</small> · {b.volts}<small>V</small></b></div>
@@ -90,7 +92,7 @@
 
   <div class="edit">
     {#if limit !== null}
-      <RangeRow label="Charge limit" value={limit} min={40} max={100} step={10} unit="%" disabled={!!tracker.pending.limit} commit={setLimit} />
+      <RangeRow label="Charge limit" value={limit} min={40} max={100} step={10} unit="%" disabled={tracker.busy('limit')} commit={setLimit} />
     {/if}
     {#if c?.amp_limit != null && c.amp_range}
       <RangeRow
@@ -99,7 +101,7 @@
         min={c.amp_range[0]}
         max={c.amp_range[1]}
         unit=" A"
-        disabled={!!tracker.pending.amps}
+        disabled={tracker.busy('amps')}
         commit={setAmps}
       />
     {:else if c?.amp_limit != null}
@@ -109,16 +111,16 @@
       <div class="timer-group">
         <div class="timer">
           <span class="lbl">Charge timer</span>
-          <input class="field" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
+          <input class="field sm" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
           <span class="to">–</span>
-          <input class="field" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
+          <input class="field sm" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
           <Toggle label="Charge timer" on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
         </div>
-        {#if timerChanged || tracker.pending.chargeTimer}
+        {#if timerChanged || tracker.busy('chargeTimer')}
           <div class="save">
             <span>{tracker.label('chargeTimer') ?? 'Unsaved change'}</span>
-            <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={!!tracker.pending.chargeTimer}>Undo</button>
-            <button class="btn gold" onclick={saveTimer} disabled={!!tracker.pending.chargeTimer}>Send to car</button>
+            <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={tracker.busy('chargeTimer')}>Undo</button>
+            <button class="btn gold" onclick={saveTimer} disabled={tracker.busy('chargeTimer')}>Send to car</button>
           </div>
         {/if}
       </div>
@@ -126,9 +128,13 @@
   </div>
 
   <TempChart {temps} {now} current={sensors.temps.outside_c} />
+  <!-- A Polestar 2 doesn't report its battery temperature; models that do get the cell. -->
+  {@const batteryC = sensors.temps.battery_c}
   <div class="kv">
-    <div><span>Cabin</span><b class:na={sensors.temps.cabin_c === null}>{temp(sensors.temps.cabin_c)}</b></div>
-    <div><span>Battery</span><b class:na={sensors.temps.battery_c === null}>{temp(sensors.temps.battery_c)}</b></div>
+    <div class:w={batteryC === null}><span>Cabin</span><b class:na={sensors.temps.cabin_c === null}>{temp(sensors.temps.cabin_c)}</b></div>
+    {#if batteryC !== null}
+      <div><span>Battery</span><b>{temp(batteryC)}</b></div>
+    {/if}
   </div>
 
   {#if sensors.body}
@@ -159,7 +165,7 @@
   {#if location}
     <div class="grp"><Icon name="map" size={13} />Position</div>
     <div class="kv">
-      <div class="w"><span>Coordinates · {ago(location.updated, now).toLowerCase()}</span><b>{location.lat.toFixed(5)}, {location.lon.toFixed(5)}</b></div>
+      <div class="w"><span>Coordinates · {agoLower(location.updated, now)}</span><b>{location.lat.toFixed(5)}, {location.lon.toFixed(5)}</b></div>
     </div>
     <div class="kv tri">
       <div><span>Altitude</span><b>{location.altitude}<small>m</small></b></div>
@@ -187,7 +193,7 @@
       </div>
       {#if h.tyres_kpa}
         {#each Object.entries(h.tyres_kpa) as [pos, kpa]}
-          <div><span class="cap">{pos.replace('_', ' ')} tyre</span><b>{kpa}<small>kPa</small></b></div>
+          <div><span class="cap">{words(pos)} tyre</span><b>{kpa}<small>kPa</small></b></div>
         {/each}
       {/if}
     </div>
@@ -196,7 +202,7 @@
   <div class="grp"><Icon name="wifi" size={13} />Car</div>
   <div class="kv">
     <div><span>Status</span><b>{sensors.status.online === null ? 'Not reported' : sensors.status.online ? 'Online' : 'Offline'}</b></div>
-    <div><span>Usage</span><b class="cap">{sensors.car?.usage?.replaceAll('_', ' ') ?? 'Not reported'}</b></div>
+    <div><span>Usage</span><b class="cap">{sensors.car?.usage ? words(sensors.car.usage) : 'Not reported'}</b></div>
     <div><span>Software</span><b>{sensors.car?.software || 'Not reported'}</b></div>
     <div><span>Model year</span><b>{sensors.car?.year || 'Not reported'}</b></div>
   </div>
@@ -232,11 +238,6 @@
   }
   .timer .lbl {
     flex: 1;
-  }
-  .timer input {
-    height: 28px;
-    padding: 0 8px;
-    font: 400 13px var(--num);
   }
   .save {
     display: flex;

@@ -1,6 +1,6 @@
 import { notepadToc } from './notepad.js';
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = (s) =>
   esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -27,7 +27,7 @@ function render(md) {
       html += `<h3 id="${id}" data-toc="${esc(name)}">${esc(name)}${first ? '<em>Latest</em>' : ''}<time>${esc(date ?? '')}</time></h3>`;
       first = false;
     } else if (line.startsWith('### ')) {
-      html += `<h4 class="${line.slice(4).toLowerCase()}">${esc(line.slice(4))}</h4>`;
+      html += `<h4 class="${esc(line.slice(4).toLowerCase())}">${esc(line.slice(4))}</h4>`;
     } else if (line.startsWith('- ')) {
       html += `${list ? '' : '<ul>'}<li>${inline(line.slice(2))}</li>`;
       list = true;

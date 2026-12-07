@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { api } from '$lib/api';
-  import type { CommandTracker } from '$lib/command-tracker.svelte';
-  import type { CarLocation } from '$lib/types';
+  import { api } from '#lib/api.ts';
+  import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
+  import type { CarLocation } from '#lib/types.ts';
   import Icon from './Icon.svelte';
   import MapCanvas from './MapCanvas.svelte';
 
@@ -15,8 +15,8 @@
     <button class="btn" onclick={() => api.openMaps(location.lat, location.lon).catch((e) => onerror(String(e)))}>
       <Icon name="ext" size={14} />Google Maps
     </button>
-    <button class="btn" disabled={!!tracker.pending.flash} onclick={() => tracker.run('flash', 'flash')}>
-      <Icon name="flash" size={14} />{tracker.pending.flash ? 'Sent' : 'Flash'}
+    <button class="btn" disabled={tracker.busy('flash')} onclick={() => tracker.run('flash', 'flash')}>
+      <Icon name="flash" size={14} />{tracker.busy('flash') ? 'Sent' : 'Flash'}
     </button>
   </div>
   <p class="note">Drag to move, scroll or double-click to zoom.</p>

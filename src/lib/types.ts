@@ -1,9 +1,11 @@
 export type Seats = { fl: number; fr: number; rl: number; rr: number };
 
+export type ChargeState = 'charging' | 'done' | 'scheduled' | 'smart_charging' | 'smart_charging_paused' | 'idle' | 'error' | (string & {});
+
 export type Battery = {
   soc: number;
   range_km: number;
-  charging: string;
+  charging: ChargeState;
   plugged: boolean;
   type: 'AC' | 'DC' | null;
   power_kw: number;
@@ -37,11 +39,15 @@ export type Status = {
   v12_ok: boolean | null;
   outside_c: number | null;
   usage: string | null;
+  /** Seat and wheel heat to show: what the car reports while climate runs, else the preset. */
+  heat: Heat;
 };
 
 export type Heat = Seats & { wheel: number };
 
-export type Notify = {
+export type CommandPhase = 'sending' | 'waiting';
+
+export type Notifications = {
   chargeDone: boolean;
   chargeStopped: boolean;
   leftOpen: boolean;
@@ -72,7 +78,7 @@ export type Settings = {
   transparent: boolean;
   trayIcon: TrayIcon;
   heat: Heat;
-  notify: Notify;
+  notify: Notifications;
   capacityKwh: number;
   pricePerKwh: number | null;
   tripWeather: boolean;
@@ -113,7 +119,6 @@ export type Session = {
 
 export type HistoryReport = {
   since: number | null;
-  temps: [number, number][];
   daily: { day: number; kwh: number }[];
   sessions: Session[];
   trips: Trip[];
@@ -171,6 +176,7 @@ export type Snapshot = {
   signedIn: boolean | null;
   email: string | null;
   live: boolean;
+  commands: Record<string, CommandPhase>;
 };
 
 export type View = 'main' | 'map' | 'history' | 'sensors' | 'settings';

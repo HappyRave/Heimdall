@@ -1,4 +1,4 @@
-/** Every animation's timing, in ms. Values from design round 7. */
+/** Every animation's timing, in ms. */
 export const MOTION = {
   open: 280,
   tab: 220,
@@ -20,9 +20,14 @@ const OPENING_MS = 400;
 /** Windows' "Animation effects" setting, as the browser sees it. */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
+/** Whether Windows' animation effects are off. */
+export function stillMotion(): boolean {
+  return reduce.matches;
+}
+
 /** `d`, or 0 when Windows' animation effects are off. */
 export function ms(d: number): number {
-  return reduce.matches ? 0 : d;
+  return stillMotion() ? 0 : d;
 }
 
 // The same timings for CSS, as `--motion-<name>` on the page, kept in step with the setting.

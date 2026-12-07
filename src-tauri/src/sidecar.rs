@@ -19,6 +19,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const RELEASE_EXE: &str = "polestar-sidecar.exe";
 /// Longest any request may take; signing in and car commands can take tens of seconds.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long the process may outlive its closed output before it is stopped.
+const EXIT_GRACE: Duration = Duration::from_secs(5);
 
 type Reply = Result<Value, String>;
 type OnEvent = Arc<dyn Fn(&str, Value) + Send + Sync>;
@@ -132,8 +134,8 @@ fn terminate_pid(pid: u32) {
 }
 
 impl Process {
-    fn spawn(on_event: OnEvent) -> Result<Arc<Self>, String> {
-        let mut child = launch_command()?
+    fn spawn(mut command: Command, on_event: OnEvent) -> Result<Arc<Self>, String> {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -178,6 +180,14 @@ impl Process {
                 .collect();
             for (_, tx) in waiting {
                 let _ = tx.send(Err("The car service stopped".into()));
+            }
+            // Its answers have ended; one that lingers without them is no use, so it's stopped.
+            if tokio::time::timeout(EXIT_GRACE, child.wait())
+                .await
+                .is_err()
+                && let Err(e) = child.start_kill()
+            {
+                eprintln!("Can't stop the silent car service: {e}");
             }
             let status = child
                 .wait()
@@ -237,6 +247,7 @@ impl Process {
 /// current process.
 pub struct Sidecar {
     process: Mutex<Arc<Process>>,
+    launch: fn() -> Result<Command, String>,
     on_event: OnEvent,
 }
 
@@ -246,10 +257,18 @@ impl Sidecar {
     /// # Errors
     /// Fails when the process can't be started.
     pub fn start(on_event: impl Fn(&str, Value) + Send + Sync + 'static) -> Result<Self, String> {
+        Self::launched_by(launch_command, on_event)
+    }
+
+    fn launched_by(
+        launch: fn() -> Result<Command, String>,
+        on_event: impl Fn(&str, Value) + Send + Sync + 'static,
+    ) -> Result<Self, String> {
         let on_event: OnEvent = Arc::new(on_event);
-        let process = Process::spawn(on_event.clone())?;
+        let process = Process::spawn(launch()?, on_event.clone())?;
         Ok(Self {
             process: Mutex::new(process),
+            launch,
             on_event,
         })
     }
@@ -259,7 +278,7 @@ impl Sidecar {
     /// # Errors
     /// Fails when the new process can't be started.
     pub fn restart(&self) -> Result<(), String> {
-        let fresh = Process::spawn(self.on_event.clone())?;
+        let fresh = Process::spawn((self.launch)()?, self.on_event.clone())?;
         *self.process.lock().expect("process lock") = fresh;
         Ok(())
     }
@@ -329,5 +348,122 @@ mod tests {
         let mut seen = Vec::new();
         each_line(pipe, "test", |l| seen.push(l.to_string())).await;
         assert_eq!(seen, ["caf\u{fffd}", "second", "last without newline"]);
+    }
+
+    /// A stand-in car service that speaks the same JSON lines.
+    const FAKE: &str = r#"
+import json, os, sys, time
+for line in sys.stdin:
+    r = json.loads(line)
+    cmd = r["cmd"]
+    if cmd == "echo":
+        print(json.dumps({"id": r["id"], "ok": True, "data": r["args"]}), flush=True)
+    elif cmd == "fail":
+        print(json.dumps({"id": r["id"], "ok": False, "error": "The car is offline"}), flush=True)
+    elif cmd == "event":
+        print(json.dumps({"event": "battery", "data": {"soc": 41}}), flush=True)
+        print(json.dumps({"id": r["id"], "ok": True, "data": None}), flush=True)
+    elif cmd == "die":
+        sys.exit(3)
+    elif cmd == "linger":
+        os.close(1)
+        time.sleep(120)
+"#;
+
+    fn fake() -> Result<Command, String> {
+        let mut c = Command::new("python");
+        c.args(["-c", FAKE]);
+        Ok(c)
+    }
+
+    type Events = Arc<Mutex<Vec<(String, Value)>>>;
+
+    fn start_fake() -> (Sidecar, Events) {
+        let events: Events = Arc::default();
+        let seen = events.clone();
+        let sidecar = Sidecar::launched_by(fake, move |name, data| {
+            seen.lock().unwrap().push((name.to_string(), data));
+        })
+        .expect("python must be on PATH for the sidecar tests");
+        (sidecar, events)
+    }
+
+    async fn wait_for(events: &Events, name: &str, within: Duration) -> Value {
+        let deadline = tokio::time::Instant::now() + within;
+        loop {
+            if let Some((_, data)) = events.lock().unwrap().iter().find(|(n, _)| n == name) {
+                return data.clone();
+            }
+            assert!(tokio::time::Instant::now() < deadline, "no {name} event");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_get_their_own_answers() {
+        let (sidecar, _) = start_fake();
+        let (a, b) = tokio::join!(
+            sidecar.request("echo", json!({"n": 1})),
+            sidecar.request("echo", json!({"n": 2}))
+        );
+        assert_eq!((a, b), (Ok(json!({"n": 1})), Ok(json!({"n": 2}))));
+        assert_eq!(
+            sidecar.request("fail", json!({})).await,
+            Err("The car is offline".into())
+        );
+        sidecar.kill();
+    }
+
+    #[tokio::test]
+    async fn events_reach_the_app() {
+        let (sidecar, events) = start_fake();
+        sidecar.request("event", json!({})).await.unwrap();
+        assert_eq!(
+            wait_for(&events, "battery", Duration::from_secs(5)).await,
+            json!({"soc": 41})
+        );
+        sidecar.kill();
+    }
+
+    #[tokio::test]
+    async fn a_crash_fails_the_waiting_request_and_can_be_restarted() {
+        let (sidecar, events) = start_fake();
+        assert_eq!(
+            sidecar.request("die", json!({})).await,
+            Err("The car service stopped".into())
+        );
+        let exited = wait_for(&events, "sidecar_exited", Duration::from_secs(5)).await;
+        assert!(exited["status"].as_str().unwrap().contains('3'), "{exited}");
+        sidecar.restart().unwrap();
+        assert_eq!(sidecar.request("echo", json!(7)).await, Ok(json!(7)));
+        sidecar.kill();
+    }
+
+    #[tokio::test]
+    async fn a_service_that_goes_silent_but_lingers_is_stopped() {
+        let (sidecar, events) = start_fake();
+        assert!(sidecar.request("linger", json!({})).await.is_err());
+        wait_for(
+            &events,
+            "sidecar_exited",
+            EXIT_GRACE + Duration::from_secs(5),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_deliberate_kill_is_not_reported_as_a_crash() {
+        let (sidecar, events) = start_fake();
+        sidecar.request("echo", json!({})).await.unwrap();
+        sidecar.kill();
+        assert!(sidecar.request("echo", json!({})).await.is_err());
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|(n, _)| n != "sidecar_exited")
+        );
     }
 }

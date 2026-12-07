@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { LOW_SOC } from '$lib/format';
-  import { fitBar } from '$lib/lightbar';
-  import { MOTION, justOpened, ms, popup } from '$lib/motion.svelte';
+  import { LOW_SOC } from '#lib/format.ts';
+  import { fitBar } from '#lib/lightbar.ts';
+  import { MOTION, justOpened, popup, stillMotion } from '#lib/motion.svelte.ts';
 
   let { soc, target, charging }: { soc: number; target: number | null; charging: boolean } = $props();
 
@@ -17,7 +17,7 @@
   // As the popup opens, the lit segments wake up left to right.
   $effect(() => {
     void popup.openedAt;
-    if (!justOpened() || ms(1) === 0) return;
+    if (!justOpened() || stillMotion()) return;
     bar.querySelectorAll('i.on').forEach((seg, k) =>
       seg.animate([{ opacity: 0.12 }, { opacity: 1 }], {
         duration: MOTION.segment,
@@ -67,11 +67,11 @@
   }
   .low i.on {
     background: var(--red);
-    box-shadow: 0 0 9px rgba(255, 79, 69, 0.6);
+    box-shadow: 0 0 9px color-mix(in srgb, var(--red) 60%, transparent);
   }
   .chg i.on {
     background: var(--segchg);
-    box-shadow: 0 0 7px rgba(214, 161, 75, 0.5);
+    box-shadow: 0 0 7px color-mix(in srgb, var(--gold) 50%, transparent);
   }
   i.sw {
     animation: sweep var(--motion-sweep) infinite;
@@ -80,15 +80,15 @@
   @keyframes sweep {
     0%,
     100% {
-      background: rgba(214, 161, 75, 0.14);
+      background: var(--gold-soft);
       box-shadow: none;
     }
     20% {
       background: var(--gold);
-      box-shadow: 0 0 9px rgba(214, 161, 75, 0.8);
+      box-shadow: 0 0 9px color-mix(in srgb, var(--gold) 80%, transparent);
     }
     45% {
-      background: rgba(214, 161, 75, 0.14);
+      background: var(--gold-soft);
     }
   }
   .tg {

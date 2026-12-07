@@ -5,7 +5,7 @@ import logging
 import keyring
 from polestar_api.auth import TokenData
 
-from .credentials import SERVICE
+from .credentials import SERVICE, forget
 
 log = logging.getLogger(__name__)
 
@@ -35,5 +35,4 @@ class KeyringTokenStore:
             log.exception("Can't save the login token")
 
     def clear(self) -> None:
-        if keyring.get_password(SERVICE, ACCOUNT) is not None:
-            keyring.delete_password(SERVICE, ACCOUNT)
+        forget(ACCOUNT)

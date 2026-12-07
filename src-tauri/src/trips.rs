@@ -21,7 +21,7 @@ pub struct Trip {
     pub weather: Option<Weather>,
 }
 
-fn round1(x: f64) -> f64 {
+pub fn round1(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
 }
 

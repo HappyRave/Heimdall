@@ -1,6 +1,6 @@
 import { PbfWriter } from 'pbf';
-import { describe, expect, it } from 'vitest';
-import { layerFor, shortName, sortTile, toLatLon } from './tiles';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchTile, layerFor, shortName, sortTile, toLatLon } from './tiles.ts';
 
 // Matches the tests in src-tauri/src/map_data.rs.
 describe('demo map tiles', () => {
@@ -56,5 +56,31 @@ describe('demo map tiles', () => {
     expect(map.building[0][0]).toHaveLength(4);
     expect(map.building[0][0][3]).toEqual(map.building[0][0][0]);
     expect(map.minor).toEqual([]);
+  });
+
+  describe('fetchTile', () => {
+    const reply = (status: number, body: unknown) =>
+      new Response(body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body), { status });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('asks again for the tile address after failing to get it', async () => {
+      const fetch = vi.fn().mockResolvedValueOnce(reply(503, null)).mockResolvedValueOnce(reply(200, { tiles: [] }));
+      vi.stubGlobal('fetch', fetch);
+      await expect(fetchTile(1, 1, 1)).rejects.toBe("Can't reach the map service: 503");
+      await expect(fetchTile(1, 1, 1)).rejects.toBe('Map service sent no tile address');
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the tile address once, then fetches tiles from it', async () => {
+      const fetch = vi.fn(async (url: string) =>
+        url.endsWith('/planet') ? reply(200, { tiles: ['https://t/{z}/{x}/{y}.pbf'] }) : url === 'https://t/1/1/0.pbf' ? reply(404, null) : reply(200, tile()),
+      );
+      vi.stubGlobal('fetch', fetch);
+      expect((await fetchTile(1, 1, 1)).major).toHaveLength(1);
+      await expect(fetchTile(1, 1, 0)).rejects.toBe("Can't fetch the map: 404");
+      expect(fetch.mock.calls.map(([u]) => u)).toEqual(['https://tiles.openfreemap.org/planet', 'https://t/1/1/1.pbf', 'https://t/1/1/0.pbf']);
+    });
   });
 });

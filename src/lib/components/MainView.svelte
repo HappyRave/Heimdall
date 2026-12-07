@@ -2,10 +2,10 @@
   import { cubicOut } from 'svelte/easing';
   import { Tween } from 'svelte/motion';
   import { fly } from 'svelte/transition';
-  import type { CommandTracker } from '$lib/command-tracker.svelte';
-  import { MOTION, justOpened, ms } from '$lib/motion.svelte';
-  import { alerts, chargeLine, openWindows, windowsLine } from '$lib/format';
-  import type { CarLocation, Heat, Settings, Status } from '$lib/types';
+  import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
+  import { MOTION, justOpened, ms } from '#lib/motion.svelte.ts';
+  import { alerts, chargeLine, openWindows, windowsLine } from '#lib/format.ts';
+  import type { CarLocation, Heat, Settings, Status } from '#lib/types.ts';
   import ClimateTile from './ClimateTile.svelte';
   import Footer from './Footer.svelte';
   import Icon from './Icon.svelte';
@@ -26,7 +26,7 @@
     tracker: CommandTracker;
     location: CarLocation | null | undefined;
     now: number;
-    onsettings: (s: Settings) => void;
+    onsettings: (s: Settings) => Promise<boolean>;
     onmap: () => void;
   } = $props();
 
@@ -77,7 +77,7 @@
 {/if}
 
 {#if lines.length}
-  <div class="warn"><Icon name="warn" /><span>{lines.join(' · ')}</span></div>
+  <div class="banner warn"><Icon name="warn" /><span>{lines.join(' · ')}</span></div>
 {/if}
 
 {#if confirmUnlock}
@@ -94,6 +94,7 @@
     <ClimateTile
       {tracker}
       climate={status.climate}
+      shown={status.heat}
       preset={settings.heat}
       rearOpen={settings.rearSeatsOpen}
       onstart={startClimate}
@@ -104,21 +105,21 @@
     <button
       class="tile"
       class:alert={status.locked === false}
-      disabled={!!tracker.pending.lock || status.locked === null}
+      disabled={tracker.busy('lock') || status.locked === null}
       onclick={() => (status.locked ? (confirmUnlock = true) : tracker.run('lock', 'lock'))}
     >
       <Icon name={status.locked === false ? 'unlock' : 'lock'} size={18} />
       {#key lockLine}<b in:fly={swap()}>{lockLine}</b>{/key}
       {#key lockHint}<span in:fly={swap()}>{lockHint}</span>{/key}
     </button>
-    <button class="tile" disabled={!!tracker.pending.flash} onclick={() => tracker.run('flash', 'flash')}>
+    <button class="tile" disabled={tracker.busy('flash')} onclick={() => tracker.run('flash', 'flash')}>
       <Icon name="flash" size={18} /><b>Flash</b>
-      <span>{tracker.pending.flash ? 'Sent' : 'Find the car'}</span>
+      <span>{tracker.busy('flash') ? 'Sent' : 'Find the car'}</span>
     </button>
     <button
       class="tile"
       class:alert={windowsOpen}
-      disabled={!!tracker.pending.windows}
+      disabled={tracker.busy('windows')}
       onclick={() => tracker.run('windows', 'close_windows')}
     >
       <Icon name="win" size={18} /><b>Windows</b>
@@ -197,8 +198,8 @@
     font-size: 11px;
   }
   .tile.alert {
-    border-color: rgba(255, 79, 69, 0.45);
-    background: rgba(255, 79, 69, 0.08);
+    border-color: var(--red-line);
+    background: var(--red-wash);
     color: var(--redt);
   }
   .tile.alert b {
@@ -206,10 +207,10 @@
   }
   .sheet {
     margin-top: 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     padding: 10px;
-    background: rgba(255, 79, 69, 0.07);
-    border: 1px solid rgba(255, 79, 69, 0.35);
+    background: var(--red-wash);
+    border: 1px solid var(--red-line);
   }
   .sheet b {
     display: block;

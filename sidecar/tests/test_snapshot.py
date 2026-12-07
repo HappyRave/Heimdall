@@ -3,7 +3,18 @@ from polestar_api.models.battery import ChargingStatus, ChargingType
 from polestar_api.models.charging import TargetSocResponse
 from polestar_api.models.climate import ClimatizationInfo, ClimatizationRunningStatus
 from polestar_api.models.climatization import HeatingIntensity
-from polestar_api.models.exterior import DoorStatus, DoorsStatus, HoodStatus, OpenStatus, WindowStatus, WindowsStatus
+from polestar_api.models.exterior import (
+    DoorStatus,
+    DoorsStatus,
+    HoodStatus,
+    LockStatus,
+    OpenStatus,
+    SunroofStatus,
+    TailgateStatus,
+    TankLidStatus,
+    WindowStatus,
+    WindowsStatus,
+)
 from polestar_api.models.health import ExteriorLightWarning, LowVoltageBatteryWarning, ServiceWarning, TyrePressureWarning, WasherFluidLevelWarning
 from polestar_api.models.odometer import OdometerStatus
 from polestar_api.models.weather import WeatherReport
@@ -72,6 +83,35 @@ def test_openings_lists_open_and_ajar_parts():
         hood=HoodStatus(status=DoorStatus(open_status=OpenStatus.OPEN)),
     )
     assert snapshot.openings(e) == ["Front left door", "Rear left window", "Hood"]
+    e = fakes.exterior(
+        tailgate=TailgateStatus(status=DoorStatus(open_status=OpenStatus.AJAR)),
+        sunroof=SunroofStatus(open_status=OpenStatus.OPEN),
+        tank_lid=TankLidStatus(open_status=OpenStatus.OPEN),
+    )
+    assert snapshot.openings(e) == ["Tailgate", "Sunroof", "Charge port lid"]
+
+
+def test_body_tells_unreported_parts_from_closed_ones():
+    e = fakes.exterior(
+        doors=DoorsStatus(front_left=DoorStatus(open_status=OpenStatus.CLOSED)),
+        hood=HoodStatus(status=DoorStatus(lock_status=LockStatus.LOCKED)),
+        tailgate=TailgateStatus(status=DoorStatus(open_status=OpenStatus.CLOSED, lock_status=LockStatus.LOCKED)),
+        tank_lid=TankLidStatus(open_status=OpenStatus.OPEN),
+    )
+    b = snapshot.body(e)
+    assert b["doors"] == {"front_left": False, "front_right": None, "rear_left": None, "rear_right": None}
+    assert b["hood"] is None
+    assert b["tailgate"] == {"open": False, "locked": True}
+    assert (b["sunroof"], b["charge_lid"]) == (None, True)
+
+
+def test_parts_the_car_did_not_answer_are_missing():
+    assert snapshot.body(None) is None
+    assert snapshot.health(None) is None
+    assert snapshot.climate(None) is None
+    assert snapshot.location(None) is None
+    assert snapshot.v12_ok(None) is None
+    assert snapshot.warnings(None) == []
 
 
 def test_openings_empty_when_closed_or_unknown():

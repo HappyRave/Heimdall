@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.ts';
 
   let email = $state('');
   let password = $state('');
@@ -25,7 +25,7 @@
   <h1>Sign in with Polestar ID</h1>
   <label>Email<input class="field" type="email" autocomplete="username" required bind:value={email} disabled={busy} /></label>
   <label>Password<input class="field" type="password" autocomplete="current-password" required bind:value={password} disabled={busy} /></label>
-  {#if error}<div class="warn">{error}</div>{/if}
+  {#if error}<div class="banner warn" role="alert">{error}</div>{/if}
   <button class="btn gold" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
   <p class="note">Kept in Windows Credential Manager, never in a file.</p>
 </form>

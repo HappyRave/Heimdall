@@ -139,12 +139,12 @@ fn sample(
     arc: [u8; 4],
     palette: &Palette,
 ) -> Option<[u8; 4]> {
-    if style == TrayIcon::Polestar {
-        return (in_polygon(x, y, &POLESTAR_TR) || in_polygon(x, y, &POLESTAR_BL))
-            .then_some(palette.normal);
-    }
     let (dx, dy) = (x - CENTER, y - CENTER);
     match style {
+        TrayIcon::Polestar => {
+            return (in_polygon(x, y, &POLESTAR_TR) || in_polygon(x, y, &POLESTAR_BL))
+                .then_some(palette.normal);
+        }
         TrayIcon::Ring => {
             if state == RingState::Charging && in_polygon(x, y, &BOLT) {
                 return Some(palette.charging);
@@ -166,7 +166,6 @@ fn sample(
                 });
             }
         }
-        TrayIcon::Polestar => unreachable!(),
     }
     if ((dx * dx + dy * dy).sqrt() - RADIUS).abs() > HALF_STROKE {
         return None;
@@ -214,14 +213,27 @@ mod tests {
     #[test]
     fn buffer_has_one_rgba_pixel_per_point() {
         assert_eq!(
-            render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR).len(),
+            render(
+                SIZE,
+                Some(50),
+                RingState::Normal,
+                TrayIcon::Ring,
+                &DARK_TASKBAR
+            )
+            .len(),
             (SIZE * SIZE * 4) as usize
         );
     }
 
     #[test]
     fn arc_fills_clockwise_from_the_top() {
-        let buf = render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR);
+        let buf = render(
+            SIZE,
+            Some(50),
+            RingState::Normal,
+            TrayIcon::Ring,
+            &DARK_TASKBAR,
+        );
         assert_eq!(
             at(&buf, 8.4, 2.0),
             DARK_TASKBAR.normal,
@@ -253,7 +265,13 @@ mod tests {
 
     #[test]
     fn centre_is_empty_unless_charging() {
-        let idle = render(SIZE, Some(50), RingState::Normal, TrayIcon::Ring, &DARK_TASKBAR);
+        let idle = render(
+            SIZE,
+            Some(50),
+            RingState::Normal,
+            TrayIcon::Ring,
+            &DARK_TASKBAR,
+        );
         assert_eq!(at(&idle, 8.0, 8.0)[3], 0);
         let charging = render(
             SIZE,
@@ -268,13 +286,25 @@ mod tests {
 
     #[test]
     fn low_battery_uses_the_low_colour() {
-        let buf = render(SIZE, Some(10), RingState::Low, TrayIcon::Ring, &DARK_TASKBAR);
+        let buf = render(
+            SIZE,
+            Some(10),
+            RingState::Low,
+            TrayIcon::Ring,
+            &DARK_TASKBAR,
+        );
         assert_eq!(at(&buf, 8.4, 2.0), DARK_TASKBAR.low);
     }
 
     #[test]
     fn offline_ring_is_dashed() {
-        let buf = render(SIZE, None, RingState::Offline, TrayIcon::Ring, &DARK_TASKBAR);
+        let buf = render(
+            SIZE,
+            None,
+            RingState::Offline,
+            TrayIcon::Ring,
+            &DARK_TASKBAR,
+        );
         let ring: Vec<[u8; 4]> = (0..64)
             .map(|i| {
                 let a = i as f32 / 64.0 * TAU;

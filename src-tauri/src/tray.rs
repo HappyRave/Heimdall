@@ -1,16 +1,17 @@
 use crate::{
     alerts::Alert,
     app_state::AppState,
-    car_sync::{self, climate_running},
+    car_sync,
     popup_position::{Area, fit_height, place, place_fallback},
     ring_icon::{self, DARK_TASKBAR, LIGHT_TASKBAR},
     settings::{Theme, TrayIcon},
+    status::climate_running,
     tray_menu::TrayMenu,
     tray_summary::{TraySummary, summarize},
-    updater::{self, UpdateState, Updater},
+    updater,
     window_bounds::set_bounds,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     sync::atomic::Ordering,
     time::{Duration, Instant},
@@ -47,7 +48,7 @@ pub struct TrayLook {
 pub fn update(app: &AppHandle) {
     let st = app.state::<AppState>();
     let (name, icon) = {
-        let s = st.settings.lock().expect("settings lock");
+        let s = st.settings();
         (s.car_name.clone(), s.tray_icon)
     };
     let look = {
@@ -85,11 +86,13 @@ pub fn update(app: &AppHandle) {
         eprintln!("Tray icon missing");
         return;
     };
-    if let Err(e) = tray.set_icon(Some(Image::new_owned(rgba, ICON_PX, ICON_PX))) {
-        eprintln!("Can't set tray icon: {e}");
-    }
-    if let Err(e) = tray.set_tooltip(Some(look.summary.tooltip)) {
-        eprintln!("Can't set tray tooltip: {e}");
+    let drawn = tray
+        .set_icon(Some(Image::new_owned(rgba, ICON_PX, ICON_PX)))
+        .and_then(|()| tray.set_tooltip(Some(&look.summary.tooltip)));
+    if let Err(e) = drawn {
+        eprintln!("Can't update the tray icon: {e}");
+        // Forget the look, so the next update tries again.
+        *st.tray_look.lock().expect("tray_look lock") = None;
     }
 }
 
@@ -201,21 +204,18 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
 }
 
 /// Sends a quick action from the tray menu; failures become a notification, since the popup may be closed.
-fn quick_action(app: &AppHandle, label: &'static str, cmd: &'static str, args: Value) {
+fn quick_action(app: &AppHandle, label: &'static str, group: &'static str, cmd: &'static str) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match app.state::<AppState>().sidecar.request(cmd, args).await {
-            Ok(_) => car_sync::follow_up(app),
-            Err(e) => {
-                car_sync::report(&app, &format!("{label} failed: {e}"));
-                car_sync::notify(
-                    &app,
-                    &Alert {
-                        title: format!("{label} failed"),
-                        body: e,
-                    },
-                );
-            }
+        if let Err(e) = car_sync::run_command(&app, group, cmd, json!({})).await {
+            car_sync::report(&app, &format!("{label} failed: {e}"));
+            car_sync::notify(
+                &app,
+                &Alert {
+                    title: format!("{label} failed"),
+                    body: e,
+                },
+            );
         }
     });
 }
@@ -226,19 +226,13 @@ fn on_menu(app: &AppHandle, id: &str) {
         "climate" => {
             let running = st.session().status.as_ref().is_some_and(climate_running);
             if running {
-                quick_action(app, "Stop climate", "climate_stop", json!({}));
+                quick_action(app, "Stop climate", "climate", "climate_stop");
             } else {
-                let args = st
-                    .settings
-                    .lock()
-                    .expect("settings lock")
-                    .heat
-                    .climate_args();
-                quick_action(app, "Start climate", "climate_start", args);
+                quick_action(app, "Start climate", "climate", "climate_start");
             }
         }
-        "lock" => quick_action(app, "Lock", "lock", json!({})),
-        "flash" => quick_action(app, "Flash", "flash", json!({})),
+        "lock" => quick_action(app, "Lock", "lock", "lock"),
+        "flash" => quick_action(app, "Flash", "flash", "flash"),
         "refresh" => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { car_sync::refresh_logged(&app).await });
@@ -246,51 +240,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         "open" => show_popup(app),
         "update" => {
             let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                if app.state::<Updater>().has_pending().await {
-                    if let Err(e) = updater::install(&app).await {
-                        car_sync::notify(
-                            &app,
-                            &Alert {
-                                title: "Update failed".into(),
-                                body: e,
-                            },
-                        );
-                    }
-                } else {
-                    match updater::check(&app, true).await {
-                        UpdateState::Available { version, .. } => {
-                            car_sync::notify(
-                                &app,
-                                &Alert {
-                                    title: format!("Heimdall v{version} is available"),
-                                    body: "Open Heimdall or right-click the tray icon to install."
-                                        .into(),
-                                },
-                            );
-                        }
-                        UpdateState::UpToDate { .. } => {
-                            car_sync::notify(
-                                &app,
-                                &Alert {
-                                    title: "Heimdall is up to date".into(),
-                                    body: format!("You're on v{}.", env!("CARGO_PKG_VERSION")),
-                                },
-                            );
-                        }
-                        UpdateState::Error { message } => {
-                            car_sync::notify(
-                                &app,
-                                &Alert {
-                                    title: "Update check failed".into(),
-                                    body: message,
-                                },
-                            );
-                        }
-                        _ => {}
-                    }
-                }
-            });
+            tauri::async_runtime::spawn(async move { updater::from_tray(&app).await });
         }
         "quit" => {
             st.sidecar.kill();
@@ -351,8 +301,10 @@ pub fn show_popup(app: &AppHandle) {
     };
     let st = app.state::<AppState>();
     st.show_on_start.store(false, Ordering::Release);
-    if window.is_visible().unwrap_or(false) {
-        let _ = window.set_focus();
+    if is_visible(&window) {
+        if let Err(e) = window.set_focus() {
+            eprintln!("Can't focus the popup: {e}");
+        }
         return;
     }
     place_popup(app, &window);
@@ -363,16 +315,18 @@ pub fn show_popup(app: &AppHandle) {
     if let Err(e) = app.emit("opened", ()) {
         eprintln!("Can't tell the popup it opened: {e}");
     }
-    let auto = st
-        .settings
-        .lock()
-        .expect("settings lock")
-        .refresh_minutes
-        .is_some();
+    let auto = st.settings().refresh_minutes.is_some();
     if auto && st.signed_in() {
         let app = app.clone();
-        tauri::async_runtime::spawn(async move { car_sync::refresh_logged(&app).await });
+        tauri::async_runtime::spawn(async move { car_sync::refresh_if_stale(&app).await });
     }
+}
+
+fn is_visible(window: &WebviewWindow) -> bool {
+    window.is_visible().unwrap_or_else(|e| {
+        eprintln!("Can't tell if the popup is visible: {e}");
+        false
+    })
 }
 
 pub fn toggle_popup(app: &AppHandle) {
@@ -380,7 +334,7 @@ pub fn toggle_popup(app: &AppHandle) {
         eprintln!("Popup window missing");
         return;
     };
-    if window.is_visible().unwrap_or(false) {
+    if is_visible(&window) {
         hide_popup(app, &window);
         return;
     }
@@ -400,7 +354,7 @@ pub fn toggle_popup(app: &AppHandle) {
 /// the frame shown when the window comes back is blank instead of the old page.
 pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
     // Hiding also takes the focus away, which asks to hide a second time.
-    if !window.is_visible().unwrap_or(false) {
+    if !is_visible(window) {
         return;
     }
     if let Err(e) = window.hide() {

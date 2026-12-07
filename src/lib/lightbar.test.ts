@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitBar } from './lightbar';
+import { fitBar } from './lightbar.ts';
 
 describe('fitBar', () => {
   it('fits 50 whole-pixel segments in the popup at 100 %', () => {

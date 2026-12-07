@@ -1,6 +1,6 @@
 import { VectorTile, type VectorTileFeature, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import type { MapData, MapPoint, MapShape } from '$lib/types';
+import type { MapData, MapPoint, MapShape } from '#lib/types.ts';
 
 // Mirrors src-tauri/src/map_data.rs and map_source.rs, for the demo build only.
 const TILEJSON = 'https://tiles.openfreemap.org/planet';

@@ -1,5 +1,8 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
+import adapter from "@sveltejs/adapter-static";
+import { svelteTesting } from "@testing-library/svelte/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
@@ -9,7 +12,7 @@ const demoFile = (name) => decodeURIComponent(new URL(`./src/lib/demo/${name}`, 
 
 // `--mode demo` builds the popup for the project site: the Tauri backend is swapped for a pretend car.
 /** @type {import("vite").Plugin} */
-const demo = {
+const demoBackend = {
   name: "heimdall-demo",
   enforce: "pre",
   async resolveId(source, importer, options) {
@@ -20,29 +23,31 @@ const demo = {
   },
 };
 
-// https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
-  plugins: [mode === "demo" && demo, sveltekit()],
-
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent Vite from obscuring rust errors
-  clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
-  server: {
-    port: 1420,
-    strictPort: true,
-    host: host || "127.0.0.1",
-    hmr: host
-      ? {
-          protocol: "ws",
-          host,
-          port: 1421,
-        }
-      : undefined,
-    watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+export default defineConfig(({ mode }) => {
+  const demo = mode === "demo";
+  const out = demo ? "site/demo" : "build";
+  return {
+    plugins: [
+      demo && demoBackend,
+      sveltekit({
+        preprocess: vitePreprocess(),
+        // Tauri has no server: the app is a SPA, the site's demo is prerendered.
+        adapter: adapter({ pages: out, assets: out, fallback: demo ? undefined : "index.html" }),
+      }),
+      svelteTesting(),
+    ],
+    test: {
+      // Component tests opt into a DOM with `// @vitest-environment jsdom`.
+      setupFiles: ["./src/test-setup.ts"],
+      coverage: { include: ["src/**/*.{ts,svelte}"], exclude: ["src/**/*.test.ts"] },
     },
-  },
-}));
+    clearScreen: false,
+    server: {
+      port: 1420,
+      strictPort: true,
+      host: host || "127.0.0.1",
+      hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
+      watch: { ignored: ["**/src-tauri/**"] },
+    },
+  };
+});

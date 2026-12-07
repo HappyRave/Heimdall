@@ -21,21 +21,10 @@ try {
   }
   Write-Host "Building Heimdall v$pkgVersion..."
 
-  $venvPy = Join-Path $root ".venv\Scripts\python.exe"
-  $venvPyInstaller = Join-Path $root ".venv\Scripts\pyinstaller.exe"
-  if (Test-Path $venvPy) {
-    $python = $venvPy
-    $pyinstaller = $venvPyInstaller
-  } else {
-    $python = (Get-Command python).Source
-    $pyinstaller = (Get-Command pyinstaller -ErrorAction SilentlyContinue).Source
-  }
-
-  if (-not $pyinstaller -or -not (Test-Path $pyinstaller)) {
-    Write-Host "Installing PyInstaller..."
-    & $python -m pip install pyinstaller
-    if ($LASTEXITCODE -ne 0) { throw "pip install pyinstaller failed" }
-    $pyinstaller = if (Test-Path $venvPyInstaller) { $venvPyInstaller } else { (Get-Command pyinstaller).Source }
+  # PyInstaller is pinned in sidecar/requirements.txt, installed into the project's .venv.
+  $pyinstaller = Join-Path $root ".venv\Scripts\pyinstaller.exe"
+  if (-not (Test-Path $pyinstaller)) {
+    throw "Missing $pyinstaller (run: .\.venv\Scripts\pip install -r sidecar\requirements.txt)"
   }
 
   if (Test-Path "sidecar/build") { Remove-Item -Recurse -Force "sidecar/build" }

@@ -1,13 +1,14 @@
+use crate::http;
 use serde::Serialize;
 use serde_json::Value;
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 const URL: &str = "https://api.open-meteo.com/v1/forecast";
-const USER_AGENT: &str = concat!(
-    "Heimdall/",
-    env!("CARGO_PKG_VERSION"),
-    " (Windows tray app)"
-);
+const RETRY_AFTER: Duration = Duration::from_secs(15 * 60);
 const TIMEOUT: Duration = Duration::from_secs(8);
 /// The furthest back Open-Meteo's forecast service keeps hourly weather.
 pub const PAST_DAYS: i64 = 92;
@@ -67,41 +68,63 @@ pub fn parse(v: &Value) -> Result<Vec<(i64, Weather)>, String> {
         .collect())
 }
 
+/// Whether `cell` may be fetched now, remembering the try: once per `RETRY_AFTER`, so hours the
+/// service lacks, or a dead network, don't cost a fetch on every History open.
+fn may_fetch(tried: &mut HashMap<Cell, Instant>, cell: Cell, now: Instant) -> bool {
+    if tried
+        .get(&cell)
+        .is_some_and(|&t| now.duration_since(t) < RETRY_AFTER)
+    {
+        return false;
+    }
+    tried.insert(cell, now);
+    true
+}
+
 /// Fetches hourly weather from Open-Meteo, which needs no account or key.
 pub struct WeatherSource {
     client: reqwest::Client,
+    url: String,
+    tried: Mutex<HashMap<Cell, Instant>>,
 }
 
 impl WeatherSource {
-    /// # Errors
-    /// Fails when the HTTP client can't be set up.
-    pub fn new() -> Result<Self, String> {
-        let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(TIMEOUT)
-            .build()
-            .map_err(|e| e.to_string())?;
-        Ok(Self { client })
+    pub fn new(client: reqwest::Client) -> Self {
+        Self::from(client, URL.into())
     }
 
-    /// Hourly weather at `cell` for the last `past_days` days and today.
+    fn from(client: reqwest::Client, url: String) -> Self {
+        Self {
+            client,
+            url,
+            tried: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Hourly weather at `cell` for the last `past_days` days and today; nothing when the cell
+    /// was tried moments ago.
     ///
     /// # Errors
     /// Fails when the service can't be reached or answers something unreadable.
     pub async fn hourly(&self, cell: Cell, past_days: i64) -> Result<Vec<(i64, Weather)>, String> {
+        let allowed = may_fetch(
+            &mut self.tried.lock().expect("weather tries lock"),
+            cell,
+            Instant::now(),
+        );
+        if !allowed {
+            return Ok(Vec::new());
+        }
         let url = format!(
-            "{URL}?latitude={:.1}&longitude={:.1}&hourly=weather_code,is_day&past_days={}\
+            "{}?latitude={:.1}&longitude={:.1}&hourly=weather_code,is_day&past_days={}\
              &forecast_days=1&timeformat=unixtime&timezone=GMT",
+            self.url,
             f64::from(cell.lat10) / 10.0,
             f64::from(cell.lon10) / 10.0,
             past_days.clamp(1, PAST_DAYS),
         );
-        let answer: Value = self
-            .client
-            .get(url)
-            .send()
+        let answer: Value = http::get(&self.client, &url, TIMEOUT)
             .await
-            .and_then(reqwest::Response::error_for_status)
             .map_err(|e| format!("Can't reach the weather service: {e}"))?
             .json()
             .await
@@ -114,6 +137,17 @@ impl WeatherSource {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_cell_is_fetched_at_most_once_per_retry_window() {
+        let mut tried = HashMap::new();
+        let cell = Cell { lat10: 1, lon10: 2 };
+        let t0 = Instant::now();
+        assert!(may_fetch(&mut tried, cell, t0));
+        assert!(!may_fetch(&mut tried, cell, t0 + RETRY_AFTER / 2));
+        assert!(may_fetch(&mut tried, Cell { lat10: 3, lon10: 4 }, t0));
+        assert!(may_fetch(&mut tried, cell, t0 + RETRY_AFTER));
+    }
 
     #[test]
     fn cell_rounds_to_a_tenth_of_a_degree() {
@@ -166,5 +200,61 @@ mod tests {
         assert!(parse(&json!({"error": true})).is_err());
         let uneven = json!({"hourly": {"time": [3600], "weather_code": [], "is_day": [1]}});
         assert!(parse(&uneven).is_err());
+    }
+
+    async fn service(status: u16) -> (crate::http::test_server::Server, WeatherSource) {
+        let server = crate::http::test_server::start(move |_| {
+            let body = json!({"hourly": {"time": [3600], "weather_code": [61], "is_day": [1]}});
+            (status, body.to_string().into_bytes())
+        })
+        .await;
+        let source = WeatherSource::from(
+            crate::http::client().unwrap(),
+            format!("{}/forecast", server.base),
+        );
+        (server, source)
+    }
+
+    #[tokio::test]
+    async fn hourly_sends_only_the_rounded_spot_and_clamps_the_days() {
+        let (server, source) = service(200).await;
+        let got = source
+            .hourly(
+                Cell {
+                    lat10: 508,
+                    lon10: 44,
+                },
+                500,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            got,
+            [(
+                3600,
+                Weather {
+                    code: 61,
+                    day: true
+                }
+            )]
+        );
+        let asked = &server.hits()[0];
+        assert!(
+            asked.starts_with("/forecast?latitude=50.8&longitude=4.4&"),
+            "{asked}"
+        );
+        assert!(
+            asked.contains(&format!("past_days={PAST_DAYS}&")),
+            "{asked}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cell_tried_moments_ago_is_not_fetched_again() {
+        let (server, source) = service(500).await;
+        let cell = Cell { lat10: 1, lon10: 2 };
+        assert!(source.hourly(cell, 1).await.is_err());
+        assert_eq!(source.hourly(cell, 1).await, Ok(Vec::new()));
+        assert_eq!(server.hits().len(), 1);
     }
 }

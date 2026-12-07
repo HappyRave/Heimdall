@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
 
 jobs:
   release:
@@ -39,6 +38,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.14'
+          cache: pip
+          cache-dependency-path: sidecar/requirements.txt
 
       - name: Verify versions match
         shell: pwsh
@@ -51,7 +52,7 @@ jobs:
           if ($pkg -ne $tauri -or $pkg -ne $cargo) {
             throw "Version mismatch: package.json=$pkg, tauri.conf.json=$tauri, Cargo.toml=$cargo"
           }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$pkg") {
+          if ($env:GITHUB_REF_NAME -ne "v$pkg") {
             throw "Tag $($env:GITHUB_REF_NAME) does not match v$pkg"
           }
 
@@ -59,7 +60,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Python dependencies
-        run: python -m pip install -r sidecar/requirements.txt pyinstaller
+        run: python -m pip install -r sidecar/requirements.txt
 
       - name: Frontend typecheck
         run: pnpm check

@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { climateLine } from '$lib/format';
-  import { shownHeat } from '$lib/heat';
-  import { MOTION, ms } from '$lib/motion.svelte';
+  import { climateLine } from '#lib/format.ts';
+  import { MOTION, ms } from '#lib/motion.svelte.ts';
   import { slide } from 'svelte/transition';
-  import type { Climate, Heat } from '$lib/types';
-  import type { CommandTracker } from '$lib/command-tracker.svelte';
+  import type { Climate, Heat } from '#lib/types.ts';
+  import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
   import HeatChip from './HeatChip.svelte';
   import Icon from './Icon.svelte';
   import TimerRow from './TimerRow.svelte';
@@ -12,6 +11,7 @@
   let {
     tracker,
     climate,
+    shown,
     preset,
     rearOpen,
     onstart,
@@ -21,6 +21,9 @@
   }: {
     tracker: CommandTracker;
     climate: Climate | null;
+    /** The heat levels the chips show. */
+    shown: Heat;
+    /** The levels the next start uses, which the chips change. */
     preset: Heat;
     rearOpen: boolean;
     onstart: () => void;
@@ -31,7 +34,6 @@
 
   const busy = $derived(tracker.label('climate'));
   const active = $derived(!!climate && (climate.running || climate.starting));
-  const shown = $derived(shownHeat(climate, preset));
   const cycle = (key: keyof Heat) => onpreset({ ...preset, [key]: (preset[key] + 1) % 4 });
 </script>
 
@@ -54,7 +56,7 @@
       <button class="chip more" class:open={rearOpen} onclick={onrear} title="Rear seats and timer" aria-label="Rear seats and timer"><Icon name="down" size={14} /></button>
     </div>
     {#if rearOpen}
-      <div class="more" transition:slide={{ duration: ms(MOTION.fold) }}>
+      <div class="rear-panel" transition:slide={{ duration: ms(MOTION.fold) }}>
         <div class="chips rear">
           <HeatChip label="Rear left" level={shown.rl} disabled={active} onclick={() => cycle('rl')} />
           <HeatChip label="Rear right" level={shown.rr} disabled={active} onclick={() => cycle('rr')} />
@@ -75,7 +77,7 @@
     row-gap: 8px;
   }
   .tile.on {
-    border-color: rgba(214, 161, 75, 0.45);
+    border-color: var(--gold-line);
     background: var(--gold-wash);
     color: var(--goldt);
   }
@@ -96,7 +98,7 @@
     gap: 4px;
     flex-wrap: wrap;
   }
-  .more {
+  .rear-panel {
     display: flex;
     flex-direction: column;
     gap: 8px;

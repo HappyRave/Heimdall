@@ -30,7 +30,7 @@ impl HeatPreset {
 /// Which notification kinds are switched on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Notify {
+pub struct Notifications {
     pub charge_done: bool,
     pub charge_stopped: bool,
     pub left_open: bool,
@@ -39,7 +39,7 @@ pub struct Notify {
     pub app_update: bool,
 }
 
-impl Default for Notify {
+impl Default for Notifications {
     fn default() -> Self {
         Self {
             charge_done: true,
@@ -86,7 +86,7 @@ pub struct Settings {
     pub transparent: bool,
     pub tray_icon: TrayIcon,
     pub heat: HeatPreset,
-    pub notify: Notify,
+    pub notify: Notifications,
     /// Usable battery capacity in kWh, to turn % into energy.
     pub capacity_kwh: f64,
     /// Electricity price per kWh for history costs; `None` hides costs.
@@ -108,7 +108,7 @@ impl Default for Settings {
             transparent: true,
             tray_icon: TrayIcon::Ring,
             heat: HeatPreset::default(),
-            notify: Notify::default(),
+            notify: Notifications::default(),
             capacity_kwh: 75.0,
             price_per_kwh: Some(0.25),
             trip_weather: true,
@@ -219,6 +219,16 @@ mod tests {
     fn older_settings_get_trip_weather_on() {
         let s: Settings = serde_json::from_str(r#"{"carName": "Ghost"}"#).unwrap();
         assert!(s.trip_weather);
+    }
+
+    #[test]
+    fn a_file_with_values_out_of_range_is_an_error() {
+        let path = temp_file("out-of-range");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"capacityKwh": -5}"#).unwrap();
+        let e = Settings::load(&path).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+        assert!(e.to_string().contains("settings.json"), "{e}");
     }
 
     #[test]
@@ -396,7 +406,7 @@ mod tests {
 
     #[test]
     fn notification_defaults_leave_climate_ready_off() {
-        let n = Notify::default();
+        let n = Notifications::default();
         assert!(n.charge_done && n.charge_stopped && n.left_open && n.health && n.app_update);
         assert!(!n.climate_ready);
     }

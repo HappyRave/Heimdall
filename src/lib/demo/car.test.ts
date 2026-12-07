@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Status } from '$lib/types';
-import { CAR_MS, CHARGE_TICK_MS, FakeCar, SEND_MS } from './car';
-import { NEXT_VERSION } from './fixtures';
+import type { Status } from '#lib/types.ts';
+import { CAR_MS, CHARGE_TICK_MS, FakeCar, SEND_MS, SENT_MS } from './car.ts';
+import { NEXT_VERSION } from './fixtures.ts';
 
 describe('FakeCar', () => {
   let events: [string, unknown][];
@@ -14,8 +14,10 @@ describe('FakeCar', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  async function send(car: FakeCar, cmd: Parameters<FakeCar['car']>[0], args = {}) {
-    const sent = car.car(cmd, args);
+  const phases = () => events.filter(([e]) => e === 'commands').map(([, p]) => p);
+
+  async function send(car: FakeCar, cmd: Parameters<FakeCar['car']>[1], args = {}, group: string = cmd) {
+    const sent = car.car(group, cmd, args);
     await vi.advanceTimersByTimeAsync(SEND_MS);
     return sent;
   }
@@ -52,6 +54,41 @@ describe('FakeCar', () => {
     await send(car, 'climate_stop');
     await vi.advanceTimersByTimeAsync(CAR_MS);
     expect(statuses().at(-1)?.climate).toMatchObject({ running: false, wheel: 0 });
+  });
+
+  it('marks a tile sending, then waiting, then done once the car shows it', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'lock', {}, 'locks');
+    expect(phases()).toEqual([{ locks: 'sending' }, { locks: 'waiting' }]);
+    await vi.advanceTimersByTimeAsync(CAR_MS);
+    expect(phases().at(-1)).toEqual({});
+    expect(car.snapshot().commands).toEqual({});
+  });
+
+  it('keeps a command the status cannot show marked as sent for a moment', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'flash');
+    await vi.advanceTimersByTimeAsync(SENT_MS - 1);
+    expect(car.snapshot().commands).toEqual({ flash: 'waiting' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(car.snapshot().commands).toEqual({});
+  });
+
+  it('does not let an older send end a newer one', async () => {
+    const car = new FakeCar('parked', emit);
+    await send(car, 'flash', {}, 'tile');
+    await vi.advanceTimersByTimeAsync(SENT_MS - 100);
+    await send(car, 'unlock', {}, 'tile');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(car.snapshot().commands).toEqual({ tile: 'waiting' });
+  });
+
+  it('shows the heat preset while climate is off, and follows a new one', async () => {
+    const car = new FakeCar('parked', emit);
+    expect(car.snapshot().status?.heat).toEqual({ fl: 2, fr: 0, rl: 0, rr: 0, wheel: 2 });
+    const settings = car.snapshot().settings;
+    await car.saveSettings({ ...settings, heat: { ...settings.heat, wheel: 0 } });
+    expect(statuses().at(-1)?.heat.wheel).toBe(0);
   });
 
   it('closes windows', async () => {
@@ -102,7 +139,7 @@ describe('FakeCar', () => {
 
   it('refuses unknown commands', async () => {
     const car = new FakeCar('parked', emit);
-    await expect(car.car('self_destruct' as never, {})).rejects.toBe('Unknown car command self_destruct');
+    await expect(car.car('x', 'self_destruct' as never, {})).rejects.toBe('Unknown car command self_destruct');
   });
 
   it('charges up to the limit, then stops', async () => {

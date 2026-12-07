@@ -27,10 +27,12 @@
   let draft = $state<number | null>(null);
   let byKey = false;
   let settle: ReturnType<typeof setTimeout> | undefined;
+  let unsent: number | null = null;
   const shown = $derived(draft ?? value);
   const pct = $derived(((shown - min) / (max - min)) * 100);
 
   function send(v: number) {
+    unsent = null;
     draft = null;
     if (v !== value) commit(v);
   }
@@ -38,11 +40,19 @@
   function onchange(e: Event & { currentTarget: HTMLInputElement }) {
     const v = Number(e.currentTarget.value);
     clearTimeout(settle);
-    if (byKey) settle = setTimeout(() => send(v), KEY_SETTLE_MS);
-    else send(v);
+    if (byKey) {
+      unsent = v;
+      settle = setTimeout(() => send(v), KEY_SETTLE_MS);
+    } else {
+      send(v);
+    }
   }
 
-  onDestroy(() => clearTimeout(settle));
+  // Leaving the page mid-settle still sends what the keys picked.
+  onDestroy(() => {
+    clearTimeout(settle);
+    if (unsent !== null) send(unsent);
+  });
 </script>
 
 <div class="row">

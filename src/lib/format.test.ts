@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ago, alerts, chargeLine, climateLine, hhmm, localDayStarts, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine } from './format';
-import type { Battery, Climate, Status } from './types';
+import { ago, alerts, chargeLine, climateLine, dayName, hhmm, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine, words } from './format.ts';
+import type { Battery, Climate, Status } from './types.ts';
 
 const battery = (b: Partial<Battery> = {}): Battery => ({
   soc: 90,
@@ -32,6 +32,7 @@ const climate = (c: Partial<Climate> = {}): Climate => ({
 const status = (s: Partial<Status> = {}): Status => ({
   online: true,
   offline_reason: null,
+  heat: { fl: 0, fr: 0, rl: 0, rr: 0, wheel: 0 },
   battery: battery(),
   climate: climate(),
   locked: true,
@@ -64,6 +65,9 @@ describe('ago', () => {
 describe('chargeLine', () => {
   it('shows power and time while charging', () => {
     expect(chargeLine(battery({ charging: 'charging', power_kw: 11, minutes_to_target: 230 }))).toBe('11 kW AC · 3 h 50 min to 90%');
+  });
+  it('leaves out what the car does not report', () => {
+    expect(chargeLine(battery({ charging: 'charging', power_kw: 7.4, type: null, minutes_to_target: 60, target: null }))).toBe('7.4 kW');
   });
   it('falls back while the charge ramps up', () => {
     expect(chargeLine(battery({ charging: 'charging' }))).toBe('Charging');
@@ -118,10 +122,15 @@ describe('timers', () => {
     expect(sessionWhen(at(23, 21, 30), at(24, 2, 15), now)).toBe('Mon 21:30–02:15');
     expect(sessionWhen(at(10, 9, 0), at(10, 10, 0), now)).toBe('10 Nov 09:00–10:00');
   });
-  it('finds local day and month starts', () => {
-    const { today, month } = localDayStarts(new Date(2026, 10, 27, 16, 30));
-    expect(new Date(today * 1000)).toEqual(new Date(2026, 10, 27));
-    expect(new Date(month * 1000)).toEqual(new Date(2026, 10, 1));
+  it('names the day of a moment', () => {
+    expect(dayName(new Date(2026, 10, 23, 21, 30).getTime() / 1000)).toBe('Mon');
+    expect(dayName(new Date(2026, 10, 29, 0, 0).getTime() / 1000)).toBe('Sun');
+  });
+});
+
+describe('words', () => {
+  it('turns every underscore into a space', () => {
+    expect(words('front_left_window')).toBe('front left window');
   });
 });
 

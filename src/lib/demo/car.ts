@@ -1,10 +1,12 @@
-import type { CarCommand, CarLocation, ClimateTimer, HistoryReport, Sensors, Settings, Snapshot, Status, UpdateState } from '$lib/types';
-import * as fx from './fixtures';
-import type { Scenario } from './fixtures';
+import type { CarCommand, CarLocation, ClimateTimer, CommandPhase, HistoryReport, Sensors, Settings, Snapshot, Status, UpdateState } from '#lib/types.ts';
+import * as fx from './fixtures.ts';
+import type { Scenario } from './fixtures.ts';
 
 /** How long a command takes to be accepted, then to show in the car's status. */
 export const SEND_MS = 600;
 export const CAR_MS = 2_500;
+/** How long a command the status can't show stays marked as sent, as in Rust. */
+export const SENT_MS = 4_000;
 /** How often a charging demo car gains a percent. */
 export const CHARGE_TICK_MS = 12_000;
 
@@ -21,6 +23,8 @@ const COMMANDS: CarCommand[] = [
   'set_climate_timer',
   'delete_climate_timer',
 ];
+/** Commands whose effect shows in the status, so their tile waits for it. */
+const VISIBLE: CarCommand[] = ['climate_start', 'climate_stop', 'lock', 'unlock', 'close_windows'];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // A JSON round trip, like Tauri's IPC: it also copies the app's reactive proxies, which structuredClone refuses.
@@ -34,6 +38,8 @@ export class FakeCar {
   #timers: ClimateTimer[];
   #emit: (event: string, payload: unknown) => void;
   #clock: () => number;
+  #sends = 0;
+  #sendIds: Record<string, number> = {};
 
   constructor(scenario: Scenario, emit: (event: string, payload: unknown) => void, clock: () => number = Date.now) {
     this.#emit = emit;
@@ -57,6 +63,7 @@ export class FakeCar {
   #publish() {
     const b = this.#status.battery;
     if (b) b.updated = this.#nowS();
+    this.#status.heat = fx.shownHeat(this.#status, this.#snap.settings.heat);
     this.#emit('status', copy(this.#status));
   }
 
@@ -98,15 +105,35 @@ export class FakeCar {
     return copy(this.#timers);
   }
 
-  async history(today: number, month: number): Promise<HistoryReport> {
-    return fx.history(today, month, this.#nowS());
+  async history(): Promise<HistoryReport> {
+    return fx.history(this.#nowS());
   }
 
-  async car(cmd: CarCommand, args: Record<string, unknown>): Promise<{ sent: string }> {
+  async temperatures(): Promise<[number, number][]> {
+    return fx.temperatures(this.#nowS());
+  }
+
+  async car(group: string, cmd: CarCommand, args: Record<string, unknown>): Promise<{ sent: string }> {
     if (!COMMANDS.includes(cmd)) throw `Unknown car command ${cmd}`;
+    const id = ++this.#sends;
+    this.#sendIds[group] = id;
+    this.#setPhase(group, 'sending');
     await wait(SEND_MS);
+    this.#setPhase(group, 'waiting');
     this.#apply(cmd, args);
+    // A visible command ends when the car shows it; the demo car always does, after CAR_MS.
+    setTimeout(() => this.#sendIds[group] === id && this.#setPhase(group, null), VISIBLE.includes(cmd) ? CAR_MS : SENT_MS);
     return { sent: cmd };
+  }
+
+  #setPhase(group: string, phase: CommandPhase | null) {
+    if (phase) {
+      this.#snap.commands[group] = phase;
+    } else {
+      delete this.#snap.commands[group];
+      delete this.#sendIds[group];
+    }
+    this.#emit('commands', copy(this.#snap.commands));
   }
 
   // Settings and timers change at once; the car's own state only after the car reports back.
@@ -178,6 +205,9 @@ export class FakeCar {
 
   async saveSettings(next: Settings): Promise<Settings> {
     this.#snap.settings = copy(next);
+    // Like Rust: the shown heat follows a new preset without a fresh read.
+    this.#status.heat = fx.shownHeat(this.#status, next.heat);
+    this.#emit('status', copy(this.#status));
     return copy(next);
   }
 

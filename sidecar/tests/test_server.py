@@ -64,6 +64,12 @@ async def test_malformed_requests_still_get_an_answer():
     assert await s.handle("[1, 2]") == {"id": None, "ok": False, "error": "A request must be a JSON object"}
 
 
+async def test_an_unreadable_request_is_not_logged(caplog):
+    s, _ = server()
+    await s.handle('{"cmd": "sign_in", "args": {"password": "hunter2"')
+    assert "Unreadable request" in caplog.text and "hunter2" not in caplog.text
+
+
 async def test_an_answer_that_cant_be_sent_becomes_an_error():
     s, out = server()
     await s._serve('{"id": 5, "cmd": "climate_timers"}')

@@ -1,7 +1,8 @@
 use crate::{
-    alerts::Alert,
+    alerts::{self, Alert},
     app_state::AppState,
     car_sync,
+    clock::unix_now,
     tray,
 };
 use serde::Serialize;
@@ -10,7 +11,7 @@ use std::{
         Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -84,12 +85,6 @@ impl Drop for BusyGuard<'_> {
     }
 }
 
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
-}
-
 pub fn download_percent(downloaded: u64, total: Option<u64>) -> Option<u8> {
     let total = total.filter(|&t| t > 0)?;
     let pct = (downloaded.min(total) * 100) / total;
@@ -112,10 +107,8 @@ fn set_state(app: &AppHandle, next: UpdateState) -> UpdateState {
         *guard = next.clone();
         changed
     };
-    if changed {
-        if let Err(e) = app.emit("update", &next) {
-            eprintln!("Can't send update state to the popup: {e}");
-        }
+    if changed && let Err(e) = app.emit("update", &next) {
+        eprintln!("Can't send update state to the popup: {e}");
     }
     next
 }
@@ -151,7 +144,12 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         Err(e) => {
             eprintln!("Can't configure updater: {e}");
             return if manual {
-                set_state(app, UpdateState::Error { message: e.to_string() })
+                set_state(
+                    app,
+                    UpdateState::Error {
+                        message: e.to_string(),
+                    },
+                )
             } else {
                 updater.state()
             };
@@ -172,13 +170,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
                 },
             );
             if !manual {
-                let enabled = app
-                    .state::<AppState>()
-                    .settings
-                    .lock()
-                    .expect("settings lock")
-                    .notify
-                    .app_update;
+                let enabled = app.state::<AppState>().settings().notify.app_update;
                 let notify_now = {
                     let mut last = updater
                         .notified_version
@@ -187,13 +179,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
                     should_notify(enabled, &mut last, &version)
                 };
                 if notify_now {
-                    car_sync::notify(
-                        app,
-                        &Alert {
-                            title: format!("Heimdall v{version} is available"),
-                            body: "Open Heimdall or right-click the tray icon to install.".into(),
-                        },
-                    );
+                    car_sync::notify(app, &alerts::update_available(&version));
                 }
             }
             next
@@ -211,7 +197,12 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
         Err(e) => {
             eprintln!("Update check failed: {e}");
             if manual {
-                set_state(app, UpdateState::Error { message: e.to_string() })
+                set_state(
+                    app,
+                    UpdateState::Error {
+                        message: e.to_string(),
+                    },
+                )
             } else {
                 updater.state()
             }
@@ -276,10 +267,55 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         Err(e) => {
             let msg = e.to_string();
             *updater.pending.lock().await = Some(update);
-            set_state(app, UpdateState::Error { message: msg.clone() });
+            set_state(
+                app,
+                UpdateState::Error {
+                    message: msg.clone(),
+                },
+            );
             Err(msg)
         }
     }
+}
+
+/// The tray menu's update item: installs a found update, otherwise checks and says what it found
+/// in a notification, since the popup may be closed.
+pub async fn from_tray(app: &AppHandle) {
+    if app.state::<Updater>().has_pending().await {
+        if let Err(e) = install(app).await {
+            car_sync::notify(
+                app,
+                &Alert {
+                    title: "Update failed".into(),
+                    body: e,
+                },
+            );
+        }
+        return;
+    }
+    if let Some(alert) = check_result(check(app, true).await) {
+        car_sync::notify(app, &alert);
+    }
+}
+
+/// What a check started from the tray says, as a notification.
+fn check_result(state: UpdateState) -> Option<Alert> {
+    Some(match state {
+        UpdateState::Available { version, .. } => alerts::update_available(&version),
+        UpdateState::UpToDate { .. } => Alert {
+            title: "Heimdall is up to date".into(),
+            body: format!("You're on v{}.", env!("CARGO_PKG_VERSION")),
+        },
+        UpdateState::Error { message } => Alert {
+            title: "Update check failed".into(),
+            body: message,
+        },
+        UpdateState::Checking | UpdateState::Downloading { .. } => Alert {
+            title: "An update is already in progress".into(),
+            body: "Open Heimdall to follow it.".into(),
+        },
+        UpdateState::Idle => return None,
+    })
 }
 
 /// Checks for updates shortly after launch, then once a day, when enabled in settings.
@@ -290,12 +326,7 @@ pub async fn run(app: AppHandle) {
         let changed = updater.changed.notified();
         tokio::pin!(changed);
         changed.as_mut().enable();
-        let enabled = app
-            .state::<AppState>()
-            .settings
-            .lock()
-            .expect("settings lock")
-            .auto_check_updates;
+        let enabled = app.state::<AppState>().settings().auto_check_updates;
         if !enabled {
             changed.await;
             delay = INITIAL_DELAY;
@@ -303,14 +334,8 @@ pub async fn run(app: AppHandle) {
         }
         tokio::select! {
             () = tokio::time::sleep(delay) => {
-                let still_enabled = app
-                    .state::<AppState>()
-                    .settings
-                    .lock()
-                    .expect("settings lock")
-                    .auto_check_updates;
-                if still_enabled {
-                    let _ = check(&app, false).await;
+                if app.state::<AppState>().settings().auto_check_updates {
+                    check(&app, false).await;
                 }
                 delay = CHECK_INTERVAL;
             }
@@ -373,5 +398,42 @@ mod tests {
             .unwrap(),
             json!({ "state": "downloading", "version": "0.2.0", "percent": 42 })
         );
+    }
+
+    #[test]
+    fn a_tray_check_always_says_what_it_found() {
+        let title = |s| check_result(s).map(|a| a.title);
+        assert_eq!(
+            title(UpdateState::Available {
+                version: "9.0.0".into(),
+                notes: None
+            }),
+            Some(alerts::update_available("9.0.0").title)
+        );
+        assert_eq!(
+            title(UpdateState::UpToDate { checked_at: 1 }).as_deref(),
+            Some("Heimdall is up to date")
+        );
+        let failed = check_result(UpdateState::Error {
+            message: "offline".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            (failed.title.as_str(), failed.body.as_str()),
+            ("Update check failed", "offline")
+        );
+        for busy in [
+            UpdateState::Checking,
+            UpdateState::Downloading {
+                version: "9.0.0".into(),
+                percent: None,
+            },
+        ] {
+            assert_eq!(
+                title(busy).as_deref(),
+                Some("An update is already in progress")
+            );
+        }
+        assert_eq!(title(UpdateState::Idle), None);
     }
 }

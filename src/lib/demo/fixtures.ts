@@ -1,10 +1,9 @@
 import { version } from '../../../package.json';
-import type { CarLocation, ClimateTimer, HistoryReport, Sensors, Settings, Snapshot, Status, Trip } from '$lib/types';
+import type { CarLocation, ClimateTimer, Heat, HistoryReport, Sensors, Settings, Snapshot, Status, Trip } from '#lib/types.ts';
 
 export const SCENARIOS = ['parked', 'charging', 'open', 'low', 'update', 'offline', 'signedOut'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-export const VERSION = version;
 /** The pretend next release the 'update' scenario offers. */
 export const NEXT_VERSION = version.replace(/^(\d+)\.(\d+)\..*$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
 const DAY = 86_400;
@@ -29,10 +28,24 @@ export function settings(): Settings {
   };
 }
 
+/** The heat the popup shows, as Rust's `status::shown_heat` works it out. */
+export function shownHeat(s: Status, preset: Heat): Heat {
+  const c = s.climate;
+  if (!c || !(c.running || c.starting)) return { ...preset };
+  return {
+    fl: c.seats.fl ?? preset.fl,
+    fr: c.seats.fr ?? preset.fr,
+    rl: c.seats.rl ?? preset.rl,
+    rr: c.seats.rr ?? preset.rr,
+    wheel: c.wheel ?? preset.wheel,
+  };
+}
+
 export function status(scenario: Scenario, nowS: number): Status {
   const charging = scenario === 'charging';
   const soc = charging ? 52 : scenario === 'low' ? 12 : 74;
   return {
+    heat: settings().heat,
     online: scenario !== 'offline',
     offline_reason: scenario === 'offline' ? 'Car is asleep' : null,
     battery: {
@@ -61,13 +74,14 @@ export function status(scenario: Scenario, nowS: number): Status {
 
 export function snapshot(scenario: Scenario, nowS: number): Snapshot {
   return {
-    version: VERSION,
+    version,
     update: scenario === 'update' ? { state: 'available', version: NEXT_VERSION, notes: null } : { state: 'upToDate', checkedAt: nowS - HOUR },
     settings: settings(),
     status: status(scenario, nowS),
     signedIn: scenario !== 'signedOut',
     email: scenario === 'signedOut' ? null : 'driver@example.com',
     live: scenario === 'charging',
+    commands: {},
   };
 }
 
@@ -117,14 +131,21 @@ function outside(at: number): number {
   return Math.round((5.5 + 3.2 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + Math.sin(day * 1.7)) * 10) / 10;
 }
 
-export function history(today: number, month: number, nowS: number): HistoryReport {
+export function temperatures(nowS: number): [number, number][] {
   const temps: [number, number][] = [];
   for (let at = nowS - 7 * DAY; at <= nowS; at += HOUR) temps.push([at, outside(at)]);
+  return temps;
+}
+
+export function history(nowS: number): HistoryReport {
+  const midnight = new Date(nowS * 1000);
+  midnight.setHours(0, 0, 0, 0);
+  const today = midnight.getTime() / 1000;
+  const month = new Date(midnight.getFullYear(), midnight.getMonth(), 1).getTime() / 1000;
   const used = [12.4, 8.1, 18.6, 5.2, 14.9, 11.3, 9.7];
   const at = (daysAgo: number, h: number, m: number) => today - daysAgo * DAY + h * HOUR + m * 60;
   return {
     since: month - 3 * DAY,
-    temps,
     daily: used.map((kwh, i) => ({ day: today - (6 - i) * DAY, kwh })),
     sessions: [
       { start: at(0, 5, 50), end: at(0, 9, 50), from: 28, to: 80, kwh: 39, cost: 9.75, kind: 'AC', peak_kw: 11, ongoing: false },

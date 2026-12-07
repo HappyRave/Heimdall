@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { View } from '$lib/types';
+  import type { View } from '#lib/types.ts';
   import Icon from './Icon.svelte';
 
   let {

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { ago } from '$lib/format';
-  import type { Notify, Settings, Theme, TrayIcon, UpdateState } from '$lib/types';
+  import { agoLower } from '#lib/format.ts';
+  import type { Notifications, Settings, Theme, TrayIcon, UpdateState } from '#lib/types.ts';
   import Icon from './Icon.svelte';
   import Toggle from './Toggle.svelte';
 
@@ -20,7 +20,7 @@
     version: string;
     update: UpdateState;
     now: number;
-    onsave: (s: Settings) => void;
+    onsave: (s: Settings) => Promise<boolean>;
     onsignout: () => void;
     oncheckupdate: () => void;
     oninstallupdate: () => void;
@@ -45,7 +45,7 @@
     ['polestar', 'Polestar'],
   ];
 
-  const NOTIFY: [keyof Notify, string, string][] = [
+  const NOTIFY: [keyof Notifications, string, string][] = [
     ['chargeDone', 'Charging finished', 'Reached your limit, or full'],
     ['chargeStopped', 'Charging stopped early', 'Unplugged or a charger fault'],
     ['leftOpen', 'Left unlocked or open', 'Parked for 10 min with the car unlocked, or a door or window open'],
@@ -59,19 +59,15 @@
     if (name && name !== settings.carName) onsave({ ...settings, carName: name });
   }
 
-  // Invalid entries snap back to the saved value instead of being sent.
-  function setCapacity(input: HTMLInputElement) {
-    const v = Number(input.value);
-    if (input.value !== '' && v >= 10 && v <= 200) onsave({ ...settings, capacityKwh: v });
-    else input.value = String(settings.capacityKwh);
+  // A value Rust refuses snaps back to the saved one.
+  async function setNumber(input: HTMLInputElement, next: Settings, saved: number | null) {
+    if (!(await onsave(next))) input.value = saved === null ? '' : String(saved);
   }
 
-  function setPrice(input: HTMLInputElement) {
-    if (input.value === '') return onsave({ ...settings, pricePerKwh: null });
-    const v = Number(input.value);
-    if (v >= 0 && v <= 10) onsave({ ...settings, pricePerKwh: v });
-    else input.value = settings.pricePerKwh === null ? '' : String(settings.pricePerKwh);
-  }
+  const setCapacity = (input: HTMLInputElement) => setNumber(input, { ...settings, capacityKwh: input.valueAsNumber }, settings.capacityKwh);
+
+  const setPrice = (input: HTMLInputElement) =>
+    setNumber(input, { ...settings, pricePerKwh: input.value === '' ? null : input.valueAsNumber }, settings.pricePerKwh);
 </script>
 
 <div class="row block first">
@@ -117,13 +113,13 @@
 <div class="row">
   <div class="t">Usable capacity<span>Turns % into kWh in History.</span></div>
   <label class="num">
-    <input class="field" type="number" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
+    <input class="field sm" type="number" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
   </label>
 </div>
 <div class="row">
   <div class="t">Price<span>For costs in History; leave empty to hide them.</span></div>
   <label class="num">
-    <input class="field" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
+    <input class="field sm" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
 </div>
 <div class="row">
@@ -181,7 +177,7 @@
       {#if update.state === 'checking'}Checking…
       {:else if update.state === 'available'}v{update.version} available
       {:else if update.state === 'downloading'}Downloading{update.percent === null ? '…' : ` (${update.percent}%)`}
-      {:else if update.state === 'upToDate'}Up to date · {ago(update.checkedAt, now).toLowerCase()}
+      {:else if update.state === 'upToDate'}Up to date · {agoLower(update.checkedAt, now)}
       {:else if update.state === 'error'}{update.message}
       {:else}Not checked yet
       {/if}
@@ -243,20 +239,13 @@
     padding: 0 10px;
   }
   .seg {
-    display: flex;
-    gap: 2px;
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 2px;
     margin-top: 6px;
   }
   .seg button {
     flex: 1;
     padding: 5px 0;
-    border-radius: 4px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--tx2);
   }
   .seg button.on {
     background: var(--gold);
@@ -284,9 +273,6 @@
   }
   .num input {
     width: 64px;
-    height: 28px;
-    padding: 0 8px;
-    font: 400 13px var(--num);
     text-align: right;
   }
 </style>

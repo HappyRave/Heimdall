@@ -20,9 +20,16 @@
   --bg: rgba(20, 21, 24, 0.62);
   --bg-opaque: #141518;
   --bg-solid: #1c1e21;
-  --gold-wash: rgba(214, 161, 75, 0.1);
   --on-gold: #1d160a;
   --on-red: #200806;
+  /* Tints follow the theme's gold and red. */
+  --gold-wash: color-mix(in srgb, var(--gold) 10%, transparent);
+  --gold-soft: color-mix(in srgb, var(--gold) 15%, transparent);
+  --gold-line: color-mix(in srgb, var(--gold) 35%, transparent);
+  --red-wash: color-mix(in srgb, var(--red) 8%, transparent);
+  --red-line: color-mix(in srgb, var(--red) 40%, transparent);
+  --radius: 6px;
+  --radius-lg: 8px;
   color-scheme: dark;
 }
 
@@ -129,16 +136,50 @@ input {
   color: var(--tx);
 }
 
-.warn {
+/* A one-line message across the page: `.warn` for errors, `.gold` for news. */
+.banner {
   display: flex;
   gap: 8px;
-  align-items: flex-start;
-  color: var(--redt);
-  background: rgba(255, 79, 69, 0.1);
-  border-radius: 6px;
+  align-items: center;
+  border-radius: var(--radius);
   padding: 6px 10px;
   font-size: 12px;
   margin-top: 8px;
+}
+
+.banner > span {
+  flex: 1;
+}
+
+.banner.warn {
+  align-items: flex-start;
+  color: var(--redt);
+  background: var(--red-wash);
+}
+
+.banner.gold {
+  background: var(--gold-wash);
+  border: 1px solid var(--gold-line);
+  padding: 6px 8px 6px 10px;
+}
+
+.banner.gold > svg {
+  color: var(--goldt);
+  flex: none;
+}
+
+/* A row of mutually exclusive choices: the tabs, settings choices, chart ranges. */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--tile);
+}
+
+.seg > button {
+  border-radius: 4px;
+  color: var(--tx2);
 }
 
 .grp {
@@ -167,6 +208,12 @@ input {
 
 .field:focus {
   border-color: var(--gold);
+}
+
+.field.sm {
+  height: 28px;
+  padding: 0 8px;
+  font: 400 13px var(--num);
 }
 
 /* A tappable card: the Car tab's tiles and the climate tile. */
@@ -237,6 +284,19 @@ input {
 .kv b.na {
   color: var(--tx3);
   font-size: 13px;
+}
+
+/* A small card in a list: History's charge sessions and trips. */
+.card {
+  background: var(--tile);
+  border-radius: var(--radius);
+  padding: 6px 9px;
+  font-size: 11px;
+  color: var(--tx2);
+}
+
+.card + .card {
+  margin-top: 4px;
 }
 
 /* A chart card: a heading line with a big number, the drawing, then an axis. */

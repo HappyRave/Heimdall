@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { dayLetter, euros, grouped, oneDecimal, sessionWhen, wholeTemp } from '$lib/format';
-  import type { HistoryReport } from '$lib/types';
-  import { weatherIcon } from '$lib/weather';
+  import { dayName, euros, grouped, oneDecimal, sessionWhen, wholeTemp } from '#lib/format.ts';
+  import type { HistoryReport } from '#lib/types.ts';
+  import { weatherIcon } from '#lib/weather.ts';
   import Icon from './Icon.svelte';
   import WeatherIcon from './WeatherIcon.svelte';
 
@@ -15,6 +15,7 @@
   const avg = $derived(report.month_kwh_per_100km);
   const top = $derived(Math.max(30, avg ?? 0, ...report.trips.map((t) => t.kwh_per_100km ?? 0)));
   const since = $derived(report.since ? new Date(report.since * 1000).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : null);
+  const today = $derived(new Date(now));
 </script>
 
 <div class="grp"><Icon name="chart" size={13} />Use</div>
@@ -30,15 +31,15 @@
       {#if d.kwh > 0}<text x={i * slot + slot / 2} y={H - 7 - h} text-anchor="middle">{d.kwh}</text>{/if}
     {/each}
   </svg>
-  <div class="ax">{#each report.daily as d}<span style:width="{slot}px">{dayLetter(d.day)}</span>{/each}</div>
+  <div class="ax">{#each report.daily as d}<span>{dayName(d.day)}</span>{/each}</div>
 </div>
 
 <div class="grp"><Icon name="bolt" size={13} />Charging</div>
 {#each report.sessions as s}
-  <div class="sess">
+  <div class="card sess">
     <span><b>{s.from}% → {s.to}%</b>{s.kind ? ` · ${s.kind}` : ''}{s.peak_kw > 0 ? ` ${s.peak_kw} kW peak` : ''}</span>
     <span class="r"><b>{s.kwh}</b> kWh{s.cost !== null ? ` · ${euros(s.cost)}` : ''}</span>
-    <span>{sessionWhen(s.start, s.end, new Date(now))}</span>
+    <span>{sessionWhen(s.start, s.end, today)}</span>
     <span class="r">{s.ongoing ? 'Charging now' : ''}</span>
     <div class="bar"><i style:left="{s.from}%" style:width="{Math.max(1, s.to - s.from)}%"></i></div>
   </div>
@@ -51,17 +52,17 @@
   <div><span>Cost this month</span><b>{report.month_cost !== null ? euros(report.month_cost) : '—'}</b></div>
 </div>
 
-<div class="grp"><Icon name="car" size={13} />Trips{#if avg !== null}<span class="more">kWh/100 km · tick = month average</span>{/if}</div>
+<div class="grp"><Icon name="car" size={13} />Trips{#if avg !== null}<span class="legend">kWh/100 km · tick = month average</span>{/if}</div>
 {#each report.trips as t}
   {@const icon = t.weather ? weatherIcon(t.weather.code, t.weather.day) : null}
-  <div class="trip">
+  <div class="card trip">
     <div class="top">
       <span
         ><b>{t.km} km</b>{#if t.outside_c !== null || icon}{' · '}<span class="wx"
             >{#if icon}<WeatherIcon name={icon} />{/if}{#if t.outside_c !== null}<span class:cold={t.outside_c <= 0}>{wholeTemp(t.outside_c)}</span>{/if}</span
           >{/if}{t.kwh !== null ? ` · ${t.kwh} kWh` : ''}</span
       >
-      <span>{sessionWhen(t.start, t.end, new Date(now))}</span>
+      <span>{sessionWhen(t.start, t.end, today)}</span>
     </div>
     <div class="eff">
       <div class="bar">
@@ -92,21 +93,15 @@
     font: 9px var(--num);
     fill: var(--tx2);
   }
+  /* One label per bar: the bars split the chart's width evenly, so do the labels. */
   .ax span {
+    flex: 1;
     text-align: center;
   }
   .sess {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 1px 8px;
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 6px 9px;
-    font-size: 11px;
-    color: var(--tx2);
-  }
-  .sess + .sess {
-    margin-top: 4px;
   }
   .sess b {
     font: 400 14px var(--num);
@@ -133,7 +128,7 @@
   .kv {
     margin-top: 6px;
   }
-  .grp .more {
+  .legend {
     margin-left: auto;
     text-transform: none;
     letter-spacing: 0;
@@ -141,14 +136,7 @@
     font-size: 11px;
   }
   .trip {
-    background: var(--tile);
-    border-radius: 6px;
-    padding: 6px 9px 7px;
-    font-size: 11px;
-    color: var(--tx2);
-  }
-  .trip + .trip {
-    margin-top: 4px;
+    padding-bottom: 7px;
   }
   .trip .top {
     display: flex;

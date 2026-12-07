@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_ZOOM, panBy, placer, unproject, project } from './map-draw';
-import { clip, labelLength, pickLabels, runsInside } from './map-labels';
-import type { MapPoint, NamedStreet } from './types';
+import { HOME_ZOOM, panBy, placer, unproject, project } from './map-draw.ts';
+import { clip, labelLength, pickLabels, runsInside } from './map-labels.ts';
+import type { MapPoint, NamedStreet } from './types.ts';
 
 const CAR: MapPoint = [50.827, 4.3718];
 const HOME = { lat: CAR[0], lon: CAR[1], zoom: HOME_ZOOM };

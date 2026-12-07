@@ -1,13 +1,16 @@
-use crate::map_data::{MapData, decode_tile};
+use crate::{
+    http,
+    map_data::{MapData, decode_tile},
+};
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime},
 };
 use tokio::sync::Mutex;
 
 const TILEJSON: &str = "https://tiles.openfreemap.org/planet";
-const USER_AGENT: &str = concat!("Heimdall/", env!("CARGO_PKG_VERSION"), " (Windows tray app)");
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// Coarser tiles keep a zoomed-out view to a few downloads; 14 is OpenFreeMap's deepest.
 pub const MIN_ZOOM: u32 = 12;
@@ -19,8 +22,12 @@ const MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
 pub struct MapSource {
     client: reqwest::Client,
     cache_dir: PathBuf,
-    /// The versioned tile address from OpenFreeMap's TileJSON, learned on the first download.
+    tilejson: String,
+    /// The versioned tile address from OpenFreeMap's TileJSON, learned on the first download and
+    /// learned again when it stops working.
     template: Mutex<Option<String>>,
+    /// Numbers temp files, so two downloads of one tile don't write the same file.
+    writes: AtomicU64,
 }
 
 async fn fresh(path: &Path) -> bool {
@@ -49,20 +56,26 @@ pub fn check(z: u32, x: u32, y: u32) -> Result<(), String> {
     Ok(())
 }
 
+fn tile_url(template: &str, z: u32, x: u32, y: u32) -> String {
+    template
+        .replace("{z}", &z.to_string())
+        .replace("{x}", &x.to_string())
+        .replace("{y}", &y.to_string())
+}
+
 impl MapSource {
-    /// # Errors
-    /// Fails when the HTTP client can't be set up.
-    pub fn new(cache_dir: PathBuf) -> Result<Self, String> {
-        let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(TIMEOUT)
-            .build()
-            .map_err(|e| e.to_string())?;
-        Ok(Self {
+    pub fn new(client: reqwest::Client, cache_dir: PathBuf) -> Self {
+        Self::from(client, cache_dir, TILEJSON.into())
+    }
+
+    fn from(client: reqwest::Client, cache_dir: PathBuf, tilejson: String) -> Self {
+        Self {
             client,
             cache_dir,
+            tilejson,
             template: Mutex::new(None),
-        })
+            writes: AtomicU64::new(0),
+        }
     }
 
     async fn template(&self) -> Result<String, String> {
@@ -70,12 +83,8 @@ impl MapSource {
         if let Some(t) = known.as_ref() {
             return Ok(t.clone());
         }
-        let tilejson: Value = self
-            .client
-            .get(TILEJSON)
-            .send()
+        let tilejson: Value = http::get(&self.client, &self.tilejson, TIMEOUT)
             .await
-            .and_then(reqwest::Response::error_for_status)
             .map_err(|e| format!("Can't reach the map service: {e}"))?
             .json()
             .await
@@ -88,28 +97,31 @@ impl MapSource {
         Ok(t)
     }
 
-    async fn download(&self, z: u32, x: u32, y: u32) -> Result<impl AsRef<[u8]>, String> {
-        let url = self
-            .template()
-            .await?
-            .replace("{z}", &z.to_string())
-            .replace("{x}", &x.to_string())
-            .replace("{y}", &y.to_string());
-        self.client
-            .get(url)
-            .send()
-            .await
-            .and_then(reqwest::Response::error_for_status)
-            .map_err(|e| format!("Can't fetch the map: {e}"))?
+    async fn download(&self, z: u32, x: u32, y: u32) -> Result<Vec<u8>, String> {
+        let template = self.template().await?;
+        let mut answer = http::get(&self.client, &tile_url(&template, z, x, y), TIMEOUT).await;
+        // OpenFreeMap retires old tile versions; a client error means ours is gone.
+        if answer
+            .as_ref()
+            .is_err_and(|e| e.status().is_some_and(|s| s.is_client_error()))
+        {
+            *self.template.lock().await = None;
+            let template = self.template().await?;
+            answer = http::get(&self.client, &tile_url(&template, z, x, y), TIMEOUT).await;
+        }
+        let fetched = answer.map_err(|e| format!("Can't fetch the map: {e}"))?;
+        fetched
             .bytes()
             .await
+            .map(|b| b.to_vec())
             .map_err(|e| format!("Can't fetch the map: {e}"))
     }
 
     /// Keeps a downloaded tile on disk. Written aside and renamed into place, so a reader never
     /// sees half a file. A failure only costs a download next time, so it is logged, not raised.
     async fn cache(&self, path: &Path, bytes: &[u8]) {
-        let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let n = self.writes.fetch_add(1, Ordering::Relaxed);
+        let temp = path.with_extension(format!("{n}.tmp"));
         let written = async {
             tokio::fs::create_dir_all(&self.cache_dir).await?;
             tokio::fs::write(&temp, bytes).await?;
@@ -129,26 +141,141 @@ impl MapSource {
     pub async fn tile(&self, z: u32, x: u32, y: u32) -> Result<MapData, String> {
         check(z, x, y)?;
         let path = self.cache_dir.join(format!("{z}_{x}_{y}.pbf"));
-        if !fresh(&path).await {
+        let bytes = if fresh(&path).await {
+            None
+        } else {
             match self.download(z, x, y).await {
                 Ok(bytes) => {
-                    self.cache(&path, bytes.as_ref()).await;
-                    return decode_tile(bytes.as_ref(), z, x, y);
+                    self.cache(&path, &bytes).await;
+                    Some(bytes)
                 }
-                Err(e) if path.exists() => eprintln!("Using an old map tile, refresh failed: {e}"),
+                Err(e) if tokio::fs::try_exists(&path).await.unwrap_or(false) => {
+                    eprintln!("Using an old map tile, refresh failed: {e}");
+                    None
+                }
                 Err(e) => return Err(e),
             }
-        }
-        let bytes = tokio::fs::read(&path)
+        };
+        let bytes = match bytes {
+            Some(b) => b,
+            None => tokio::fs::read(&path)
+                .await
+                .map_err(|e| format!("Can't read cached map: {e}"))?,
+        };
+        tauri::async_runtime::spawn_blocking(move || decode_tile(&bytes, z, x, y))
             .await
-            .map_err(|e| format!("Can't read cached map: {e}"))?;
-        decode_tile(&bytes, z, x, y)
+            .map_err(|e| format!("Can't decode the map tile: {e}"))?
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::http::test_server::{self, Server};
+    use std::sync::{
+        Arc, OnceLock,
+        atomic::{AtomicU32, Ordering},
+    };
+
+    fn cache_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("heimdall-map-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    /// A map service whose TileJSON names version `v1`, then `v2` once asked `retire_after` times.
+    /// Unless `retire_after` is `u32::MAX`, `v1` is retired: its tiles answer 404. Other tiles
+    /// answer `tiles_status` with an empty (valid) tile.
+    async fn service(retire_after: u32, tiles_status: u16) -> (Server, MapSource, PathBuf) {
+        let base = Arc::new(OnceLock::<String>::new());
+        let asked = AtomicU32::new(0);
+        let at = base.clone();
+        let server = test_server::start(move |path| {
+            let base = at.get().unwrap();
+            if path == "/planet" {
+                let n = asked.fetch_add(1, Ordering::Relaxed);
+                let v = if n < retire_after { "v1" } else { "v2" };
+                return (
+                    200,
+                    format!(r#"{{"tiles": ["{base}/{v}/{{z}}/{{x}}/{{y}}.pbf"]}}"#).into(),
+                );
+            }
+            if path.starts_with("/v1/") && retire_after != u32::MAX {
+                return (404, Vec::new());
+            }
+            (tiles_status, Vec::new())
+        })
+        .await;
+        base.set(server.base.clone()).unwrap();
+        let port = server.base.rsplit(':').next().unwrap();
+        let dir = cache_dir(port);
+        let source = MapSource::from(
+            http::client().unwrap(),
+            dir.clone(),
+            format!("{}/planet", server.base),
+        );
+        (server, source, dir)
+    }
+
+    #[tokio::test]
+    async fn a_tile_is_downloaded_once_then_read_from_the_cache() {
+        let (server, source, dir) = service(u32::MAX, 200).await;
+        source.tile(14, 1, 2).await.unwrap();
+        source.tile(14, 1, 2).await.unwrap();
+        assert_eq!(server.hits(), ["/planet", "/v1/14/1/2.pbf"]);
+        let files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(files, ["14_1_2.pbf"], "no temp file left behind");
+    }
+
+    #[tokio::test]
+    async fn a_retired_tile_version_is_learned_again() {
+        let (server, source, _) = service(1, 200).await;
+        source.tile(14, 1, 2).await.unwrap();
+        assert_eq!(
+            server.hits(),
+            ["/planet", "/v1/14/1/2.pbf", "/planet", "/v2/14/1/2.pbf"]
+        );
+        source.tile(14, 1, 3).await.unwrap();
+        assert_eq!(
+            server.hits().last().unwrap(),
+            "/v2/14/1/3.pbf",
+            "the new version is kept"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stale_tile_is_still_used_when_the_download_fails() {
+        let (server, source, dir) = service(u32::MAX, 500).await;
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("14_1_2.pbf");
+        std::fs::write(&path, b"").unwrap();
+        let old = SystemTime::now() - MAX_AGE - Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        source.tile(14, 1, 2).await.unwrap();
+        assert_eq!(server.hits().len(), 2, "it did try to refresh");
+    }
+
+    #[tokio::test]
+    async fn a_tile_neither_cached_nor_downloadable_is_an_error() {
+        let (_server, source, _) = service(u32::MAX, 500).await;
+        let e = source.tile(14, 1, 2).await.unwrap_err();
+        assert!(e.starts_with("Can't fetch the map"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn a_bad_address_fetches_nothing() {
+        let (server, source, _) = service(u32::MAX, 200).await;
+        assert!(source.tile(9, 0, 0).await.is_err());
+        assert!(server.hits().is_empty());
+    }
 
     #[test]
     fn tile_addresses_are_checked() {
@@ -157,5 +284,13 @@ mod tests {
         assert!(check(11, 0, 0).is_err(), "too coarse");
         assert!(check(15, 0, 0).is_err(), "deeper than OpenFreeMap serves");
         assert!(check(12, 4096, 0).is_err(), "past the edge of the world");
+    }
+
+    #[test]
+    fn tile_url_fills_the_template() {
+        assert_eq!(
+            tile_url("https://t.example/20250101/{z}/{x}/{y}.pbf", 14, 1, 2),
+            "https://t.example/20250101/14/1/2.pbf"
+        );
     }
 }

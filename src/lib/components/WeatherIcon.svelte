@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { WEATHER_NAMES, type WeatherIconName } from '$lib/weather';
+  import { WEATHER_NAMES, type WeatherIconName } from '#lib/weather.ts';
 
   let { name, size = 14 }: { name: WeatherIconName; size?: number } = $props();
 

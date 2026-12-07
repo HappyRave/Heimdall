@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { MapData } from '$lib/types';
+  import type { MapData } from '#lib/types.ts';
 
   // Tiles already read, shared by every map so a newly opened one draws at once. Kept to the most
   // recently used, since the app runs for days while the car moves.
@@ -16,8 +16,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import { api } from '$lib/api';
-  import { ago } from '$lib/format';
+  import { api } from '#lib/api.ts';
+  import { agoLower } from '#lib/format.ts';
   import {
     HOME_ZOOM,
     hasHeading,
@@ -29,9 +29,9 @@
     worldPlacer,
     zoomAround,
     type View,
-  } from '$lib/map-draw';
-  import { pickLabels } from '$lib/map-labels';
-  import type { CarLocation, MapPoint, NamedStreet } from '$lib/types';
+  } from '#lib/map-draw.ts';
+  import { pickLabels } from '#lib/map-labels.ts';
+  import type { CarLocation, MapPoint, NamedStreet } from '#lib/types.ts';
   import Icon from './Icon.svelte';
 
   // With `onopen` the map is a preview strip that fills spare vertical room and opens the Map tab when clicked; without it, it fills
@@ -62,10 +62,12 @@
   const pending = new Set<string>();
   let loading = $state(0);
   let failed = $state<string | null>(null);
-  let view = $state<View | null>(untrack(() => ({ lat: location.lat, lon: location.lon, zoom: HOME_ZOOM })));
+  let view = $state<View>(untrack(() => ({ lat: location.lat, lon: location.lon, zoom: HOME_ZOOM })));
   let shownZoom = $state(tileZoom(HOME_ZOOM));
   let drag = $state<{ x: number; y: number; from: View } | null>(null);
   let svg = $state<SVGSVGElement>();
+  // SVG ids are page-wide; the preview strip and the Map tab can both be on the page.
+  const uid = $props.id();
 
   // Through plain numbers, so a fresh read of the same spot doesn't reset the map.
   const lat = $derived(location.lat);
@@ -79,7 +81,7 @@
     if (at === placed) return;
     placed = at;
     tiles.clear();
-    view = { lat, lon, zoom: HOME_ZOOM };
+    recentre();
   });
 
   function toPaths(d: MapData, z: number, place: (p: MapPoint) => [number, number]): TilePaths {
@@ -115,11 +117,10 @@
 
   // Tiles read before are drawn in the very first frame, so a map reopened on the same spot
   // doesn't fade in again.
-  untrack(() => view && useKnown(view, SIZE, world));
+  untrack(() => useKnown(view, SIZE, world));
 
   // Fetches the tiles the view needs; each tile is asked for once, then kept for this visit.
   $effect(() => {
-    if (!view) return;
     const [v, size, place] = [view, SIZE, world];
     // Only the view, size and car position decide what to fetch; the bookkeeping below must
     // not make this run again.
@@ -132,7 +133,8 @@
           .then(
             (d) => {
               remember(t.key, d);
-              if (world === place) tiles.set(t.key, toPaths(d, t.z, place));
+              // Placed in the frame of now: the car may have moved while it loaded.
+              tiles.set(t.key, toPaths(d, t.z, world));
               failed = null;
             },
             (e) => (failed = String(e)),
@@ -147,27 +149,25 @@
 
   // Keeps showing the previous tile zoom until at least one tile of the new one has arrived.
   $effect(() => {
-    if (!view) return;
     const want = tileZoom(view.zoom);
     if ([...tiles.values()].some((t) => t.z === want)) shownZoom = want;
   });
 
   const shown = $derived([...tiles.values()].filter((t) => t.z === shownZoom));
   const joined = (layer: Layer) => shown.map((t) => t[layer]).join('');
-  const scale = $derived(view ? 2 ** (view.zoom - HOME_ZOOM) : 1);
-  const centre = $derived(view ? world([view.lat, view.lon]) : [0, 0]);
+  const scale = $derived(2 ** (view.zoom - HOME_ZOOM));
+  const centre = $derived(world([view.lat, view.lon]));
   const transform = $derived(`translate(${W / 2} ${H / 2}) scale(${scale}) translate(${-centre[0]} ${-centre[1]})`);
   const pin = $derived([W / 2 - centre[0] * scale, H / 2 - centre[1] * scale]);
   // Lines grow a little when zooming in, so streets keep their weight without turning into blocks.
   const weight = $derived(Math.min(1.7, Math.max(0.7, Math.sqrt(scale))));
   // The names on screen a moment ago get first claim, so they don't flicker while dragging.
   let kept: string[] = [];
-  const labels = $derived.by(() => {
-    const picked = view ? pickLabels(shown.flatMap((t) => t.names), view, SIZE, LABELS, kept) : [];
-    kept = picked.map((l) => l.name);
-    return picked;
+  const labels = $derived(pickLabels(shown.flatMap((t) => t.names), view, SIZE, LABELS, kept));
+  $effect(() => {
+    kept = labels.map((l) => l.name);
   });
-  const moved = $derived(!!view && (Math.abs(view.zoom - HOME_ZOOM) > 0.01 || Math.hypot(pin[0] - W / 2, pin[1] - H / 2) > 2));
+  const moved = $derived(Math.abs(view.zoom - HOME_ZOOM) > 0.01 || Math.hypot(pin[0] - W / 2, pin[1] - H / 2) > 2);
 
   const coneTip = (sign: number) => {
     const a = (sign * CONE * Math.PI) / 180;
@@ -179,21 +179,37 @@
     return [e.clientX - r.left, e.clientY - r.top];
   }
 
+  // Pointer and wheel events come faster than frames; the map redraws at most once per frame.
+  let next: View | null = null;
+  let frame = 0;
+  function moveTo(v: View) {
+    next = limit(v, car);
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      if (next) view = next;
+      next = null;
+    });
+  }
+  $effect(() => () => cancelAnimationFrame(frame));
+
+  // The view the next frame will show, so quick wheel steps add up.
+  const latest = () => next ?? view;
+
   function onpointerdown(e: PointerEvent) {
-    if (onopen || !view || e.button !== 0) return;
+    if (onopen || e.button !== 0) return;
     drag = { x: e.clientX, y: e.clientY, from: view };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   }
 
   function onpointermove(e: PointerEvent) {
-    if (!drag) return;
-    view = limit(panBy(drag.from, e.clientX - drag.x, e.clientY - drag.y), car);
+    if (drag) moveTo(panBy(drag.from, e.clientX - drag.x, e.clientY - drag.y));
   }
 
   function ondblclick(e: MouseEvent) {
-    if (onopen || !view) return;
+    if (onopen) return;
     const [sx, sy] = point(e);
-    view = limit(zoomAround(view, SIZE, sx, sy, view.zoom + 1), car);
+    const v = latest();
+    moveTo(zoomAround(v, SIZE, sx, sy, v.zoom + 1));
   }
 
   // Wheel needs a non-passive listener so it zooms the map instead of scrolling the popup.
@@ -201,16 +217,19 @@
     const el = svg;
     if (!el || onopen) return;
     const onwheel = (e: WheelEvent) => {
-      if (!view) return;
       e.preventDefault();
       const [sx, sy] = point(e);
-      view = limit(zoomAround(view, SIZE, sx, sy, view.zoom - Math.sign(e.deltaY) * WHEEL_STEP), car);
+      const v = latest();
+      moveTo(zoomAround(v, SIZE, sx, sy, v.zoom - Math.sign(e.deltaY) * WHEEL_STEP));
     };
     el.addEventListener('wheel', onwheel, { passive: false });
     return () => el.removeEventListener('wheel', onwheel);
   });
 
-  const recentre = () => (view = { lat: car[0], lon: car[1], zoom: HOME_ZOOM });
+  function recentre() {
+    next = null;
+    view = { lat: car[0], lon: car[1], zoom: HOME_ZOOM };
+  }
 </script>
 
 <div class="map" class:strip={!!onopen} bind:clientWidth={W} bind:clientHeight={H}>
@@ -229,37 +248,37 @@
     aria-label="Map around the parked car"
   >
     <defs>
-      <radialGradient id="cone" cx="0" cy="0" r="46" gradientUnits="userSpaceOnUse">
+      <radialGradient id="{uid}-cone" cx="0" cy="0" r="46" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="var(--m-gold)" stop-opacity=".55" />
         <stop offset="1" stop-color="var(--m-gold)" stop-opacity="0" />
       </radialGradient>
     </defs>
     <g class="streets" class:empty={shown.length === 0}>
-    <g {transform}>
-      {#each AREAS as layer}<path d={joined(layer)} class={layer} fill-rule="evenodd" />{/each}
-      {#each ROADS as [layer, width]}
-        {#if layer === 'minor' || layer === 'major'}
-          <path d={joined(layer)} class="casing" stroke-width={(width + 1.6) * weight} vector-effect="non-scaling-stroke" />
-        {/if}
+      <g {transform}>
+        {#each AREAS as layer}<path d={joined(layer)} class={layer} fill-rule="evenodd" />{/each}
+        {#each ROADS as [layer, width]}
+          {#if layer === 'minor' || layer === 'major'}
+            <path d={joined(layer)} class="casing" stroke-width={(width + 1.6) * weight} vector-effect="non-scaling-stroke" />
+          {/if}
+        {/each}
+        {#each ROADS as [layer, width]}
+          <path d={joined(layer)} class="road {layer}" stroke-width={width * weight} vector-effect="non-scaling-stroke" />
+        {/each}
+      </g>
+      {#each labels as l, i}
+        <path id="{uid}-street{i}" d={l.d} fill="none" />
+        <text class="label"><textPath href="#{uid}-street{i}" startOffset="50%" text-anchor="middle">{l.name}</textPath></text>
       {/each}
-      {#each ROADS as [layer, width]}
-        <path d={joined(layer)} class="road {layer}" stroke-width={width * weight} vector-effect="non-scaling-stroke" />
-      {/each}
-    </g>
-    {#each labels as l, i}
-      <path id="street{i}" d={l.d} fill="none" />
-      <text class="label"><textPath href="#street{i}" startOffset="50%" text-anchor="middle">{l.name}</textPath></text>
-    {/each}
     </g>
     <g transform="translate({pin[0]} {pin[1]})">
       {#if hasHeading(location)}
-        <path d="M0 0 L {coneTip(-1)} A 46 46 0 0 1 {coneTip(1)} Z" fill="url(#cone)" transform="rotate({location.heading})" />
+        <path d="M0 0 L {coneTip(-1)} A 46 46 0 0 1 {coneTip(1)} Z" fill="url(#{uid}-cone)" transform="rotate({location.heading})" />
       {/if}
       <circle r="15" class="halo" />
       <circle r="6.5" class="dot" />
     </g>
   </svg>
-  <span class="badge">Parked {ago(location.updated, now).toLowerCase()}</span>
+  <span class="badge">Parked {agoLower(location.updated, now)}</span>
   {#if failed}
     <span class="state bad" title={failed}>Map unavailable</span>
   {:else if loading > 0 && shown.length === 0}
@@ -290,7 +309,7 @@
     position: relative;
     flex: 1 0 220px;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--m-bg);
   }
   /* Same gap as between the Car tab's other panels. */
@@ -324,7 +343,7 @@
   .open {
     position: absolute;
     inset: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
   .open:focus-visible {
     outline: 2px solid var(--gold);
@@ -394,20 +413,19 @@
     border: 1px solid var(--line);
     color: var(--tx2);
   }
-  .badge {
-    left: 8px;
+  .badge,
+  .state {
     top: 8px;
     font-size: 11px;
     padding: 2px 8px;
     border-radius: 10px;
+  }
+  .badge {
+    left: 8px;
     pointer-events: none;
   }
   .state {
     right: 8px;
-    top: 8px;
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 10px;
   }
   .state.bad {
     color: var(--redt);

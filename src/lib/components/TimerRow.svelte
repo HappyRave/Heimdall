@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import type { CommandTracker } from '$lib/command-tracker.svelte';
-  import { hhmm, weekdaysLabel } from '$lib/format';
-  import type { ClimateTimer } from '$lib/types';
+  import { api } from '#lib/api.ts';
+  import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
+  import { DAY_NAMES, hhmm, weekdaysLabel } from '#lib/format.ts';
+  import type { ClimateTimer } from '#lib/types.ts';
   import Icon from './Icon.svelte';
   import Toggle from './Toggle.svelte';
 
@@ -11,7 +11,7 @@
 
   // The car only reflects a new timer a few seconds after accepting it.
   const RELOAD_MS = 8_000;
-  const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const DAYS = DAY_NAMES.map((d) => d[0]);
 
   let timers = $state<ClimateTimer[] | null>(null);
   let failed = $state<string | null>(null);
@@ -65,7 +65,7 @@
 {#if draft}
   <div class="tmr editing">
     <Icon name="clock" size={15} />
-    <input class="field" type="time" bind:value={draft.time} />
+    <input class="field sm" type="time" bind:value={draft.time} />
     <div class="days">
       {#each DAYS as label, i}<button class:on={draft.days.includes(i + 1)} onclick={() => flip(i + 1)}>{label}</button>{/each}
     </div>
@@ -124,10 +124,7 @@
     text-decoration: none;
   }
   input {
-    height: 28px;
-    font: 400 13px var(--num);
     border-color: var(--gold);
-    padding: 0 8px;
   }
   .days {
     display: flex;
@@ -143,7 +140,7 @@
     color: var(--tx2);
   }
   .days button.on {
-    background: rgba(214, 161, 75, 0.22);
+    background: var(--gold-soft);
     color: var(--tx);
   }
   .acts {

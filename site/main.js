@@ -54,10 +54,16 @@ function showVersion(tag) {
   $('ver').textContent = tag;
   SCENES.update.toast[0] = `Heimdall v${major}.${Number(minor) + 1}.0 is available`;
 }
+// The deployed changelog's newest entry, when GitHub's API is out of reach (it rate-limits).
+const fromChangelog = () =>
+  fetch('CHANGELOG.md')
+    .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+    .then((md) => md.match(/^## (v\d+\.\d+\.\d+)/m)?.[1] ?? Promise.reject('no version in CHANGELOG.md'));
 showVersion($('ver').textContent);
 fetch('https://api.github.com/repos/HappyRave/Heimdall/releases/latest')
   .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-  .then((r) => showVersion(r.tag_name))
+  .then((r) => r.tag_name, fromChangelog)
+  .then(showVersion)
   .catch((e) => console.error('Latest release unknown, showing the built-in version:', e));
 
 // ---------------- Desktop ----------------
@@ -103,11 +109,13 @@ $('scen').addEventListener('click', (e) => {
   if (!b || b.dataset.s === scene) return;
   showScene(b.dataset.s);
   frame.src = `demo/?scenario=${b.dataset.s}`;
-  frame.addEventListener('load', () => {
+  // Assigned, not added: a quick second pick replaces the first one's toast.
+  frame.onload = () => {
+    frame.onload = null;
     if (!mobile.matches) setOpen(true);
-    const t = SCENES[b.dataset.s].toast;
+    const t = SCENES[scene].toast;
     if (t) setTimeout(() => toast(...t), 1200);
-  }, { once: true });
+  };
 });
 
 ringBtn.addEventListener('click', () => setOpen(!pop.classList.contains('open')));
@@ -175,8 +183,9 @@ async function openView(f, view) {
   for (let i = 0; i < 80; i++) {
     const doc = f.contentDocument;
     const tabs = doc?.querySelectorAll('.tabs button');
-    if (tabs?.length) {
-      if (view === 'settings') doc.querySelector('button[title="Settings"]').click();
+    const settings = doc?.querySelector('button[title="Settings"]');
+    if (tabs?.length && settings) {
+      if (view === 'settings') settings.click();
       else if (TABS[view]) tabs[TABS[view]].click();
       return true;
     }
@@ -237,7 +246,7 @@ const FEATURES = [
   {
     title: 'Sensors & health', icon: 'gauge', visual: () => live('parked', 'sensors'),
     text: 'Everything else the car knows, and the charging controls.',
-    points: ['Charge limit, amp limit and charge timer', 'Outside, cabin and battery temperature over 24 h or 7 days', 'Doors, windows, tyres, fluids, 12V, next service'],
+    points: ['Charge limit, amp limit and charge timer', 'Outside temperature over 24 h or 7 days, cabin temperature now', 'Doors, windows, tyres, fluids, 12V, next service'],
   },
   {
     title: 'Notifications', icon: 'bell', visual: toastStage,
@@ -273,7 +282,10 @@ const starter = new IntersectionObserver((entries) => {
     f.tabIndex = -1;
     f.src = `demo/?scenario=${shot.dataset.scenario}`;
     f.addEventListener('load', async () => {
-      await openView(f, shot.dataset.view);
+      if (!(await openView(f, shot.dataset.view))) {
+        shot.querySelector('.wait').textContent = 'The demo car did not start.';
+        return;
+      }
       setTimeout(() => shot.classList.add('ready'), 300);
     }, { once: true });
     shot.prepend(f);

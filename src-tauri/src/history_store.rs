@@ -241,4 +241,19 @@ mod tests {
         assert_eq!(store.since(150).unwrap().len(), 2);
         assert_eq!(store.first_at().unwrap(), Some(100));
     }
+
+    #[test]
+    fn a_database_on_disk_keeps_its_readings_and_migrates_once() {
+        let dir = std::env::temp_dir().join(format!("heimdall-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("history.sqlite");
+        HistoryStore::open(&path)
+            .unwrap()
+            .record(&reading(100, 90))
+            .unwrap();
+        // Opening again must not run the migration a second time (the columns already exist).
+        let again = HistoryStore::open(&path).unwrap();
+        assert_eq!(again.since(0).unwrap(), [reading(100, 90)]);
+    }
 }

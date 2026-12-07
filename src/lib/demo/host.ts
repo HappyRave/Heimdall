@@ -1,4 +1,4 @@
-import { emit } from './bus';
+import { emit } from './bus.ts';
 
 // The demo runs in an iframe on the project site, which opens and closes it like the tray does.
 export function startHost() {
