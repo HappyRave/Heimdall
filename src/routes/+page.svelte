@@ -290,7 +290,7 @@
     flex-direction: column;
   }
   .top {
-    padding: 0 16px;
+    padding: 0 16px 12px;
   }
   /* The gutter is always kept, so pages are the same width whether they scroll or not. */
   .page {
@@ -301,9 +301,6 @@
     flex-direction: column;
     padding: 0 10px 12px 16px;
     scrollbar-gutter: stable;
-  }
-  .top + .page {
-    padding-top: 12px;
   }
   .page > :global(*),
   .view > :global(*) {
