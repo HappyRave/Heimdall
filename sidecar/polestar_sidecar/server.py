@@ -6,9 +6,20 @@ import logging
 import sys
 from typing import TextIO
 
+from grpclib.const import Status
+from grpclib.exceptions import GRPCError
+
 from .command_error import CommandError
 
 log = logging.getLogger(__name__)
+
+
+def _server_failure(status: Status) -> str:
+    if status is Status.DEADLINE_EXCEEDED:
+        return "Polestar's servers didn't answer in time; try again"
+    if status is Status.UNAVAILABLE:
+        return "Polestar's servers are unavailable; try again later"
+    return f"Polestar's servers failed ({status.name.lower().replace('_', ' ')})"
 
 COMMANDS = {
     "start", "sign_in", "sign_out", "status", "sensors",
@@ -48,6 +59,9 @@ class Server:
             return {"id": rid, "ok": True, "data": await getattr(self.service, cmd)(**args)}
         except CommandError as e:
             return {"id": rid, "ok": False, "error": str(e)}
+        except GRPCError as e:
+            log.warning("Command %s failed on Polestar's servers: %s", cmd, e)
+            return {"id": rid, "ok": False, "error": _server_failure(e.status)}
         except Exception as e:
             log.exception("Command %s failed", cmd)
             return {"id": rid, "ok": False, "error": f"{type(e).__name__}: {e}"}

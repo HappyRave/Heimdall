@@ -3,6 +3,8 @@ import io
 import json
 
 import pytest
+from grpclib.const import Status
+from grpclib.exceptions import GRPCError
 
 from polestar_sidecar.command_error import CommandError
 from polestar_sidecar.server import Server
@@ -26,6 +28,12 @@ class Service:
 
     async def sensors(self):
         return {"power_kw": float("nan")}
+
+    async def flash(self):
+        raise GRPCError(Status.DEADLINE_EXCEEDED, "CallOptions deadline exceeded after 4.99s. [remote_addr=dtl-database-api]")
+
+    async def close_windows(self):
+        raise GRPCError(Status.PERMISSION_DENIED, "no")
 
     async def close(self):
         self.closed = True
@@ -51,6 +59,17 @@ async def test_refusal_message_passes_through():
 async def test_unexpected_error_names_its_type():
     s, _ = server()
     assert await s.handle('{"id": 3, "cmd": "lock"}') == {"id": 3, "ok": False, "error": "ValueError: boom"}
+
+
+async def test_a_polestar_server_failure_reads_as_one_and_logs_the_details(caplog):
+    s, _ = server()
+    assert await s.handle('{"id": 5, "cmd": "flash"}') == {
+        "id": 5, "ok": False, "error": "Polestar's servers didn't answer in time; try again",
+    }
+    assert await s.handle('{"id": 6, "cmd": "close_windows"}') == {
+        "id": 6, "ok": False, "error": "Polestar's servers failed (permission denied)",
+    }
+    assert "dtl-database-api" in caplog.text
 
 
 async def test_unknown_command():
