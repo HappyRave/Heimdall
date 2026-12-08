@@ -1,6 +1,6 @@
 {
   "name": "heimdall",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Windows tray app for a Polestar 2",
   "type": "module",
   "imports": {

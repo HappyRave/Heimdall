@@ -2,6 +2,23 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
+## v0.4.0 · 2026-12-08
+
+### Changed
+
+- When Polestar stops accepting your saved password, Heimdall signs you out with a notification, instead of failing every refresh.
+- The battery temperature cell only shows on cars that report it.
+- Trip weather loads all trips at once, so History fills in faster.
+- Buttons, toggles and sliders have labels and states for screen readers.
+
+### Fixed
+
+- The tray icon follows the taskbar when you switch only the Windows mode (taskbar) between light and dark.
+- A rare freeze when the tray menu updated.
+- Settings could be lost if the PC shut down while saving them.
+- Switching tabs quickly could open the wrong one, and a slow timer read could undo a change you just made.
+- The sign-in error line lost its colour.
+
 ## v0.3.2 · 2026-12-07
 
 ### Fixed
