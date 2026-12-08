@@ -28,7 +28,8 @@ class Server:
         self._write({"event": event, "data": data})
 
     def _write(self, message: dict) -> None:
-        self._out.write(json.dumps(message) + "\n")
+        # Strict JSON: the app can't read NaN or Infinity.
+        self._out.write(json.dumps(message, allow_nan=False) + "\n")
         self._out.flush()
 
     async def handle(self, line: str) -> dict:
@@ -68,5 +69,7 @@ class Server:
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
         # The app closed the pipe: it is quitting.
-        await asyncio.gather(*self._tasks)
+        for failed in await asyncio.gather(*self._tasks, return_exceptions=True):
+            if isinstance(failed, BaseException):
+                log.error("A request failed while quitting: %r", failed)
         await self.service.close()

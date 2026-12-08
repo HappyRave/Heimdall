@@ -5,6 +5,8 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
+# Restored at the end: the script runs in the caller's session.
+$callerKey = $env:TAURI_SIGNING_PRIVATE_KEY
 
 try {
   $pkgVersion = (Get-Content -Raw "package.json" | ConvertFrom-Json).version
@@ -50,7 +52,8 @@ try {
 
   $tauriArgs = @("tauri", "build", "--config", "src-tauri/tauri.release.conf.json")
   if ($Unsigned) {
-    $tauriArgs += @("--config", '{"bundle":{"createUpdaterArtifacts":false}}')
+    # A file, not inline JSON: Windows PowerShell strips the quotes from it on the way to pnpm.
+    $tauriArgs += @("--config", "src-tauri/tauri.unsigned.conf.json")
   } elseif (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
     $defaultKey = Join-Path $env:USERPROFILE ".tauri\heimdall.key"
     if (Test-Path $defaultKey) {
@@ -63,5 +66,6 @@ try {
   & pnpm @tauriArgs
   if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
 } finally {
+  $env:TAURI_SIGNING_PRIVATE_KEY = $callerKey
   Pop-Location
 }

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from polestar_api.exceptions import AuthError, NetworkError
+from polestar_api.exceptions import AuthError, MfaRequiredError, NetworkError
 from polestar_api.models.availability import Availability, AvailabilityStatus, UsageMode
 from polestar_api.models.battery import Battery, ChargerConnectionStatus, ChargingStatus, ChargingType
 from polestar_api.models.charging import (
@@ -188,8 +188,13 @@ class FakeApi:
     async def async_init(self):
         if self.gate is not None:
             await self.gate.wait()
+        # The messages the library raises.
         if self.password == "wrong":
-            raise AuthError("Login failed")
+            raise AuthError("Invalid username or password")
+        if self.password == "mfa":
+            raise MfaRequiredError("This account requires multi-factor authentication")
+        if self.password == "login page down":
+            raise AuthError("Keycloak login failed (status 503, page unknown)")
         if self.password == "offline":
             raise NetworkError("No network")
 

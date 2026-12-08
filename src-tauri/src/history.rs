@@ -44,7 +44,8 @@ pub struct Report {
     pub month_kwh_per_100km: Option<f64>,
 }
 
-fn kwh(pct: i64, capacity: f64) -> f64 {
+/// The energy `pct` percent of the battery holds.
+pub fn kwh(pct: i64, capacity: f64) -> f64 {
     round1(pct as f64 / 100.0 * capacity)
 }
 

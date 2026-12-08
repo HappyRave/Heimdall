@@ -70,6 +70,25 @@ describe('TimerRow', () => {
     expect(await screen.findByText(/No climate timer/)).toBeTruthy();
   });
 
+  it('a reread that started before a change cannot undo it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    setup();
+    await vi.advanceTimersByTimeAsync(0);
+    const toggle = () => screen.getByRole('switch', { name: 'Climate timer' });
+    await fireEvent.click(toggle());
+    await vi.advanceTimersByTimeAsync(0);
+    // The reread after the first change is under way when the second change is sent.
+    let reread!: (t: ReturnType<typeof timers>) => void;
+    climateTimers.mockReturnValueOnce(new Promise((r) => (reread = r)));
+    await vi.advanceTimersByTimeAsync(8_000);
+    await fireEvent.click(toggle());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    reread([{ ...timers()[0], active: false }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+  });
+
   it('keeps the edit open when the car refuses it, and cancel drops it', async () => {
     car.mockRejectedValue('The car is offline');
     setup();

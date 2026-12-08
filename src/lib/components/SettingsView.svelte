@@ -54,9 +54,10 @@
     ['appUpdate', 'App updates', 'When a new version of Heimdall is ready'],
   ];
 
-  function rename(value: string) {
-    const name = value.trim();
-    if (name && name !== settings.carName) onsave({ ...settings, carName: name });
+  function rename(input: HTMLInputElement) {
+    const name = input.value.trim();
+    if (!name) input.value = settings.carName;
+    else if (name !== settings.carName) onsave({ ...settings, carName: name });
   }
 
   // A value Rust refuses snaps back to the saved one.
@@ -74,9 +75,10 @@
   <div class="t">Car name</div>
   <input
     class="field name"
+    aria-label="Car name"
     value={settings.carName}
     maxlength="40"
-    onblur={(e) => rename(e.currentTarget.value)}
+    onblur={(e) => rename(e.currentTarget)}
     onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
   />
 </div>
@@ -84,7 +86,7 @@
   <div class="t">Auto refresh</div>
   <div class="seg">
     {#each CHOICES as [minutes, label]}
-      <button class:on={settings.refreshMinutes === minutes} onclick={() => onsave({ ...settings, refreshMinutes: minutes })}>{label}</button>
+      <button class:on={settings.refreshMinutes === minutes} aria-pressed={settings.refreshMinutes === minutes} onclick={() => onsave({ ...settings, refreshMinutes: minutes })}>{label}</button>
     {/each}
   </div>
 </div>
@@ -113,13 +115,13 @@
 <div class="row">
   <div class="t">Usable capacity<span>Turns % into kWh in History.</span></div>
   <label class="num">
-    <input class="field sm" type="number" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
+    <input class="field sm" type="number" aria-label="Usable capacity in kWh" min="10" max="200" step="0.5" value={settings.capacityKwh} onchange={(e) => setCapacity(e.currentTarget)} />kWh
   </label>
 </div>
 <div class="row">
   <div class="t">Price<span>For costs in History; leave empty to hide them.</span></div>
   <label class="num">
-    <input class="field sm" type="number" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
+    <input class="field sm" type="number" aria-label="Price per kWh in euros" min="0" max="10" step="0.01" value={settings.pricePerKwh ?? ''} onchange={(e) => setPrice(e.currentTarget)} />€/kWh
   </label>
 </div>
 <div class="row">
@@ -132,7 +134,7 @@
   <div class="t">Theme</div>
   <div class="seg">
     {#each THEMES as [value, label]}
-      <button class:on={settings.theme === value} onclick={() => onsave({ ...settings, theme: value })}>{label}</button>
+      <button class:on={settings.theme === value} aria-pressed={settings.theme === value} onclick={() => onsave({ ...settings, theme: value })}>{label}</button>
     {/each}
   </div>
 </div>
@@ -140,16 +142,15 @@
   <div class="t">Tray icon</div>
   <div class="seg icon-seg">
     {#each TRAY_ICONS as [value, label]}
-      <button class:on={settings.trayIcon === value} onclick={() => onsave({ ...settings, trayIcon: value })}>
+      <button class:on={settings.trayIcon === value} aria-pressed={settings.trayIcon === value} onclick={() => onsave({ ...settings, trayIcon: value })}>
         <svg class="tray-prev" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-          {#if value === 'ring'}
+          {#if value === 'ring' || value === 'heimdall'}
             <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" opacity="0.25" />
             <path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="currentColor" stroke-width="2" />
-          {:else if value === 'heimdall'}
-            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" opacity="0.25" />
-            <path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="currentColor" stroke-width="2" />
-            <polygon points="8,4.2 8.95,7.05 11.8,8 8.95,8.95 8,11.8 7.05,8.95 4.2,8 7.05,7.05" fill="currentColor" />
-            <circle cx="8" cy="8" r="0.65" fill="var(--gold)" />
+            {#if value === 'heimdall'}
+              <polygon points="8,4.2 8.95,7.05 11.8,8 8.95,8.95 8,11.8 7.05,8.95 4.2,8 7.05,7.05" fill="currentColor" />
+              <circle cx="8" cy="8" r="0.65" fill="var(--gold)" />
+            {/if}
           {:else}
             <polygon points="8.5,1 8.24,1.35 8.24,7.76 14.65,7.76 15,7.5 9.55,6.45" fill="currentColor" />
             <polygon points="7.5,15 7.76,14.65 7.76,8.24 1.35,8.24 1,8.5 6.45,9.55" fill="currentColor" />

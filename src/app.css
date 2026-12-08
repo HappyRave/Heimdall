@@ -95,7 +95,7 @@ input {
 .btn {
   height: 30px;
   padding: 0 14px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--tile2);
   font-weight: 600;
   font-size: 12px;
@@ -117,14 +117,23 @@ input {
   border: 1px solid var(--line);
 }
 
+/* Text colours for a reading: highlighted, fine, or a problem. */
 .gold-t {
   color: var(--goldt);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.bad {
+  color: var(--redt);
 }
 
 .ib {
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   display: grid;
   place-items: center;
   color: var(--tx2);
@@ -202,7 +211,7 @@ input {
 .field {
   background: var(--tile);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   outline: none;
 }
 
@@ -220,7 +229,7 @@ input {
 .tile {
   background: var(--tile);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 10px;
   color: var(--tx2);
   transition:
@@ -257,7 +266,7 @@ input {
 
 .kv > div {
   background: var(--tile);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 6px 9px;
 }
 
@@ -302,7 +311,7 @@ input {
 /* A chart card: a heading line with a big number, the drawing, then an axis. */
 .chart {
   background: var(--tile);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 8px 9px;
 }
 

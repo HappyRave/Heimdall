@@ -1,11 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { CarCommand, CarLocation, ClimateTimer, HistoryReport, MapData, Sensors, Settings, Snapshot, Status, UpdateState } from './types.ts';
+import type { CarCommand, CarLocation, ClimateTimer, HistoryReport, MapData, Sensors, Settings, Snapshot, UpdateState } from './types.ts';
 
 export const api = {
   snapshot: () => invoke<Snapshot>('snapshot'),
   checkUpdate: () => invoke<UpdateState>('check_update'),
   installUpdate: () => invoke<void>('install_update'),
-  refresh: () => invoke<Status>('refresh'),
+  refresh: () => invoke<void>('refresh'),
   sensors: () => invoke<Sensors>('sensors'),
   location: () => invoke<CarLocation | null>('location'),
   climateTimers: () => invoke<ClimateTimer[]>('climate_timers'),

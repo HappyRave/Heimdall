@@ -85,15 +85,17 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     tray::apply_appearance(app.handle(), initial_theme, initial_transparent);
     let handle = app.handle().clone();
     let window = popup.clone();
-    popup.on_window_event(move |event| match event {
-        WindowEvent::Focused(false) => tray::hide_popup(&handle, &window),
-        WindowEvent::ThemeChanged(_) => {
-            handle
-                .state::<AppState>()
-                .set_taskbar_light(taskbar_theme::taskbar_is_light());
-            tray::update(&handle);
+    popup.on_window_event(move |event| {
+        if let WindowEvent::Focused(false) = event {
+            tray::hide_popup(&handle, &window);
         }
-        _ => {}
+    });
+    let handle = app.handle().clone();
+    taskbar_theme::watch(move || {
+        handle
+            .state::<AppState>()
+            .set_taskbar_light(taskbar_theme::taskbar_is_light());
+        tray::update(&handle);
     });
 
     tauri::async_runtime::spawn(car_sync::start(app.handle().clone()));

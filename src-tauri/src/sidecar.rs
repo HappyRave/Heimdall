@@ -107,29 +107,58 @@ async fn each_line(pipe: impl AsyncRead + Unpin, name: &str, mut on_line: impl F
 /// One running sidecar process, spoken to with JSON lines over stdin/stdout. It exits on its
 /// own when its stdin closes, which happens when the app quits.
 struct Process {
-    pid: Option<u32>,
+    #[cfg(windows)]
+    handle: Option<KillHandle>,
     shutting_down: AtomicBool,
     stdin: tokio::sync::Mutex<ChildStdin>,
-    pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    /// `None` once its answers have ended, so a new request fails at once.
+    pending: Mutex<Option<HashMap<u64, oneshot::Sender<Reply>>>>,
     next_id: AtomicU64,
 }
 
+/// A handle to the process opened right after it started. Holding it keeps Windows from giving
+/// its PID to another program once it has exited.
 #[cfg(windows)]
-fn terminate_pid(pid: u32) {
-    use windows::Win32::{
-        Foundation::CloseHandle,
-        System::Threading::{
-            OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess,
-            WaitForSingleObject,
-        },
-    };
-    // SAFETY: `pid` came from `Child::id()`; we open, terminate, wait briefly, and close it.
-    unsafe {
-        if let Ok(handle) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
-            let _ = TerminateProcess(handle, 0);
-            let _ = WaitForSingleObject(handle, 2000);
-            let _ = CloseHandle(handle);
+struct KillHandle(windows::Win32::Foundation::HANDLE);
+
+// SAFETY: a process handle may be used and closed from any thread.
+#[cfg(windows)]
+unsafe impl Send for KillHandle {}
+#[cfg(windows)]
+unsafe impl Sync for KillHandle {}
+
+#[cfg(windows)]
+impl KillHandle {
+    fn open(pid: u32) -> Option<Self> {
+        use windows::Win32::System::Threading::{
+            OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+        };
+        // SAFETY: plain call; a failure is reported and leaves no handle.
+        match unsafe { OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) } {
+            Ok(h) => Some(Self(h)),
+            Err(e) => {
+                eprintln!("Can't hold on to the car service process: {e}");
+                None
+            }
         }
+    }
+
+    fn terminate(&self) {
+        use windows::Win32::System::Threading::{TerminateProcess, WaitForSingleObject};
+        // SAFETY: the handle is open until drop. Terminating a process that already exited fails
+        // harmlessly.
+        unsafe {
+            let _ = TerminateProcess(self.0, 0);
+            let _ = WaitForSingleObject(self.0, 2000);
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for KillHandle {
+    fn drop(&mut self) {
+        // SAFETY: opened in `open` and closed only here.
+        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
     }
 }
 
@@ -141,17 +170,17 @@ impl Process {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("Can't start the car service: {e}"))?;
-        let pid = child.id();
         let (Some(stdout), Some(stderr), Some(stdin)) =
             (child.stdout.take(), child.stderr.take(), child.stdin.take())
         else {
             return Err("The car service started without its pipes".into());
         };
         let me = Arc::new(Self {
-            pid,
+            #[cfg(windows)]
+            handle: child.id().and_then(KillHandle::open),
             shutting_down: AtomicBool::new(false),
             stdin: tokio::sync::Mutex::new(stdin),
-            pending: Mutex::new(HashMap::new()),
+            pending: Mutex::new(Some(HashMap::new())),
             next_id: AtomicU64::new(1),
         });
 
@@ -159,7 +188,12 @@ impl Process {
         tauri::async_runtime::spawn(async move {
             each_line(stdout, "answers", |line| match parse_line(line) {
                 Ok(Incoming::Response { id, result }) => {
-                    let waiter = reader.pending.lock().expect("pending lock").remove(&id);
+                    let waiter = reader
+                        .pending
+                        .lock()
+                        .expect("pending lock")
+                        .as_mut()
+                        .and_then(|p| p.remove(&id));
                     match waiter {
                         Some(tx) => {
                             // The requester gave up (timed out); nothing left to tell.
@@ -172,12 +206,12 @@ impl Process {
                 Err(e) => eprintln!("{e}"),
             })
             .await;
-            let waiting: Vec<_> = reader
+            let waiting = reader
                 .pending
                 .lock()
                 .expect("pending lock")
-                .drain()
-                .collect();
+                .take()
+                .unwrap_or_default();
             for (_, tx) in waiting {
                 let _ = tx.send(Err("The car service stopped".into()));
             }
@@ -208,15 +242,24 @@ impl Process {
     fn kill(&self) {
         self.shutting_down.store(true, Ordering::Release);
         #[cfg(windows)]
-        if let Some(pid) = self.pid {
-            terminate_pid(pid);
+        if let Some(handle) = &self.handle {
+            handle.terminate();
+        }
+    }
+
+    fn forget(&self, id: u64) {
+        if let Some(p) = self.pending.lock().expect("pending lock").as_mut() {
+            p.remove(&id);
         }
     }
 
     async fn request(&self, cmd: &str, args: Value) -> Reply {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        self.pending.lock().expect("pending lock").insert(id, tx);
+        match self.pending.lock().expect("pending lock").as_mut() {
+            Some(p) => p.insert(id, tx),
+            None => return Err("The car service stopped".into()),
+        };
         let line = json!({ "id": id, "cmd": cmd, "args": args }).to_string() + "\n";
         let written = {
             let mut stdin = self.stdin.lock().await;
@@ -226,14 +269,14 @@ impl Process {
             }
         };
         if let Err(e) = written {
-            self.pending.lock().expect("pending lock").remove(&id);
+            self.forget(id);
             return Err(format!("The car service isn't running ({e})"));
         }
         match tokio::time::timeout(REQUEST_TIMEOUT, rx).await {
             Ok(Ok(reply)) => reply,
             Ok(Err(_)) => Err("The car service stopped".into()),
             Err(_) => {
-                self.pending.lock().expect("pending lock").remove(&id);
+                self.forget(id);
                 Err(format!(
                     "The car service didn't answer \"{cmd}\" within {} s",
                     REQUEST_TIMEOUT.as_secs()
@@ -443,6 +486,11 @@ for line in sys.stdin:
     async fn a_service_that_goes_silent_but_lingers_is_stopped() {
         let (sidecar, events) = start_fake();
         assert!(sidecar.request("linger", json!({})).await.is_err());
+        // Still alive but deaf: a request now fails at once instead of waiting out its timeout.
+        let late = tokio::time::timeout(Duration::from_secs(2), sidecar.request("echo", json!({})))
+            .await
+            .expect("a request to a deaf service must not wait");
+        assert_eq!(late, Err("The car service stopped".into()));
         wait_for(
             &events,
             "sidecar_exited",

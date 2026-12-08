@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Emitter, Manager, Rect, WebviewWindow,
+    AppHandle, Manager, Rect, WebviewWindow,
     image::Image,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     window::{Effect, EffectsBuilder},
@@ -67,7 +67,7 @@ pub fn update(app: &AppHandle) {
         }
         *shown = Some(look.clone());
     }
-    if let Some(menu) = st.tray_menu.lock().expect("tray_menu lock").as_ref() {
+    if let Some(menu) = st.tray_menu.get() {
         menu.show_state(&look.summary.tooltip, look.climate_running);
     }
     let palette = if look.light_taskbar {
@@ -251,13 +251,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 }
 
 pub fn update_available(app: &AppHandle, version: Option<&str>) {
-    if let Some(menu) = app
-        .state::<AppState>()
-        .tray_menu
-        .lock()
-        .expect("tray_menu lock")
-        .as_ref()
-    {
+    if let Some(menu) = app.state::<AppState>().tray_menu.get() {
         menu.show_update(version);
     }
 }
@@ -286,10 +280,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-    *app.state::<AppState>()
-        .tray_menu
-        .lock()
-        .expect("tray_menu lock") = Some(menu);
+    if app.state::<AppState>().tray_menu.set(menu).is_err() {
+        return Err(std::io::Error::other("The tray was created twice").into());
+    }
     update(app);
     Ok(())
 }
@@ -312,9 +305,7 @@ pub fn show_popup(app: &AppHandle) {
         eprintln!("Can't show the popup: {e}");
         return;
     }
-    if let Err(e) = app.emit("opened", ()) {
-        eprintln!("Can't tell the popup it opened: {e}");
-    }
+    car_sync::emit(app, "opened", ());
     let auto = st.settings().refresh_minutes.is_some();
     if auto && st.signed_in() {
         let app = app.clone();
@@ -364,7 +355,5 @@ pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
         .hidden_at
         .lock()
         .expect("hidden_at lock") = Some(Instant::now());
-    if let Err(e) = app.emit("hiding", ()) {
-        eprintln!("Can't tell the popup it is hiding: {e}");
-    }
+    car_sync::emit(app, "hiding", ());
 }

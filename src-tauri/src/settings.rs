@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{fs, io, path::Path};
+use std::{
+    fs,
+    io::{self, Write},
+    path::Path,
+};
 
 /// Refresh intervals offered in the settings page, in minutes; `None` is manual only.
 pub const REFRESH_CHOICES: [Option<u32>; 4] = [None, Some(60), Some(30), Some(10)];
@@ -151,10 +155,15 @@ impl Settings {
             fs::create_dir_all(dir)?;
         }
         let temp = path.with_extension("json.tmp");
-        fs::write(
-            &temp,
-            serde_json::to_string_pretty(self).map_err(io::Error::other)?,
+        let mut file = fs::File::create(&temp)?;
+        file.write_all(
+            serde_json::to_string_pretty(self)
+                .map_err(io::Error::other)?
+                .as_bytes(),
         )?;
+        // On disk before the rename, or a power cut could leave the new name on an empty file.
+        file.sync_all()?;
+        drop(file);
         fs::rename(&temp, path)
     }
 

@@ -13,7 +13,7 @@ use std::{
     },
     time::Duration,
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::Notify;
 
@@ -107,8 +107,8 @@ fn set_state(app: &AppHandle, next: UpdateState) -> UpdateState {
         *guard = next.clone();
         changed
     };
-    if changed && let Err(e) = app.emit("update", &next) {
-        eprintln!("Can't send update state to the popup: {e}");
+    if changed {
+        car_sync::emit(app, "update", &next);
     }
     next
 }
@@ -323,9 +323,8 @@ pub async fn run(app: AppHandle) {
     let mut delay = INITIAL_DELAY;
     loop {
         let updater = app.state::<Updater>();
+        // Created before settings are read: `notify_waiters` reaches it from here on.
         let changed = updater.changed.notified();
-        tokio::pin!(changed);
-        changed.as_mut().enable();
         let enabled = app.state::<AppState>().settings().auto_check_updates;
         if !enabled {
             changed.await;

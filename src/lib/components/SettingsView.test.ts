@@ -32,10 +32,11 @@ describe('SettingsView', () => {
     await fireEvent.blur(name, { target: { value: '  Ghost ' } });
     expect(onsave).toHaveBeenLastCalledWith({ ...settings, carName: 'Ghost' });
     onsave.mockClear();
-    for (const same of ['   ', settings.carName]) {
-      await fireEvent.blur(name, { target: { value: same } });
-    }
+    await fireEvent.blur(name, { target: { value: settings.carName } });
+    await fireEvent.blur(name, { target: { value: '   ' } });
     expect(onsave).not.toHaveBeenCalled();
+    // A blank name is not a name: the field shows the saved one again.
+    expect(name.value).toBe(settings.carName);
   });
 
   it('saves each choice and toggle', async () => {

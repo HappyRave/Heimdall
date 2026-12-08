@@ -154,7 +154,8 @@
   });
 
   const shown = $derived([...tiles.values()].filter((t) => t.z === shownZoom));
-  const joined = (layer: Layer) => shown.map((t) => t[layer]).join('');
+  // Joined once per tile change, not again for every zoom step that only changes line widths.
+  const paths = $derived(Object.fromEntries([...AREAS, ...ROADS.map(([l]) => l)].map((l) => [l, shown.map((t) => t[l]).join('')])) as Record<Layer, string>);
   const scale = $derived(2 ** (view.zoom - HOME_ZOOM));
   const centre = $derived(world([view.lat, view.lon]));
   const transform = $derived(`translate(${W / 2} ${H / 2}) scale(${scale}) translate(${-centre[0]} ${-centre[1]})`);
@@ -255,14 +256,14 @@
     </defs>
     <g class="streets" class:empty={shown.length === 0}>
       <g {transform}>
-        {#each AREAS as layer}<path d={joined(layer)} class={layer} fill-rule="evenodd" />{/each}
+        {#each AREAS as layer}<path d={paths[layer]} class={layer} fill-rule="evenodd" />{/each}
         {#each ROADS as [layer, width]}
           {#if layer === 'minor' || layer === 'major'}
-            <path d={joined(layer)} class="casing" stroke-width={(width + 1.6) * weight} vector-effect="non-scaling-stroke" />
+            <path d={paths[layer]} class="casing" stroke-width={(width + 1.6) * weight} vector-effect="non-scaling-stroke" />
           {/if}
         {/each}
         {#each ROADS as [layer, width]}
-          <path d={joined(layer)} class="road {layer}" stroke-width={width * weight} vector-effect="non-scaling-stroke" />
+          <path d={paths[layer]} class="road {layer}" stroke-width={width * weight} vector-effect="non-scaling-stroke" />
         {/each}
       </g>
       {#each labels as l, i}

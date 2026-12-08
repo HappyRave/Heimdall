@@ -26,6 +26,7 @@ describe('HeatChip', () => {
     for (const level of [0, 1, 3]) {
       const { unmount } = render(HeatChip, { label: 'Left', level, disabled: false, onclick: () => {} });
       expect(document.querySelectorAll('.lv b.on')).toHaveLength(level);
+      expect(screen.getByRole('button', { name: `Left, heat ${level} of 3` })).toBeTruthy();
       expect(screen.getByRole('button').classList.contains('on')).toBe(level > 0);
       unmount();
     }
@@ -37,6 +38,7 @@ describe('Tabs', () => {
     const onview = vi.fn();
     render(Tabs, { view: 'history', busy: 'map', onview });
     expect(screen.getByRole('button', { name: 'History' }).classList.contains('on')).toBe(true);
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('History');
     expect(screen.getByRole('button', { name: 'Map' }).classList.contains('busy')).toBe(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Sensors' }));
     expect(onview).toHaveBeenCalledWith('sensors');

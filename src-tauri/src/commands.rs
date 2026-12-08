@@ -19,7 +19,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -80,7 +80,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn refresh(app: AppHandle) -> Result<Value, String> {
+pub async fn refresh(app: AppHandle) -> Result<(), String> {
     car_sync::refresh(&app).await
 }
 
@@ -254,9 +254,7 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<Setting
     if settings.theme != previous.theme || settings.transparent != previous.transparent {
         tray::apply_appearance(&app, settings.theme, settings.transparent);
     }
-    if let Err(e) = app.emit("settings", &settings) {
-        eprintln!("Can't send settings to the popup: {e}");
-    }
+    car_sync::emit(&app, "settings", &settings);
     if settings.heat != previous.heat {
         car_sync::republish_status(&app);
     }

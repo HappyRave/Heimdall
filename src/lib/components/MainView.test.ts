@@ -29,7 +29,8 @@ describe('MainView', () => {
   it('asks before unlocking, and cancel sends nothing', async () => {
     setup();
     await fireEvent.click(button(/^Locked/));
-    expect(screen.getByText('Unlock Mako?')).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: 'Unlock Mako?' })).toBeTruthy();
+    expect(document.activeElement).toBe(button('Cancel'));
     await fireEvent.click(button('Cancel'));
     expect(car).not.toHaveBeenCalled();
     await fireEvent.click(button(/^Locked/));

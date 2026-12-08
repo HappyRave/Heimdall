@@ -36,7 +36,4 @@
     align-items: center;
     gap: 5px;
   }
-  .bad {
-    color: var(--redt);
-  }
 </style>

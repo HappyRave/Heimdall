@@ -1,4 +1,4 @@
-use crate::{reading::Reading, weather::Weather};
+use crate::{history, reading::Reading, weather::Weather};
 use serde::Serialize;
 
 /// Odometer gains below this between two readings are rounding, not driving.
@@ -33,7 +33,7 @@ fn trip(run: &[Reading], capacity: f64) -> Trip {
     let (first, last) = (&run[0], &run[run.len() - 1]);
     let km = round1(last.odometer_km.unwrap_or(0.0) - first.odometer_km.unwrap_or(0.0));
     let charged = run.iter().any(Reading::is_charging) || last.soc > first.soc;
-    let kwh = (!charged).then(|| round1((first.soc - last.soc) as f64 / 100.0 * capacity));
+    let kwh = (!charged).then(|| history::kwh(first.soc - last.soc, capacity));
     let temps: Vec<f64> = run.iter().filter_map(|r| r.outside_c).collect();
     Trip {
         start: first.at,

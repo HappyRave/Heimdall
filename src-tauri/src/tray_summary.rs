@@ -1,4 +1,4 @@
-use crate::ring_icon::RingState;
+use crate::{ring_icon::RingState, status::is_charging};
 use serde_json::Value;
 
 const LOW_SOC: u8 = 15;
@@ -45,7 +45,7 @@ pub fn summarize(name: &str, status: Option<&Value>) -> TraySummary {
             tooltip: format!("{name} · offline · {pct}%"),
         };
     }
-    if battery["charging"] == "charging" {
+    if is_charging(status) {
         let mut tip = format!("{name} · {pct}%");
         if let Some(kw) = battery["power_kw"].as_f64().filter(|kw| *kw > 0.0) {
             tip += &format!(" · {kw} kW");

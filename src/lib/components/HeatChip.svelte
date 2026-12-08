@@ -11,7 +11,7 @@
   }: { label: string; level: number; disabled: boolean; icon?: IconName; onclick: () => void } = $props();
 </script>
 
-<button class="chip" class:on={level > 0} {disabled} {onclick} title="Tap to change the heat level">
+<button class="chip" class:on={level > 0} {disabled} {onclick} aria-label="{label}, heat {level} of 3" title="Tap to change the heat level">
   <Icon name={icon} size={14} />{label}
   <i class="lv">
     {#each [1, 2, 3] as n}<b class:on={n <= level}></b>{/each}

@@ -4,6 +4,7 @@ use crate::{
     trips::Trip,
     weather::{Cell, PAST_DAYS, Weather, WeatherSource},
 };
+use futures_util::future::join_all;
 use std::collections::HashMap;
 
 const HOUR: i64 = 3600;
@@ -28,7 +29,7 @@ pub async fn fill_from(
 }
 
 /// Gives each trip its weather from the local store, then fetches the spots still missing
-/// once each and fills in again. Trips older than the service keeps stay without.
+/// once each, all at the same time, and fills in again. Trips older than the service keeps stay without.
 async fn fill<F: Future<Output = Result<Vec<(i64, Weather)>, String>>>(
     fetch: impl Fn(Cell, i64) -> F,
     store: &HistoryStore,
@@ -50,10 +51,14 @@ async fn fill<F: Future<Output = Result<Vec<(i64, Weather)>, String>>>(
     if missing.is_empty() {
         return Ok(());
     }
-    for (cell, oldest) in &missing {
-        let hours = fetch(*cell, (now - oldest) / DAY + 1).await?;
+    let fetched = join_all(missing.iter().map(|(&cell, oldest)| {
+        let hours = fetch(cell, (now - oldest) / DAY + 1);
+        async move { (cell, hours.await) }
+    }))
+    .await;
+    for (cell, hours) in fetched {
         store
-            .save_weather(*cell, &hours)
+            .save_weather(cell, &hours?)
             .map_err(|e| e.to_string())?;
     }
     for t in trips.iter_mut().filter(|t| t.weather.is_none()) {
@@ -111,6 +116,29 @@ mod tests {
         fill(fetch, &store, &mut again, NOW).await.unwrap();
         assert_eq!(calls.borrow().len(), 1);
         assert_eq!(again[0].weather, Some(RAIN));
+    }
+
+    #[tokio::test]
+    async fn spots_are_fetched_at_the_same_time() {
+        let store = HistoryStore::in_memory().unwrap();
+        // Each fetch waits for the other: done one after another, neither would finish.
+        let both = tokio::sync::Barrier::new(2);
+        let fetch = |_: Cell, _: i64| async {
+            both.wait().await;
+            Ok(vec![(NOW - 3600, RAIN)])
+        };
+        let mut trips = [
+            trip(NOW - 3600, Some(HOME)),
+            trip(NOW - 3600, Some((48.85, 2.35))),
+        ];
+        tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            fill(fetch, &store, &mut trips, NOW),
+        )
+        .await
+        .expect("fetched one after another")
+        .unwrap();
+        assert_eq!(trips.map(|t| t.weather), [Some(RAIN), Some(RAIN)]);
     }
 
     #[tokio::test]

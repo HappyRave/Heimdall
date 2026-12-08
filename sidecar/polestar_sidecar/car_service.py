@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from polestar_api import PolestarApi
-from polestar_api.exceptions import AuthError
+from polestar_api.exceptions import AuthError, MfaRequiredError
 from polestar_api.models.charging import (
     BatteryChargeTimer,
     ChargeTargetLevelSettingType,
@@ -42,6 +43,31 @@ SEATS = {"fl", "fr", "rl", "rr"}
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
+def _login_rejected(e: AuthError) -> bool:
+    """Whether Polestar turned the email and password down, rather than its login failing.
+    The library tells the two apart only by message."""
+    return isinstance(e, MfaRequiredError) or str(e) == "Invalid username or password"
+
+
+def _forgets_a_rejected_login(read_or_command):
+    """For a read or command on the car. When the library's fallback login finds the password
+    no longer works (changed elsewhere), the login is forgotten at once: every later poll would
+    send it again and could lock the Polestar ID."""
+
+    @functools.wraps(read_or_command)
+    async def run(self: CarService, *args, **kwargs):
+        api = self._api
+        try:
+            return await read_or_command(self, *args, **kwargs)
+        except AuthError as e:
+            if not _login_rejected(e):
+                raise
+            await self._forget_rejected_login(api, e)
+            raise CommandError("Polestar no longer accepts the saved password; sign in again") from e
+
+    return run
+
+
 def _invocation(response) -> dict:
     r = response.response
     if r is None:
@@ -62,7 +88,7 @@ def _chronos_code(code: int) -> dict:
     try:
         status = ChronosStatus(code)
     except ValueError:
-        status = ChronosStatus.UNKNOWN_ERROR
+        raise CommandError(f"Refused by the car (unknown code {code})") from None
     if status not in CHRONOS_SUCCESS_STATES:
         raise CommandError(f"Refused by the car ({status.name.lower()})")
     return {"sent": status.name.lower()}
@@ -106,7 +132,8 @@ class CarService:
 
     async def start(self) -> dict:
         """Signs in with the saved login. A rejected login means signed out; any other failure
-        (no network yet, Polestar down) is raised so the app can try again later."""
+        (no network yet, Polestar or its login page down) is raised so the app can try again
+        later."""
         async with self._session:
             saved = self._credentials.load()
             if saved is None:
@@ -114,6 +141,8 @@ class CarService:
             try:
                 await self._connect(*saved)
             except AuthError as e:
+                if not _login_rejected(e):
+                    raise
                 # Forgotten, so retries can't lock the Polestar ID with a stale password.
                 log.warning("Saved login rejected, forgetting it: %s", e)
                 self._credentials.clear()
@@ -140,6 +169,19 @@ class CarService:
     async def close(self) -> None:
         async with self._session:
             await self._disconnect()
+
+    async def _forget_rejected_login(self, api, e: AuthError) -> None:
+        """Signs out of the session `api` belongs to and tells the app. Reads that fail together
+        all land here; only the first finds `api` still current."""
+        async with self._session:
+            if api is None or self._api is not api:
+                return
+            saved = self._credentials.load()
+            log.warning("Polestar rejected the saved login mid-session, forgetting it: %s", e)
+            await self._disconnect()
+            self._credentials.clear()
+            self._tokens.clear()
+        self._emit("signed_out", {"email": saved[0] if saved else None})
 
     async def _connect(self, email: str, password: str) -> None:
         """Signs in, and only once that worked replaces the current session."""
@@ -191,6 +233,7 @@ class CarService:
             }
         return self._details
 
+    @_forgets_a_rejected_login
     async def status(self) -> dict:
         car = self._vehicle()
         readings, (odometer, parked) = await self._read(car.get_odometer, car.get_parked_location)
@@ -199,6 +242,7 @@ class CarService:
         data["parked"] = snapshot.location(parked)
         return data
 
+    @_forgets_a_rejected_login
     async def sensors(self) -> dict:
         car = self._vehicle()
         readings, (odometer, amp, timer, details) = await self._read(
@@ -211,6 +255,7 @@ class CarService:
 
     # -- Commands
 
+    @_forgets_a_rejected_login
     async def climate_start(self, seats: dict, wheel: int) -> dict:
         unknown = set(seats) - SEATS
         if unknown:
@@ -222,21 +267,27 @@ class CarService:
             steering_wheel=_heat(wheel),
         ))
 
+    @_forgets_a_rejected_login
     async def climate_stop(self) -> dict:
         return _invocation(await self._vehicle().stop_climate())
 
+    @_forgets_a_rejected_login
     async def lock(self) -> dict:
         return _invocation(await self._vehicle().lock())
 
+    @_forgets_a_rejected_login
     async def unlock(self) -> dict:
         return _invocation(await self._vehicle().unlock())
 
+    @_forgets_a_rejected_login
     async def flash(self) -> dict:
         return _invocation(await self._vehicle().honk_flash(HonkFlashAction.FLASH))
 
+    @_forgets_a_rejected_login
     async def close_windows(self) -> dict:
         return _invocation(await self._vehicle().close_windows())
 
+    @_forgets_a_rejected_login
     async def set_target_soc(self, level: int) -> dict:
         if not _is_int(level) or not 40 <= level <= 100 or level % 10:
             raise CommandError(f"Charge limit must be 40–100% in steps of 10, got {level}")
@@ -248,6 +299,7 @@ class CarService:
         self._target = dataclasses.replace(t, target_level=level, setting_type=kind) if t else TargetSocResponse(target_level=level, setting_type=kind)
         return result
 
+    @_forgets_a_rejected_login
     async def set_amp_limit(self, amps: int) -> dict:
         amp_range = (await self._car_details())["amp_range"]
         if amp_range is None:
@@ -257,20 +309,24 @@ class CarService:
             raise CommandError(f"Amp limit must be {low}–{high} A, got {amps!r}")
         return _chronos(await self._vehicle().set_amp_limit(amps))
 
+    @_forgets_a_rejected_login
     async def set_charge_timer(self, start: str, stop: str, active: bool) -> dict:
         offset = datetime.now().astimezone().utcoffset()
         zone = TimeZoneOffset(offset_minutes=int(offset.total_seconds() // 60))
         timer = BatteryChargeTimer(start=_daily_time(start, zone), stop=_daily_time(stop, zone), activated=active)
         return _chronos(await self._vehicle().set_charge_timer(timer))
 
+    @_forgets_a_rejected_login
     async def location(self) -> dict | None:
         return snapshot.location(await self._vehicle().get_parked_location())
 
     # -- Climate timers
 
+    @_forgets_a_rejected_login
     async def climate_timers(self) -> list[dict]:
         return [snapshot.timer(t) for t in await self._vehicle().get_climate_timers()]
 
+    @_forgets_a_rejected_login
     async def set_climate_timer(self, hour: int, minute: int, active: bool, weekdays: list[int], id: str = "") -> dict:
         if not (_is_int(hour) and _is_int(minute) and 0 <= hour <= 23 and 0 <= minute <= 59):
             raise CommandError(f"Invalid time {hour!r}:{minute!r}")
@@ -290,6 +346,7 @@ class CarService:
             )
             return _chronos_code(await self._vehicle().set_climate_timer(timer))
 
+    @_forgets_a_rejected_login
     async def delete_climate_timer(self, id: str) -> dict:
         async with self._timer_writes:
             return _chronos_code(await self._vehicle().delete_climate_timer(id))
@@ -316,5 +373,8 @@ class CarService:
         except Exception as e:
             log.exception("Live battery stream failed")
             error = str(e)
-        self._live_task = None
-        self._emit("live_ended", {"error": error})
+        finally:
+            # Every end is told, a cancelled one too, so the app never counts on a stream that's gone.
+            if self._live_task is asyncio.current_task():
+                self._live_task = None
+            self._emit("live_ended", {"error": error})

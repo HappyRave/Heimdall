@@ -104,8 +104,10 @@
     }
     pending = v;
     const ok = await busy(loader.load);
-    if (pending === v && ok) go(v);
+    // A tab picked since then is still on its way; leave it be.
+    if (pending !== v) return;
     pending = null;
+    if (ok) go(v);
   }
 
   // The Car tab shows where the car is parked, so the position is read each time the popup opens.
@@ -162,6 +164,7 @@
       listen<{ signedIn: boolean | null; email: string | null }>('session', (e) => {
         if (snap) Object.assign(snap, e.payload);
         if (e.payload.signedIn) readLocation();
+        else if (e.payload.signedIn === false) (banner = null), (tracker.error = null);
       }),
       listen<Settings>('settings', (e) => {
         if (snap) snap.settings = e.payload;

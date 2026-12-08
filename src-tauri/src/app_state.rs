@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::{
     path::PathBuf,
     sync::{
-        Mutex, MutexGuard,
+        Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -42,6 +42,8 @@ pub struct AppState {
     pub commands: Mutex<Tracker>,
     /// Held across a status read and its use, so reads don't overlap.
     pub status_reads: tokio::sync::Mutex<()>,
+    /// Held while live updates are switched on or off, so two switches can't cross.
+    pub live_switch: tokio::sync::Mutex<()>,
     /// Whether a sign-in with the saved login is running, so only one runs at a time.
     pub starting: AtomicBool,
     /// Cuts short the wait between sign-in tries, when a fresh car service is ready.
@@ -52,7 +54,9 @@ pub struct AppState {
     pub hidden_at: Mutex<Option<Instant>>,
     /// Where the tray icon is on screen, learned from its mouse events.
     pub tray_rect: Mutex<Option<Area>>,
-    pub tray_menu: Mutex<Option<TrayMenu>>,
+    /// Set once the tray exists. Not behind a mutex: changing a menu item waits on the main
+    /// thread, which may itself be waiting for that mutex.
+    pub tray_menu: OnceLock<TrayMenu>,
     /// What the tray shows now, so an unchanged update draws nothing.
     pub tray_look: Mutex<Option<TrayLook>>,
     /// Whether the Windows taskbar is light; read at launch and when the theme changes.
@@ -87,6 +91,7 @@ impl AppState {
             session: Mutex::new(Session::default()),
             commands: Mutex::new(Tracker::default()),
             status_reads: tokio::sync::Mutex::new(()),
+            live_switch: tokio::sync::Mutex::new(()),
             starting: AtomicBool::new(false),
             start_now: Notify::new(),
             sidecar_restarts: Mutex::new(Backoff::new(
@@ -96,7 +101,7 @@ impl AppState {
             )),
             hidden_at: Mutex::new(None),
             tray_rect: Mutex::new(None),
-            tray_menu: Mutex::new(None),
+            tray_menu: OnceLock::new(),
             tray_look: Mutex::new(None),
             taskbar_light: AtomicBool::new(taskbar_light),
             show_on_start: AtomicBool::new(show_on_start),

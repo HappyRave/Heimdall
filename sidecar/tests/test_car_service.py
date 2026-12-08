@@ -12,6 +12,7 @@ from polestar_api.models.parking_climate_timer import ParkingClimateTimer
 
 from polestar_sidecar.car_service import CarService
 from polestar_sidecar.command_error import CommandError
+from polestar_sidecar.server import COMMANDS
 
 from . import fakes
 
@@ -79,11 +80,20 @@ async def test_sign_out_closes_and_forgets():
         await h.service.status()
 
 
-async def test_start_with_a_rejected_login_is_signed_out_and_forgets_it():
-    h = Harness(saved=("me@example.com", "wrong"))
+@pytest.mark.parametrize("password", ["wrong", "mfa"])
+async def test_start_with_a_rejected_login_is_signed_out_and_forgets_it(password):
+    h = Harness(saved=("me@example.com", password))
     assert await h.service.start() == {"signed_in": False, "email": "me@example.com"}
     assert h.apis[0].closed
     assert h.credentials.saved is None and h.tokens.cleared == 1
+
+
+async def test_start_keeps_the_login_when_the_login_page_fails():
+    h = Harness(saved=("me@example.com", "login page down"))
+    with pytest.raises(AuthError, match="status 503"):
+        await h.service.start()
+    assert h.apis[0].closed
+    assert h.credentials.saved == ("me@example.com", "login page down") and h.tokens.cleared == 0
 
 
 async def test_a_failed_sign_in_keeps_the_working_session():
@@ -99,6 +109,44 @@ async def test_a_good_sign_in_replaces_the_session():
     h = await signed_in()
     await h.service.sign_in("other@example.com", "pw")
     assert h.apis[0].closed and not h.apis[1].closed
+
+
+def refuse_logins(h: Harness, message: str = "Invalid username or password") -> None:
+    """The car's reads fail as when the library's fallback login meets a changed password."""
+
+    async def refused():
+        # Yields first, so reads sent together are all in flight when they fail.
+        await asyncio.sleep(0)
+        raise AuthError(message)
+
+    h.car.get_availability = refused
+    h.car.get_parked_location = refused
+
+
+async def test_a_password_rejected_mid_session_is_forgotten_once_and_reported():
+    h = await signed_in()
+    refuse_logins(h)
+    results = await asyncio.gather(h.service.status(), h.service.location(), return_exceptions=True)
+    assert all(isinstance(r, CommandError) and "sign in again" in str(r) for r in results)
+    assert h.credentials.saved is None and h.tokens.cleared == 1 and h.apis[0].closed
+    assert h.events == [("signed_out", {"email": "me@example.com"})]
+    with pytest.raises(CommandError, match="Not signed in"):
+        await h.service.status()
+
+
+def test_every_read_and_command_forgets_a_rejected_login():
+    session = {"start", "sign_in", "sign_out", "live"}
+    unguarded = [c for c in COMMANDS - session if not hasattr(getattr(CarService, c), "__wrapped__")]
+    assert unguarded == []
+
+
+async def test_a_failing_login_page_mid_session_keeps_the_login():
+    h = await signed_in()
+    refuse_logins(h, "Keycloak login failed (status 503, page unknown)")
+    with pytest.raises(AuthError, match="status 503"):
+        await h.service.status()
+    assert h.credentials.saved == ("me@example.com", "pw") and not h.apis[0].closed
+    assert h.events == []
 
 
 async def test_start_without_network_raises_so_the_app_retries():
@@ -232,7 +280,7 @@ async def test_commands_polestar_did_not_answer_are_refused():
     with pytest.raises(CommandError, match=r"Refused by the car \(code 0\)"):
         await h.service.set_amp_limit(10)
     h.car.chronos_code = 9999
-    with pytest.raises(CommandError, match=r"Refused by the car \(unknown_error\)"):
+    with pytest.raises(CommandError, match=r"Refused by the car \(unknown code 9999\)"):
         await h.service.delete_climate_timer("a")
 
 
@@ -366,4 +414,19 @@ async def test_live_off_cancels_a_running_stream():
     # Let the stream start, so it is cancelled mid-read.
     await asyncio.sleep(0.01)
     assert await h.service.live(False) == {"live": False}
-    assert h.events == []
+    assert h.events == [("live_ended", {"error": None})]
+
+
+async def test_a_new_sign_in_ends_the_live_stream_and_says_so():
+    h = await signed_in()
+
+    async def endless():
+        while True:
+            await asyncio.sleep(1)
+            yield fakes.battery()
+
+    h.car.stream_battery = endless
+    await h.service.live(True)
+    await asyncio.sleep(0.01)
+    await h.service.sign_in("other@example.com", "pw")
+    assert h.events == [("live_ended", {"error": None})]

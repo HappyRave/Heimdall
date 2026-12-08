@@ -86,10 +86,9 @@ export class FakeCar {
     return copy(this.#snap);
   }
 
-  async refresh(): Promise<Status> {
+  async refresh(): Promise<void> {
     await wait(SEND_MS);
     this.#publish();
-    return copy(this.#status);
   }
 
   async sensors(): Promise<Sensors> {

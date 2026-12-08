@@ -23,7 +23,7 @@
 <nav class="seg tabs" style:--tabs={TABS.length}>
   <span class="pill" class:gone={at < 0} style:transform="translateX(calc({shown} * (100% + 2px)))"></span>
   {#each TABS as [v, icon, label]}
-    <button class:on={view === v} class:busy={busy === v} onclick={() => onview(v)}><Icon name={icon} size={14} />{label}</button>
+    <button class:on={view === v} class:busy={busy === v} aria-current={view === v ? 'page' : undefined} aria-busy={busy === v} onclick={() => onview(v)}><Icon name={icon} size={14} />{label}</button>
   {/each}
 </nav>
 

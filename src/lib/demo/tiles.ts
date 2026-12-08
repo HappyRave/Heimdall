@@ -49,17 +49,18 @@ export function sortTile(bytes: Uint8Array, z: number, x: number, y: number): Ma
     for (let i = 0; i < layer.length; i++) {
       const f: VectorTileFeature = layer.feature(i);
       const cls = String(f.properties.class ?? '');
-      const lines = f.loadGeometry().map((l) => l.map((p) => toLatLon(z, x, y, p.x, p.y, f.extent)));
+      // Only the features kept are projected.
+      const lines = () => f.loadGeometry().map((l) => l.map((p) => toLatLon(z, x, y, p.x, p.y, f.extent)));
       if (name === 'transportation_name' && f.type !== 3 && !['path', 'track', ''].includes(cls)) {
         const label = f.properties.name;
         if (typeof label === 'string') {
-          for (const line of lines) map.names.push({ name: shortName(label), major: MAJOR.includes(cls), line });
+          for (const line of lines()) map.names.push({ name: shortName(label), major: MAJOR.includes(cls), line });
         }
         continue;
       }
       const target = layerFor(name, f.type === 3, cls);
       if (!target) continue;
-      const rings: MapShape = lines.filter((l) => l.length > 1);
+      const rings: MapShape = lines().filter((l) => l.length > 1);
       if (f.type === 3) map[target].push(rings);
       else map[target].push(...rings.map((l) => [l]));
     }

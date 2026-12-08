@@ -17,16 +17,21 @@
   let failed = $state<string | null>(null);
   let draft = $state<{ time: string; days: number[] } | null>(null);
   let reload: ReturnType<typeof setTimeout> | undefined;
+  // Bumped by every read and change, so a read can tell a newer change came after it started.
+  let version = 0;
 
   const timer = $derived(timers?.slice().sort((a, b) => a.index - b.index)[0] ?? null);
   const busy = $derived(tracker.label('climateTimer'));
 
   async function load() {
+    const mine = ++version;
     try {
-      timers = await api.climateTimers();
+      const read = await api.climateTimers();
+      if (mine !== version) return;
+      timers = read;
       failed = null;
     } catch (e) {
-      failed = String(e);
+      if (mine === version) failed = String(e);
     }
   }
 
@@ -37,6 +42,7 @@
 
   async function send(next: ClimateTimer | null, cmd: 'set_climate_timer' | 'delete_climate_timer', args: Record<string, unknown>) {
     if (await tracker.run('climateTimer', cmd, args)) {
+      version++;
       const rest = (timers ?? []).filter((t) => t.id !== (next ?? timer)?.id);
       timers = next ? [next, ...rest] : rest;
       draft = null;
@@ -65,9 +71,14 @@
 {#if draft}
   <div class="tmr editing">
     <Icon name="clock" size={15} />
-    <input class="field sm" type="time" bind:value={draft.time} />
+    <input class="field sm" type="time" aria-label="Ready at" bind:value={draft.time} />
     <div class="days">
-      {#each DAYS as label, i}<button class:on={draft.days.includes(i + 1)} onclick={() => flip(i + 1)}>{label}</button>{/each}
+      {#each DAYS as label, i}<button
+          class:on={draft.days.includes(i + 1)}
+          aria-pressed={draft.days.includes(i + 1)}
+          aria-label={DAY_NAMES[i]}
+          onclick={() => flip(i + 1)}>{label}</button
+        >{/each}
     </div>
     <div class="acts">
       {#if timer}<button class="btn ghost" disabled={!!busy} onclick={() => send(null, 'delete_climate_timer', { id: timer.id })}>Remove</button>{/if}

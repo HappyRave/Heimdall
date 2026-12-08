@@ -112,6 +112,16 @@ describe('SensorsView', () => {
     expect(times()[1].value).toBe('07:00');
   });
 
+  it('leaves a time the car did not report empty, and sends nothing until it is set', async () => {
+    const s = fresh();
+    setup({ ...s, charging: { ...s.charging!, timer: { start: null, stop: '06:00', active: false } } });
+    expect(times()[0].value).toBe('');
+    await fireEvent.click(screen.getByRole('switch', { name: 'Charge timer' }));
+    expect((screen.getByText('Send to car') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.change(times()[0], { target: { value: '23:00' } });
+    expect((screen.getByText('Send to car') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('describes the body, health and car in words', () => {
     const s = sensorsOf(status('open', NOW_S));
     setup({ ...s, health: { ...s.health!, v12_ok: null, lights_failed: ['Brake light'] }, car: null });

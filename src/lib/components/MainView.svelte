@@ -81,11 +81,12 @@
 {/if}
 
 {#if confirmUnlock}
-  <div class="sheet">
+  <div class="sheet" role="alertdialog" aria-label="Unlock {settings.carName}?">
     <b>Unlock {settings.carName}?</b>
     <span>The car unlocks wherever it is.</span>
     <div>
-      <button class="btn ghost" onclick={() => (confirmUnlock = false)}>Cancel</button>
+      <!-- Focus starts on the safe choice, so Enter or Space never unlocks by accident. -->
+      <button class="btn ghost" onclick={() => (confirmUnlock = false)} {@attach (el) => el.focus()}>Cancel</button>
       <button class="btn red" onclick={unlock}>Unlock</button>
     </div>
   </div>

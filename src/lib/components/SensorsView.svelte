@@ -27,7 +27,7 @@
   const b = $derived(sensors?.status.battery);
   const limit = $derived(limitDraft ?? b?.target ?? null);
   const saved = $derived<ChargeTimer | null>(
-    timerSent ?? (c?.timer ? { start: c.timer.start ?? '00:00', stop: c.timer.stop ?? '00:00', active: c.timer.active } : null),
+    timerSent ?? (c?.timer ? { start: c.timer.start ?? '', stop: c.timer.stop ?? '', active: c.timer.active } : null),
   );
   const timer = $derived(timerDraft ?? saved);
 
@@ -111,16 +111,16 @@
       <div class="timer-group">
         <div class="timer">
           <span class="lbl">Charge timer</span>
-          <input class="field sm" type="time" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
+          <input class="field sm" type="time" aria-label="Charge timer start" value={timer.start} onchange={(e) => (timerDraft = { ...timer, start: e.currentTarget.value })} />
           <span class="to">–</span>
-          <input class="field sm" type="time" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
+          <input class="field sm" type="time" aria-label="Charge timer stop" value={timer.stop} onchange={(e) => (timerDraft = { ...timer, stop: e.currentTarget.value })} />
           <Toggle label="Charge timer" on={timer.active} onchange={(active) => (timerDraft = { ...timer, active })} />
         </div>
         {#if timerChanged || tracker.busy('chargeTimer')}
           <div class="save">
             <span>{tracker.label('chargeTimer') ?? 'Unsaved change'}</span>
             <button class="btn ghost" onclick={() => (timerDraft = null)} disabled={tracker.busy('chargeTimer')}>Undo</button>
-            <button class="btn gold" onclick={saveTimer} disabled={tracker.busy('chargeTimer')}>Send to car</button>
+            <button class="btn gold" onclick={saveTimer} disabled={tracker.busy('chargeTimer') || !timer.start || !timer.stop}>Send to car</button>
           </div>
         {/if}
       </div>
@@ -209,12 +209,6 @@
 {/if}
 
 <style>
-  .ok {
-    color: var(--ok);
-  }
-  .bad {
-    color: var(--redt);
-  }
   .cap {
     text-transform: capitalize;
   }

@@ -88,6 +88,16 @@ describe('the popup', () => {
     expect(mocked.location).toHaveBeenCalledOnce();
   });
 
+  it('drops the errors of a session that ended, so a new sign-in starts clean', async () => {
+    await open();
+    await emit('error', 'Polestar no longer accepts the saved password; sign in again');
+    await emit('session', { signedIn: false, email: 'driver@example.com' });
+    expect(await screen.findByText('Sign in with Polestar ID')).toBeTruthy();
+    await emit('session', { signedIn: true, email: 'driver@example.com' });
+    await screen.findByText('Mako');
+    expect(banner()).toBeNull();
+  });
+
   it('opens on the car, with where it is read at once', async () => {
     await open();
     expect(document.querySelector('.big')).toBeTruthy();
@@ -131,6 +141,22 @@ describe('the popup', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(tab('Car').classList.contains('on')).toBe(true);
     expect(tab('History').classList.contains('busy')).toBe(false);
+  });
+
+  it('opens the last of two slow tabs picked', async () => {
+    await open();
+    const [past, now] = [later<ReturnType<typeof history>>(), later<ReturnType<typeof sensors>>()];
+    mocked.history.mockReturnValue(past.promise);
+    mocked.sensors.mockReturnValue(now.promise);
+    mocked.temperatures.mockResolvedValue([]);
+    await fireEvent.click(tab('History'));
+    await fireEvent.click(tab('Sensors'));
+    past.resolve(history(NOW_S));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(tab('Sensors').classList.contains('busy')).toBe(true);
+    now.resolve(sensors(status('parked', NOW_S)));
+    expect(await screen.findByText('Battery and charging')).toBeTruthy();
+    expect(tab('Sensors').classList.contains('on')).toBe(true);
   });
 
   it('shows a setting at once and puts it back when the app refuses it', async () => {

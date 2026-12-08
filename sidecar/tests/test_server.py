@@ -1,5 +1,8 @@
+import asyncio
 import io
 import json
+
+import pytest
 
 from polestar_sidecar.command_error import CommandError
 from polestar_sidecar.server import Server
@@ -20,6 +23,9 @@ class Service:
 
     async def climate_timers(self):
         return {"when": object()}
+
+    async def sensors(self):
+        return {"power_kw": float("nan")}
 
     async def close(self):
         self.closed = True
@@ -75,6 +81,31 @@ async def test_an_answer_that_cant_be_sent_becomes_an_error():
     await s._serve('{"id": 5, "cmd": "climate_timers"}')
     reply = json.loads(out.getvalue())
     assert reply["id"] == 5 and reply["ok"] is False and "Unsendable" in reply["error"]
+
+
+async def test_a_number_json_cannot_carry_becomes_an_error():
+    s, out = server()
+    await s._serve('{"id": 6, "cmd": "sensors"}')
+    # Strict JSON, as the app's reader expects: no NaN.
+    reply = json.loads(out.getvalue(), parse_constant=lambda c: pytest.fail(f"sent {c}"))
+    assert reply["id"] == 6 and reply["ok"] is False and "Unsendable" in reply["error"]
+
+
+async def test_a_task_that_fails_still_lets_the_service_close():
+    s, out = server()
+
+    def broken(_):
+        raise BrokenPipeError("the app is gone")
+
+    async def slow():
+        # Still running when the input ends.
+        await asyncio.sleep(0.05)
+        return {}
+
+    s._write = broken
+    s.service.status = slow
+    await s.run(io.StringIO('{"id": 1, "cmd": "status"}\n'))
+    assert s.service.closed is True
 
 
 async def test_run_answers_each_line_and_closes_at_eof():

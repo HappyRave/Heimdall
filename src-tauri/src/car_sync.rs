@@ -36,7 +36,9 @@ pub fn report(app: &AppHandle, error: &str) {
     }
 }
 
-fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
+/// Sends `event` to the popup; a failure is logged, since the popup reads everything again
+/// when it opens.
+pub fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
         eprintln!("Can't send {event} to the popup: {e}");
     }
@@ -129,27 +131,23 @@ fn set_connecting(app: &AppHandle) {
     emit(app, "live", false);
 }
 
-/// Reads the car's status and pushes it everywhere it's used.
+/// Reads the car's status and pushes it everywhere it's used, the popup included.
 ///
 /// # Errors
 /// Returns the sidecar's message when the read fails.
-pub async fn refresh(app: &AppHandle) -> Result<Value, String> {
+pub async fn refresh(app: &AppHandle) -> Result<(), String> {
     let st = app.state::<AppState>();
-    let status = {
+    {
         let _one_at_a_time = st.status_reads.lock().await;
         let updates_before = st.session().battery_updates;
         let read = st.sidecar.request("status", json!({})).await?;
-        let mut kept = None;
         apply_status(app, |current, battery_updates| {
-            let next = merge_read(read, current, battery_updates != updates_before);
-            kept = Some(next.clone());
-            Some(next)
+            Some(merge_read(read, current, battery_updates != updates_before))
         });
         st.session().read_at = Some(Instant::now());
-        kept.unwrap_or_default()
-    };
+    }
     manage_live(app).await;
-    Ok(status::for_popup(&status, &st.settings().heat))
+    Ok(())
 }
 
 pub async fn refresh_logged(app: &AppHandle) {
@@ -290,6 +288,10 @@ fn alert_changes(app: &AppHandle, prev: Option<&Value>, status: &Value) {
 fn record(app: &AppHandle, status: &Value) {
     let st = app.state::<AppState>();
     let now = unix_now();
+    // Built first: a status without a battery reading must not use up the gap.
+    let Some(reading) = Reading::from_status(now, status) else {
+        return;
+    };
     {
         let mut last = st.last_recorded.lock().expect("last_recorded lock");
         if now - *last < MIN_RECORD_GAP {
@@ -297,9 +299,6 @@ fn record(app: &AppHandle, status: &Value) {
         }
         *last = now;
     }
-    let Some(reading) = Reading::from_status(now, status) else {
-        return;
-    };
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if let Err(e) = app.state::<AppState>().history.record(&reading) {
@@ -329,11 +328,11 @@ fn set_live(app: &AppHandle, live: bool) {
 /// Keeps the live battery stream on exactly while the car charges and the setting allows it.
 pub async fn manage_live(app: &AppHandle) {
     let st = app.state::<AppState>();
+    let _switching = st.live_switch.lock().await;
     let allowed = st.settings().live_while_charging;
     let (want, live) = {
         let s = st.session();
-        let charging = s.status.as_ref().is_some_and(is_charging);
-        (s.signed_in == Some(true) && allowed && charging, s.live)
+        (wants_live(s.signed_in, allowed, s.status.as_ref()), s.live)
     };
     if want == live {
         return;
@@ -342,6 +341,10 @@ pub async fn manage_live(app: &AppHandle) {
         Ok(v) => set_live(app, v["live"] == Value::Bool(true)),
         Err(e) => report(app, &format!("Live updates failed: {e}")),
     }
+}
+
+fn wants_live(signed_in: Option<bool>, allowed: bool, status: Option<&Value>) -> bool {
+    signed_in == Some(true) && allowed && status.is_some_and(is_charging)
 }
 
 /// A live battery update laid over a snapshot. The stream doesn't always carry the charge
@@ -410,6 +413,17 @@ pub fn on_event(app: &AppHandle, name: &str, data: Value) {
                 eprintln!("Live updates stopped: {e}");
             }
         }
+        // The password stopped working mid-session; the sidecar has already forgotten it.
+        "signed_out" => {
+            set_session(app, &json!({ "signed_in": false, "email": data["email"] }));
+            notify(
+                app,
+                &Alert {
+                    title: "Signed out of Polestar".into(),
+                    body: "Polestar no longer accepts the saved password. Open Heimdall to sign in again.".into(),
+                },
+            );
+        }
         "sidecar_exited" => {
             report(app, "The car service stopped. Restarting it…");
             set_connecting(app);
@@ -422,6 +436,18 @@ pub fn on_event(app: &AppHandle, name: &str, data: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_updates_only_while_signed_in_charging_and_allowed() {
+        let charging = json!({"battery": {"charging": "charging"}});
+        let idle = json!({"battery": {"charging": "idle"}});
+        assert!(wants_live(Some(true), true, Some(&charging)));
+        assert!(!wants_live(Some(true), false, Some(&charging)));
+        assert!(!wants_live(Some(true), true, Some(&idle)));
+        assert!(!wants_live(Some(true), true, None));
+        assert!(!wants_live(None, true, Some(&charging)));
+        assert!(!wants_live(Some(false), true, Some(&charging)));
+    }
 
     #[test]
     fn live_battery_keeps_the_known_limit() {

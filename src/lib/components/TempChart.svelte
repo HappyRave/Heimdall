@@ -30,8 +30,8 @@
 <div class="grp">
   <Icon name="therm" size={13} />Temperature
   <span class="seg">
-    <button class:on={!week} onclick={() => (week = false)}>24 h</button>
-    <button class:on={week} onclick={() => (week = true)}>7 d</button>
+    <button class:on={!week} aria-pressed={!week} onclick={() => (week = false)}>24 h</button>
+    <button class:on={week} aria-pressed={week} onclick={() => (week = true)}>7 d</button>
   </span>
 </div>
 <div class="chart">

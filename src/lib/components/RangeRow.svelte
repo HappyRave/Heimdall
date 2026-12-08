@@ -60,6 +60,8 @@
   <div class="track" style:--p="{pct}%">
     <input
       type="range"
+      aria-label={label}
+      aria-valuetext="{shown}{unit}"
       {min}
       {max}
       {step}
