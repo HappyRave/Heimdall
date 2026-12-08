@@ -2,6 +2,12 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
+## v0.4.1 · 2026-12-08
+
+### Fixed
+
+- When Polestar's servers are slow or down, the popup says so in plain words instead of showing a raw server error.
+
 ## v0.4.0 · 2026-12-08
 
 ### Changed
