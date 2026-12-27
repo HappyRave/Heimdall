@@ -2,6 +2,23 @@
 
 What changed in each version of Heimdall. Install the latest from [Releases](https://github.com/HappyRave/Heimdall/releases/latest), or let the app update itself.
 
+## v0.4.2 · 2026-12-27
+
+### Added
+
+- **Estimated charges** on the History tab: a charge Heimdall didn't see, for example while your PC was off, now shows as a dashed row and counts in the month's energy and cost.
+- **Open logs** under Settings → About: Heimdall now keeps a small log of what went wrong, on your PC only and without the car's position or VIN.
+
+### Changed
+
+- Sensors shows the charge limit once, on its slider.
+
+### Fixed
+
+- Longer trips were missing much of their energy and started too late. Past trips and the month's average are corrected too.
+- The map no longer leaves out strips of water and buildings.
+- The number on the tallest bar of the energy chart is no longer cut off.
+
 ## v0.4.1 · 2026-12-08
 
 ### Fixed
