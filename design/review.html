@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heimdall v0.4.1 · review</title>
+<style>
+:root { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --disp: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; --num: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  --bg: #0b0c0e; --panel: #15161a; --tx: #ecebe7; --tx2: #a9abb0; --line: rgba(255,255,255,.1); --gold: #d6a14b; --red: #ff8a82; --ok: #58c27d; --blue: #93b2ff; --mute: #84878d; }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-snap-type: y proximity; scroll-behavior: smooth; background: var(--bg); }
+body { color: var(--tx); font: 16px/1.5 var(--ui); }
+section { min-height: 100vh; scroll-snap-align: start; padding: 56px clamp(20px, 6vw, 96px); display: flex; flex-direction: column; justify-content: center; max-width: 1360px; margin: 0 auto; border-bottom: 1px solid var(--line); }
+h1 { font: 300 clamp(36px, 5.4vw, 68px)/1.08 var(--disp); letter-spacing: -.02em; max-width: 17ch; }
+h2 { font: 400 clamp(26px, 3.1vw, 40px)/1.15 var(--disp); letter-spacing: -.01em; max-width: 28ch; }
+h3 { font: 600 16px/1.35 var(--ui); }
+p { max-width: 72ch; } .lead { font-size: 18px; color: var(--tx2); margin-top: 16px; }
+.lead b, p b, li b { color: var(--tx); font-weight: 600; }
+code { font: 13px Consolas, monospace; color: var(--tx2); overflow-wrap: anywhere; }
+.where { margin-top: 18px; color: var(--mute); font-size: 14px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.tag.dec { background: rgba(88,194,125,.15); color: var(--ok); } .tag.pick { background: rgba(214,161,75,.18); color: var(--gold); }
+.tag.prop { background: rgba(120,160,255,.15); color: var(--blue); } .tag.open { background: rgba(255,79,69,.14); color: var(--red); }
+.tag.code { background: rgba(255,255,255,.09); color: var(--tx2); }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: 28px; align-items: start; }
+.wide { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.stats { display: flex; flex-wrap: wrap; gap: 20px 48px; margin-top: 40px; }
+.stats b { display: block; font: 400 34px/1.1 var(--num); } .stats span { color: var(--tx2); font-size: 14px; }
+table { border-collapse: collapse; width: 100%; margin-top: 24px; font-size: 15px; }
+th { text-align: left; font-weight: 600; font-size: 13px; color: var(--mute); padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; } td:first-child b { font-weight: 600; }
+td.n, th.n { font-family: var(--num); text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+ul, ol { padding-left: 20px; } li { margin: 7px 0; max-width: 70ch; } .cols ul, .cols ol { margin-top: 8px; }
+.fix { margin-top: 24px; padding: 16px 20px; background: var(--panel); border-radius: 10px; max-width: 86ch; }
+figure { margin: 0; } figcaption { color: var(--tx2); font-size: 14px; margin-bottom: 8px; }
+.shots { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 24px; }
+.shots figure { flex: 1 1 260px; max-width: 340px; } .shots img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.chart { background: var(--panel); border-radius: 10px; padding: 18px 20px 14px; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font: 12px var(--ui); fill: var(--tx2); } .chart text.v { font: 14px var(--num); fill: var(--tx); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--tx2); margin-bottom: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--gold); }
+.legend i.old { background: #84878d; } .legend i.sq { border-radius: 2px; } .legend i.miss { background: repeating-linear-gradient(45deg, var(--gold) 0 2px, transparent 2px 5px); border-radius: 2px; }
+#tip { position: fixed; pointer-events: none; background: #26282d; color: var(--tx); font-size: 13px; padding: 6px 10px; border-radius: 6px; opacity: 0; z-index: 9; white-space: pre-line; }
+details { margin-top: 12px; color: var(--tx2); font-size: 14px; } summary { cursor: pointer; } details table { font-size: 13px; margin-top: 8px; } details td { padding: 3px 14px 3px 0; }
+.flow { display: grid; grid-template-columns: 1fr 92px 1fr 92px 1fr 92px 1fr; align-items: center; margin-top: 32px; }
+.flow > div { background: var(--panel); border-radius: 10px; padding: 14px 16px; min-height: 104px; } .flow > div span { color: var(--tx2); font-size: 14px; display: block; margin-top: 2px; }
+.flow > i { font-style: normal; text-align: center; color: var(--mute); font-size: 12px; line-height: 1.3; } .flow > i::before { content: "⟷"; display: block; font-size: 20px; color: var(--tx2); }
+.batches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.batches > div { background: var(--panel); border-radius: 10px; padding: 18px; } .batches p { color: var(--tx2); font-size: 14px; margin-top: 4px; } .batches ul { margin-top: 10px; padding-left: 18px; font-size: 15px; }
+#pos { position: fixed; right: 16px; bottom: 12px; font: 13px var(--num); color: var(--mute); background: var(--bg); padding: 2px 8px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 900px) { section { min-height: auto; padding-block: 48px; } .cols, .wide { grid-template-columns: minmax(0, 1fr); gap: 28px; } .batches { grid-template-columns: minmax(0, 1fr); } .flow { grid-template-columns: 1fr; gap: 6px; } .flow > div { min-height: 0; } .flow > i::before { content: "↕"; } #pos { display: none; }
+  .chart text { font-size: 19px; } .chart text.v { font-size: 22px; } .scroll table { min-width: 620px; } .scroll table.stack { min-width: 0; }
+  .stack tr { display: grid; grid-template-columns: 28px 1fr auto; padding: 10px 0; border-bottom: 1px solid var(--line); } .stack tr:first-child { display: none; } .stack td { border: 0; padding: 0; } .stack td.n { text-align: left; } .stack td:nth-child(3) { grid-area: 2 / 2 / 3 / 4; color: var(--tx2); } .stack td:nth-child(4) { display: none; } .stack td:nth-child(5) { grid-area: 1 / 3; padding-left: 10px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print { html { scroll-snap-type: none; } body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } section { break-after: page; min-height: auto; padding: 24px; } #pos { display: none; } }
+</style>
+</head>
+<body>
+
+<section>
+  <h1>Heimdall is well built. Its history numbers are wrong.</h1>
+  <p class="lead">Review of v0.4.1: code, architecture and UI. I read the source, ran every check, went through the popup in the demo, and replayed the History logic on a month of your real readings.</p>
+  <p class="lead"><b>My recommendation:</b> fix trips, charges and the map first. Then add logging and handle missing data honestly. The three-part structure can stay as it is.</p>
+  <div class="stats">
+    <div><b>12.9 → 23.3</b><span>kWh/100 km this month: shown, and after the fix</span></div>
+    <div><b>68%</b><span>of charged energy missing from History</span></div>
+    <div><b>371 of 371</b><span>tests pass, and none of them catch this</span></div>
+  </div>
+  <p class="where">December 27, 2026 · “Today” means v0.4.1; step 1 of the plan has since been built, not released · Arrow keys move between slides</p>
+</section>
+
+<section>
+  <h2>Ten recommendations, in the order I would do them</h2>
+  <div class="scroll"><table class="stack">
+    <tr><th></th><th>What</th><th>Why</th><th>Size</th><th>Evidence</th></tr>
+    <tr><td class="n">1</td><td><b>Start trips when the battery starts falling</b></td><td>Longer drives are missing much of their energy</td><td>Small</td><td><span class="tag dec">your data</span></td></tr>
+    <tr><td class="n">2</td><td><b>Add the charges that happened while the app was off</b></td><td>4 of 7 charges are missing, with their cost</td><td>Small</td><td><span class="tag dec">your data</span></td></tr>
+    <tr><td class="n">3</td><td><b>Fix the hole in the map</b></td><td>Buildings and water vanish at tile edges</td><td>One line</td><td><span class="tag dec">reproduced</span></td></tr>
+    <tr><td class="n">4</td><td><b>Write a log file</b></td><td>The installed app throws its error messages away</td><td>Small</td><td><span class="tag code">from code</span></td></tr>
+    <tr><td class="n">5</td><td><b>Restart live charging when it drops</b></td><td>It delivers about two readings per half hour</td><td>Small</td><td><span class="tag dec">your data</span></td></tr>
+    <tr><td class="n">6</td><td><b>Treat “not reported” as unknown</b></td><td>Missing data reads as closed, fine or 0%</td><td>Medium</td><td><span class="tag code">from code</span></td></tr>
+    <tr><td class="n">7</td><td><b>Let one failed reading fail alone</b></td><td>A weather error blocks battery and lock too</td><td>Small</td><td><span class="tag code">from code</span></td></tr>
+    <tr><td class="n">8</td><td><b>Run all tests on every push, and pin the release tools</b></td><td>Rust and Python are only tested when you tag a release</td><td>Small</td><td><span class="tag code">from code</span></td></tr>
+    <tr><td class="n">9</td><td><b>Show offline and waiting states clearly</b></td><td>Nine-hour-old data looks current</td><td>Medium</td><td><span class="tag dec">reproduced</span></td></tr>
+    <tr><td class="n">10</td><td><b>Define the car data once, with types</b></td><td>Three hand-kept versions have already drifted</td><td>Large</td><td><span class="tag code">from code</span></td></tr>
+  </table></div>
+  <p class="where">Small: one or two files. Medium: several files. Large: Rust, Python and Svelte together. <br>Your data: seen in your stored readings. Reproduced: seen in the demo. From code: I read it but did not make it happen.</p>
+</section>
+
+<section>
+  <h2>12 of 19 longer trips are missing much of their energy</h2>
+  <div class="cols wide">
+    <div class="chart">
+      <div class="legend"><span><i class="old"></i>Shown today</span><span><i></i>With the fix</span></div>
+      <svg id="trips" viewBox="0 0 680 440" role="img" aria-label="Energy use of 19 trips over 15 km, as shown today and with the fix"></svg>
+      <details><summary>Numbers</summary><table id="tripsT"><tr><th class="n">km</th><th class="n">Shown, kWh/100 km</th><th class="n">Fixed, kWh/100 km</th></tr></table></details>
+    </div>
+    <div>
+      <p><b>The car updates its odometer only when it parks, but the battery level falls during the drive.</b> Heimdall starts a trip at the last reading before the odometer moved, which is near the end of the drive.</p>
+      <p style="margin-top:14px">One 100 km drive took the battery from 57% to 20%. The trip counts only the last 4%, so it shows 3.0 kWh/100 km, and it claims the drive took 30 minutes.</p>
+      <p style="margin-top:14px">The start time is wrong too, so the weather icon can come from the wrong hour.</p>
+      <div class="fix"><h3>Fix</h3><p>Move the start back for as long as the battery was falling and the odometer stood still. On your readings, trips over 50 km go from 0.8–24.0 to 16.9–27.6 kWh/100 km.</p></div>
+    </div>
+  </div>
+  <p class="where">19 trips of 15 km or more with known energy. Your round 10 decisions stand: figures on every trip, no faster polling. <code>src-tauri/src/trips.rs:32–75</code></p>
+</section>
+
+<section>
+  <h2>Charges made while the app was off never appear</h2>
+  <div class="cols wide">
+    <div class="chart">
+      <div class="legend"><span><i class="sq"></i>In History: 82.5 kWh</span><span><i class="miss"></i>Missing: 173.3 kWh</span></div>
+      <svg id="charges" viewBox="0 0 680 290" role="img" aria-label="Seven charges in kWh: 47.3, 32.3 and 3.0 recorded; 50.3, 47.3, 45.0 and 30.8 missing"></svg>
+    </div>
+    <div>
+      <p><b>A charge only counts if a reading happens to say “charging”.</b> Four times the battery came back 41 to 67 points higher after a gap of about 10 to 20 hours, and History ignored it.</p>
+      <p style="margin-top:14px">“Charged this month” and “Cost this month” are therefore far too low. The gaps are probably your PC sleeping or switched off; the data cannot prove which.</p>
+      <div class="fix"><h3>Fix</h3><p>When the battery rises 3 points or more between two readings, record a charge for that window. It has no peak power or AC/DC label, so it looks different: see the History slide.</p></div>
+    </div>
+  </div>
+  <p class="where">Bars are single charges, largest first in each group. The 3.0 kWh charge was still running. Energy is battery % × 75 kWh. <code>src-tauri/src/history.rs:89</code></p>
+</section>
+
+<section>
+  <h2>The map drops everything along tile edges</h2>
+  <div class="cols wide">
+    <div class="shots" style="margin-top:0">
+      <figure><figcaption>Today: the pond is cut and buildings are missing</figcaption><img src="review/map-before.webp" alt="Map with a vertical strip where water and buildings are missing"></figure>
+      <figure><figcaption>Same map, one attribute changed</figcaption><img src="review/map-after.webp" alt="Map with the full pond and all buildings"></figure>
+    </div>
+    <div>
+      <p><b>Neighbouring map tiles overlap slightly.</b> The app joins them into one shape with a fill rule that treats a double overlap as a hole, so the overlap disappears.</p>
+      <p style="margin-top:14px">At the default zoom, I estimate about 6 in 10 parking spots show this strip in the Map tab.</p>
+      <div class="fix"><h3>Fix</h3><p><code>fill-rule="nonzero"</code> instead of <code>evenodd</code>. The right-hand picture is the running demo with only that change.</p></div>
+      <p style="margin-top:20px"><b>Two label problems in the same view:</b> “Place Eugène Flagey” bends around a corner until half of it is upside down, and a street name can sit under the car marker. Skip sharp bends, and keep labels clear of the car.</p>
+    </div>
+  </div>
+  <p class="where"><code>src/lib/components/MapCanvas.svelte:259</code> · <code>src/lib/map-labels.ts</code></p>
+</section>
+
+<section>
+  <h2>Live charging goes quiet, and there is no log to say why</h2>
+  <div class="cols">
+    <div>
+      <h3>What your readings show <span class="tag dec">your data</span></h3>
+      <ul>
+        <li>The code expects updates every few seconds and saves one per minute.</li>
+        <li>A 4.5-hour charge left 14 readings. A 3-hour charge left 11.</li>
+        <li>The usual pattern is one normal reading, one live update a minute or two later, then nothing for about half an hour.</li>
+        <li>When the live connection ends, nothing restarts it until the next scheduled refresh. In Manual mode, that means until you press Refresh.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Why I cannot name the cause <span class="tag open">open</span></h3>
+      <ul>
+        <li>The installed app has no console, but that is where its errors are written. 46 places in the Rust code do this.</li>
+        <li>So I do not know if Polestar closes the connection, or keeps it open and sends nothing.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="fix"><h3>Fix</h3><p>Write a small rotating log file, with “Open logs” under About. Then restart the live connection, with growing pauses, while the car is still charging. Do the log first: it shows whether the restart is the right cure.</p></div>
+  <p class="where"><code>src-tauri/src/main.rs:2</code> · <code>src-tauri/src/car_sync.rs:410</code></p>
+</section>
+
+<section>
+  <h2>The architecture is right. The data passing through it is too loose.</h2>
+  <div class="flow">
+    <div><h3>Popup</h3><span>Svelte. Draws and sends commands, almost no logic.</span></div><i>hand-written types</i>
+    <div><h3>Host</h3><span>Rust. Tray, history, alerts, updates.</span></div><i>untyped JSON</i>
+    <div><h3>Car service</h3><span>Python. Exists because the Polestar library is Python.</span></div><i>unofficial API</i>
+    <div><h3>Polestar</h3><span>Can be slow, or leave parts out.</span></div>
+  </div>
+  <div class="cols">
+    <div>
+      <h3>Keep</h3>
+      <ul>
+        <li>The three parts and what each one does. Rewriting the car service in Rust would mean owning an unofficial protocol for no visible gain.</li>
+        <li>The tight permissions, signed updates, careful handling of overlapping requests, and the demo that runs the real UI.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Change</h3>
+      <ul>
+        <li><b>Define the car data once.</b> Python, Rust and TypeScript each keep their own idea of it. Two fields Python sends are already missing from the TypeScript types. Use Rust structs, generate the TypeScript, and test all three against one sample.</li>
+        <li><b>Read the car in one place.</b> Opening Sensors reads the whole car, but the header, tray and history ignore the result. Refresh on History does not contact the car at all.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="where"><code>src/lib/types.ts</code> · <code>src-tauri/src/commands.rs:88</code> · <code>src/routes/+page.svelte</code> (LOADERS)</p>
+</section>
+
+<section>
+  <h2>When the car does not answer, Heimdall assumes all is well</h2>
+  <p class="lead">If the car is slow or Polestar leaves something out, the library returns nothing for that part. The app then turns “nothing” into a definite answer.</p>
+  <div class="scroll"><table>
+    <tr><th>Missing</th><th>What happens now</th><th>What should happen</th></tr>
+    <tr><td><b>Doors and windows</b></td><td>“All closed”. Closing the windows counts as done, and the “left open” timer resets.</td><td>“Not reported”, and the timer keeps running</td></tr>
+    <tr><td><b>Battery, during a charge</b></td><td>A “stopped charging at 0%” notification</td><td>No notification; keep the last known level</td></tr>
+    <tr><td><b>Health</b></td><td>Warnings vanish, then notify again at the next good reading</td><td>Compare only with the last known state</td></tr>
+    <tr><td><b>Any one reading fails</b></td><td>The whole refresh fails, battery and lock included</td><td>Show what arrived and mark what did not</td></tr>
+  </table></div>
+  <div class="fix"><h3>How sure I am</h3><p>I followed each of these through the code but did not make them happen, and your stored readings cannot show them. The false “All closed” worries me most: it is the one a person would act on.</p></div>
+  <p class="where"><code>sidecar/polestar_sidecar/snapshot.py:95, 125</code> · <code>car_service.py:218</code> · <code>src-tauri/src/alerts.rs</code></p>
+</section>
+
+<section>
+  <h2>Releases and stored data need a few guard rails</h2>
+  <div class="cols">
+    <div>
+      <h3>Building and releasing <span class="tag code">from code</span></h3>
+      <ul>
+        <li><b>Rust and Python tests run only when you tag a release.</b> A push to main tests just the frontend, and formatting and lint checks never run on GitHub.</li>
+        <li><b>The release job holds your update-signing key and runs outside tools by moving version tags.</b> If one is hijacked, it could sign an update your app trusts. Pin them to exact commits.</li>
+        <li><b>Python’s indirect packages are not locked,</b> although that process handles the Polestar password. Lock them with hashes.</li>
+        <li><b>Update notes never say what changed.</b> Use the changelog entry.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>History <span class="tag code">from code</span></h3>
+      <ul>
+        <li><b>Exact parking spots are kept forever,</b> unencrypted, with no way to clear them.</li>
+        <li><b>Readings are not tied to a car.</b> A new car or another account continues the same history.</li>
+        <li><b>One price covers everything.</b> Changing it rewrites past costs, and fast charging is priced like home.</li>
+        <li><b>A damaged settings or history file stops the app from starting.</b> Failing loudly is right, but offer “Reset and keep a backup”.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="where"><code>.github/workflows/release.yml:30, 56, 86</code> · <code>src-tauri/src/history_store.rs:29</code> · <code>src-tauri/src/history.rs:89</code></p>
+</section>
+
+<section>
+  <h2>The UI has a clear style. Keep it.</h2>
+  <div class="cols wide">
+    <div class="shots" style="margin-top:0">
+      <figure><figcaption>Parked</figcaption><img src="review/now-car.webp" alt="Car tab while parked at 74%"></figure>
+      <figure><figcaption>Charging</figcaption><img src="review/now-charging.webp" alt="Car tab while charging at 52%"></figure>
+    </div>
+    <div>
+      <h3>What works</h3>
+      <ul>
+        <li>The Car tab answers “how much, how far, is it locked” at a glance.</li>
+        <li>Gold means action or energy, red means a problem, and nothing else competes.</li>
+        <li>Unlocking asks first, with Cancel already selected.</li>
+        <li>Light and dark are equally finished, and motion respects the Windows setting.</li>
+      </ul>
+      <h3 style="margin-top:22px">What does not</h3>
+      <ul>
+        <li>Old, waiting and unknown states look the same as good ones.</li>
+        <li>The smallest text is too faint, and Sensors puts its controls below repeated numbers.</li>
+        <li>While a command waits, its label wraps to two lines and pushes the map down.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>History: show estimated charges and uncut numbers</h2>
+  <div class="cols wide">
+    <div class="shots" style="margin-top:0">
+      <figure><figcaption>Today</figcaption><img src="review/history-before.webp" alt="History tab today; the tallest bar's label is cut off"></figure>
+      <figure><figcaption>Built <span class="tag pick">Claude’s pick</span></figcaption><img src="review/history-after.webp" alt="History tab with an estimated charge and a full label"></figure>
+    </div>
+    <div>
+      <ul style="margin-top:0">
+        <li><b>The tallest bar’s number is always cut off.</b> “18.6” loses its top half. The chart now has room for it. <span class="tag dec">built</span></li>
+        <li><b>Estimated charges get a dashed bar and “≈”.</b> You can see that they count, and that nobody saw them happen. <span class="tag dec">built</span></li>
+        <li><b>The faintest text gets lighter.</b> Headings, days and notes have 3.2:1 contrast on tiles in dark mode and 2.8:1 in light. The accessibility minimum is 4.5:1. <code>#8f9298</code> and <code>#686b72</code> pass. <span class="tag prop">proposal</span></li>
+        <li><b>You can only see the last 7 days and 10 entries,</b> although everything is stored. A month switch or an export would use it. <span class="tag prop">proposal</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="where">Both pictures show the demo car, not yours. <code>src/lib/components/HistoryView.svelte:32</code> · <code>src/app.css</code></p>
+</section>
+
+<section>
+  <h2>Sensors: show the charge limit once</h2>
+  <div class="cols wide">
+    <div class="shots" style="margin-top:0">
+      <figure><figcaption>Today</figcaption><img src="review/sensors-before.webp" alt="Sensors tab today, controls below six tiles"></figure>
+      <figure><figcaption>Built <span class="tag dec">decided</span></figcaption><img src="review/sensors-after.webp" alt="Sensors tab with the charge limit only on its slider"></figure>
+    </div>
+    <div>
+      <ul style="margin-top:0">
+        <li><b>Only repeats within this page go.</b> The charge limit tile is gone, because the slider shows it. Charge and Range stay, although the Car tab has them too: you can’t see that tab from here. <span class="tag dec">decided 2026-12-27</span></li>
+        <li><b>Sliders show nothing when selected with the keyboard.</b> Add the gold outline the map already has. <span class="tag dec">reproduced</span></li>
+        <li><b>The slider’s click area is 4 px high.</b> Make it 24 px without changing its looks. <span class="tag dec">measured</span></li>
+        <li><b>The page is about two and a half screens long.</b> Folding Body, Position and Car while everything is fine would shorten it. <span class="tag prop">proposal</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="where"><code>src/lib/components/RangeRow.svelte:101</code> · <code>src/lib/components/SensorsView.svelte</code></p>
+</section>
+
+<section>
+  <h2>Offline: say it where people look</h2>
+  <div class="cols wide">
+    <div class="shots" style="margin-top:0">
+      <figure><figcaption>Today: a grey dot and small text</figcaption><img src="review/offline-before.webp" alt="Offline car that looks almost the same as an online one"></figure>
+      <figure><figcaption>Mockup <span class="tag pick">Claude’s pick</span></figcaption><img src="review/offline-after.webp" alt="Offline car with a notice and dimmed numbers"></figure>
+    </div>
+    <div>
+      <ul style="margin-top:0">
+        <li><b>Offline needs a line of its own.</b> The old numbers dim, and Start loses its solid fill. <span class="tag prop">proposal</span></li>
+        <li><b>“Connecting to the car…” hides the whole app,</b> settings included. When Polestar is down, retries can be 5 minutes apart. Show the last saved reading instead. <span class="tag code">from code</span></li>
+        <li><b>Flash says “Sent” while it is still sending.</b> Use the same wording as the other tiles. <span class="tag dec">reproduced</span></li>
+        <li><b>Only one climate timer is shown,</b> although the car can hold several. Say “+1 more”, or list them. <span class="tag code">from code</span></li>
+        <li><b>Manual refresh also silences most notifications.</b> Settings should say so. <span class="tag code">from code</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="where"><code>Header.svelte:27</code> · <code>+page.svelte:217</code> · <code>MainView.svelte:118</code> · <code>TimerRow.svelte:23</code></p>
+</section>
+
+<section>
+  <h2>A plan in four steps</h2>
+  <div class="batches">
+    <div><h3>1. True numbers <span class="tag dec">built</span></h3><p>Small, visible, and right for past data too</p><ul><li>Trip start</li><li>Missing charges</li><li>Map hole</li><li>Cut-off bar label</li></ul></div>
+    <div><h3>2. Honest states</h3><p>The log comes first, because it explains the rest</p><ul><li>Log file</li><li>Live charging restart</li><li>Unknown is not “fine”</li><li>One failed reading fails alone</li><li>Offline and connecting</li></ul></div>
+    <div><h3>3. Safer to change</h3><p>Nothing visible, but less can break</p><ul><li>All tests on every push</li><li>Pinned release tools</li><li>Typed car data</li><li>One way to read the car</li></ul></div>
+    <div><h3>4. Polish</h3><p>After your answers on the next slide</p><ul><li>Text contrast</li><li>Slider focus and size</li><li>Map labels</li><li>Price and privacy options</li></ul></div>
+  </div>
+  <p class="lead">Trips and charges are worked out from the stored readings each time, so step 1 also corrects the history you already have. I would release it on its own.</p>
+  <p class="where"><span class="tag prop">proposal</span> You chose step 1 on December 27. Steps 2 to 4 are still my suggestion.</p>
+</section>
+
+<section>
+  <h2>What I need you to decide</h2>
+  <div class="scroll"><table>
+    <tr><th></th><th>Question</th><th>Claude’s pick</th><th>Alternative</th></tr>
+    <tr><td class="n">1</td><td><b>How do estimated charges appear?</b></td><td>As dashed rows, counted in the month</td><td>Only in the month’s total</td></tr>
+    <tr><td class="n">2</td><td><b>Several drives merged into one trip?</b> With the PC off, one “trip” was 305 km over 45 hours.</td><td>Keep the row, but label it “several drives”</td><td>Leave as it is</td></tr>
+    <tr><td class="n">3</td><td><b>What does a charge cost?</b></td><td>Save the price with each charge, and add a second price for fast charging</td><td>Keep one price for everything</td></tr>
+    <tr><td class="n">4</td><td><b>How long are parking spots kept?</b></td><td>Add “Clear history”, and drop exact spots after 90 days</td><td>Keep everything</td></tr>
+    <tr><td class="n">5</td><td><b>Tyre pressure in bar or kPa?</b></td><td>Bar</td><td>Keep kPa</td></tr>
+    <tr><td class="n">6</td><td><b>Which new feature, if any?</b></td><td>Start and stop charging, which the library already offers</td><td>Open windows, unlock the tailgate, or none for now</td></tr>
+  </table></div>
+  <p class="where">All six are <span class="tag open">open</span>. Question 1 is built as Claude’s pick, so you can judge it in the app. New features are not tested against your car.</p>
+</section>
+
+<section>
+  <h2>How I checked, and what I did not</h2>
+  <div class="cols">
+    <div>
+      <h3>Checked</h3>
+      <ul>
+        <li>All 371 tests pass: 153 frontend, 137 Rust, 81 Python. Type, format and lint checks are clean.</li>
+        <li>No known vulnerabilities in the JavaScript packages.</li>
+        <li>771 stored readings, opened read-only. I replayed the trip and charge logic on them, and later ran the finished fix on them with matching results.</li>
+        <li>The demo in Edge: every scenario and tab, light and dark, keyboard focus, sizes and contrast.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not checked</h3>
+      <ul>
+        <li>The installed app’s window, tray icon and transparency. All pictures come from the demo.</li>
+        <li>Anything against the real Polestar service, and why live charging goes quiet.</li>
+        <li>Known vulnerabilities in the Rust and Python packages.</li>
+        <li>A screen reader.</li>
+        <li>Trips at other refresh rates. All your readings are about 30 minutes apart.</li>
+      </ul>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">Smaller things, not in the plan</h3>
+  <ul>
+    <li>Every command triggers two full readings, even when the first already shows the result. <code>car_sync.rs:310</code></li>
+    <li>Emptying “Usable capacity” probably shows a raw technical error. <code>SettingsView.svelte:68</code></li>
+    <li><code>+page.svelte</code> does too much in 343 lines. Split it when you next work there, not for its own sake.</li>
+    <li>The charge timer uses today’s clock offset, so it may shift by an hour when the clocks change. <code>car_service.py:314</code></li>
+  </ul>
+</section>
+
+<div id="tip" role="status"></div><div id="pos" aria-hidden="true"></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg', tip = document.getElementById('tip');
+function el(svg, tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; }
+function hover(e, text) {
+  e.addEventListener('pointermove', (m) => { tip.textContent = text; tip.style.opacity = 1; tip.style.left = Math.min(m.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = m.clientY + 14 + 'px'; });
+  e.addEventListener('pointerleave', () => (tip.style.opacity = 0));
+}
+
+// [km, shown, fixed] in kWh/100 km
+const trips = [[23.3,12.9,22.5],[27.9,8.1,24.2],[29.1,0,18],[30,10,25],[33,0,22.7],[37.5,34,34],[39.4,26.6,26.6],[39.5,30.4,30.4],[40.4,31.6,31.6],[42.2,7.1,26.7],[42.4,26.5,26.5],[43.4,5.2,24.2],[44.3,8.5,25.4],[68.7,24,24],[97.6,5.4,16.9],[99.9,.8,23.3],[100.7,3,27.6],[100.9,4.5,23.8],[305.1,17.7,17.7]];
+{
+  const s = document.getElementById('trips'), x = (v) => 78 + v * 16.4, row = 20.5;
+  for (const t of [0, 10, 20, 30]) { el(s, 'line', { x1: x(t), x2: x(t), y1: 4, y2: 396, stroke: 'rgba(255,255,255,.1)' }); el(s, 'text', { x: x(t), y: 414, 'text-anchor': 'middle' }, t); }
+  el(s, 'text', { x: x(17.5), y: 434, 'text-anchor': 'middle' }, 'kWh/100 km');
+  trips.forEach(([km, a, b], i) => {
+    const y = 14 + i * row;
+    el(s, 'text', { x: 62, y: y + 4, 'text-anchor': 'end' }, Math.round(km) + ' km');
+    if (b - a > .1) { el(s, 'line', { x1: x(a), x2: x(b), y1: y, y2: y, stroke: 'rgba(255,255,255,.22)', 'stroke-width': 2 }); el(s, 'circle', { cx: x(a), cy: y, r: 5, fill: '#84878d', stroke: '#15161a', 'stroke-width': 2 }); }
+    el(s, 'circle', { cx: x(b), cy: y, r: 6, fill: '#d6a14b', stroke: '#15161a', 'stroke-width': 2 });
+    hover(el(s, 'rect', { x: 0, y: y - row / 2, width: 680, height: row, fill: 'transparent' }), `${km} km\nShown today: ${a.toFixed(1)}\nWith the fix: ${b.toFixed(1)}${a === b ? ' (no change)' : ''}`);
+    const tr = document.getElementById('tripsT').insertRow(); [km, a, b].forEach((v) => { const c = tr.insertCell(); c.className = 'n'; c.textContent = v.toFixed(1); });
+  });
+}
+
+const charges = [[47.3, 1, '37% → 100%'], [32.3, 1, '57% → 100%'], [3, 1, '6% → 10%, still running'], [50.3, 0, '26% → 93%'], [47.3, 0, '28% → 91%'], [45, 0, '20% → 80%'], [30.8, 0, '51% → 92%']];
+{
+  const s = document.getElementById('charges');
+  const defs = el(s, 'defs', {}), p = el(defs, 'pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  el(p, 'rect', { width: 7, height: 7, fill: 'rgba(214,161,75,.12)' }); el(p, 'rect', { width: 2.5, height: 7, fill: '#d6a14b' });
+  charges.forEach(([kwh, seen, soc], i) => {
+    const y = 6 + i * 39 + (seen ? 0 : 10), w = kwh * 9.2;
+    el(s, 'text', { x: 0, y: y + 16 }, seen ? 'In History' : 'Missing');
+    el(s, 'path', { d: `M80 ${y}h${w - 4}a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h${4 - w}z`, fill: seen ? '#d6a14b' : 'url(#hatch)' });
+    el(s, 'text', { x: 90 + w, y: y + 16, class: 'v' }, kwh.toFixed(1) + ' kWh');
+    hover(el(s, 'rect', { x: 0, y: y - 8, width: 680, height: 38, fill: 'transparent' }), `${soc}\n${kwh.toFixed(1)} kWh, ${seen ? 'in History' : 'missing'}`);
+  });
+}
+
+const slides = [...document.querySelectorAll('section')], pos = document.getElementById('pos');
+const current = () => slides.reduce((best, s, i) => (Math.abs(s.getBoundingClientRect().top) < Math.abs(slides[best].getBoundingClientRect().top) ? i : best), 0);
+const mark = () => (pos.textContent = `${current() + 1} / ${slides.length}`);
+addEventListener('scroll', mark, { passive: true }); mark();
+addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (!step || e.ctrlKey || e.altKey || e.metaKey) return;
+  e.preventDefault(); slides[Math.min(slides.length - 1, Math.max(0, current() + step))].scrollIntoView();
+});
+</script>
+</body>
+</html>
