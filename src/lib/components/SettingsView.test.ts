@@ -9,6 +9,7 @@ function setup(accept = true) {
   const settings = defaults();
   const onsave = vi.fn(async (_: Settings) => accept);
   const onsignout = vi.fn();
+  const onopenlogs = vi.fn();
   render(SettingsView, {
     settings,
     email: 'driver@example.com',
@@ -19,8 +20,9 @@ function setup(accept = true) {
     onsignout,
     oncheckupdate: vi.fn(),
     oninstallupdate: vi.fn(),
+    onopenlogs,
   });
-  return { settings, onsave, onsignout };
+  return { settings, onsave, onsignout, onopenlogs };
 }
 
 const input = (selector: string) => document.querySelector(selector) as HTMLInputElement;
@@ -66,5 +68,11 @@ describe('SettingsView', () => {
     const { onsignout } = setup();
     await fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(onsignout).toHaveBeenCalledOnce();
+  });
+
+  it('opens the logs', async () => {
+    const { onopenlogs } = setup();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open logs' }));
+    expect(onopenlogs).toHaveBeenCalledOnce();
   });
 });

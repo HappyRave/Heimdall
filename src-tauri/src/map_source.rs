@@ -114,7 +114,7 @@ impl MapSource {
             .bytes()
             .await
             .map(|b| b.to_vec())
-            .map_err(|e| format!("Can't fetch the map: {e}"))
+            .map_err(|e| format!("Can't fetch the map: {}", e.without_url()))
     }
 
     /// Keeps a downloaded tile on disk. Written aside and renamed into place, so a reader never
@@ -129,7 +129,7 @@ impl MapSource {
         }
         .await;
         if let Err(e) = written {
-            eprintln!("Can't cache the map tile {}: {e}", path.display());
+            log::error!("Can't cache a map tile: {e}");
         }
     }
 
@@ -150,7 +150,7 @@ impl MapSource {
                     Some(bytes)
                 }
                 Err(e) if tokio::fs::try_exists(&path).await.unwrap_or(false) => {
-                    eprintln!("Using an old map tile, refresh failed: {e}");
+                    log::error!("Using an old map tile, refresh failed: {e}");
                     None
                 }
                 Err(e) => return Err(e),
@@ -268,6 +268,7 @@ mod tests {
         let (_server, source, _) = service(u32::MAX, 500).await;
         let e = source.tile(14, 1, 2).await.unwrap_err();
         assert!(e.starts_with("Can't fetch the map"), "{e}");
+        assert!(!e.contains("14/1/2"), "says where the car is: {e}");
     }
 
     #[tokio::test]

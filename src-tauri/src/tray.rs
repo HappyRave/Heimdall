@@ -83,14 +83,14 @@ pub fn update(app: &AppHandle) {
         palette,
     );
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
-        eprintln!("Tray icon missing");
+        log::error!("Tray icon missing");
         return;
     };
     let drawn = tray
         .set_icon(Some(Image::new_owned(rgba, ICON_PX, ICON_PX)))
         .and_then(|()| tray.set_tooltip(Some(&look.summary.tooltip)));
     if let Err(e) = drawn {
-        eprintln!("Can't update the tray icon: {e}");
+        log::error!("Can't update the tray icon: {e}");
         // Forget the look, so the next update tries again.
         *st.tray_look.lock().expect("tray_look lock") = None;
     }
@@ -106,11 +106,11 @@ pub fn apply_appearance(app: &AppHandle, theme: Theme, transparent: bool) {
         Theme::Dark => Some(tauri::Theme::Dark),
     };
     if let Err(e) = popup.set_theme(tauri_theme) {
-        eprintln!("Can't set popup theme: {e}");
+        log::error!("Can't set popup theme: {e}");
     }
     let effects = transparent.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
     if let Err(e) = popup.set_effects(effects) {
-        eprintln!("Can't set popup transparency: {e}");
+        log::error!("Can't set popup transparency: {e}");
     }
 }
 
@@ -156,11 +156,11 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
     let monitor = match monitor {
         Ok(Some(m)) => m,
         Ok(None) => {
-            eprintln!("No monitor for the popup");
+            log::error!("No monitor for the popup");
             return None;
         }
         Err(e) => {
-            eprintln!("Can't find the popup's monitor: {e}");
+            log::error!("Can't find the popup's monitor: {e}");
             return None;
         }
     };
@@ -171,7 +171,7 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
     ) {
         (Ok(o), Ok(i), Ok(s)) => (o, i, s),
         (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => {
-            eprintln!("Can't read the popup size: {e}");
+            log::error!("Can't read the popup size: {e}");
             return None;
         }
     };
@@ -197,7 +197,7 @@ fn place_once(app: &AppHandle, window: &WebviewWindow) -> Option<bool> {
         |t| place(t, (w, h), work, gap),
     );
     if let Err(e) = set_bounds(window, x, y, w, h) {
-        eprintln!("Can't move the popup: {e}");
+        log::error!("Can't move the popup: {e}");
         return None;
     }
     Some((window_scale - scale).abs() > f64::EPSILON)
@@ -246,7 +246,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             st.sidecar.kill();
             app.exit(0);
         }
-        other => eprintln!("Unknown tray menu item {other}"),
+        other => log::error!("Unknown tray menu item {other}"),
     }
 }
 
@@ -289,20 +289,20 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
 pub fn show_popup(app: &AppHandle) {
     let Some(window) = app.get_webview_window(POPUP) else {
-        eprintln!("Popup window missing");
+        log::error!("Popup window missing");
         return;
     };
     let st = app.state::<AppState>();
     st.show_on_start.store(false, Ordering::Release);
     if is_visible(&window) {
         if let Err(e) = window.set_focus() {
-            eprintln!("Can't focus the popup: {e}");
+            log::error!("Can't focus the popup: {e}");
         }
         return;
     }
     place_popup(app, &window);
     if let Err(e) = window.show().and_then(|()| window.set_focus()) {
-        eprintln!("Can't show the popup: {e}");
+        log::error!("Can't show the popup: {e}");
         return;
     }
     car_sync::emit(app, "opened", ());
@@ -315,14 +315,14 @@ pub fn show_popup(app: &AppHandle) {
 
 fn is_visible(window: &WebviewWindow) -> bool {
     window.is_visible().unwrap_or_else(|e| {
-        eprintln!("Can't tell if the popup is visible: {e}");
+        log::error!("Can't tell if the popup is visible: {e}");
         false
     })
 }
 
 pub fn toggle_popup(app: &AppHandle) {
     let Some(window) = app.get_webview_window(POPUP) else {
-        eprintln!("Popup window missing");
+        log::error!("Popup window missing");
         return;
     };
     if is_visible(&window) {
@@ -349,7 +349,7 @@ pub fn hide_popup(app: &AppHandle, window: &WebviewWindow) {
         return;
     }
     if let Err(e) = window.hide() {
-        eprintln!("Can't hide the popup: {e}");
+        log::error!("Can't hide the popup: {e}");
     }
     *app.state::<AppState>()
         .hidden_at

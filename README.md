@@ -39,6 +39,7 @@ Download `Heimdall_<version>_x64-setup.exe` from [Releases](https://github.com/H
 - Trip weather comes from [Open-Meteo](https://open-meteo.com/) (no account or key). Only each trip's start spot, rounded to 0.1° (about 10 km), is sent. Turn it off under **Settings → Energy → Trip weather**.
 - Polestar ID credentials and refresh tokens are stored in Windows Credential Manager (`Heimdall`).
 - Settings (`settings.json`), charging/temperature/trip-weather history (`history.sqlite`), and cached map tiles stay locally under the user AppData directory (`dev.max.heimdall`).
+- Logs stay there too, at most 2 MB, with the car's position and VIN left out. Open them under **Settings → About → Open logs**.
 
 ## Architecture
 

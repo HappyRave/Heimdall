@@ -271,6 +271,7 @@
               onsignout={() => api.signOut().catch((e) => (banner = String(e)))}
               oncheckupdate={checkUpdate}
               oninstallupdate={installUpdate}
+              onopenlogs={() => api.openLogs().catch((e) => (banner = String(e)))}
             />
           {:else if status}
             <MainView {status} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />

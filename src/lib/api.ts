@@ -12,6 +12,7 @@ export const api = {
   history: () => invoke<HistoryReport>('history'),
   temperatures: () => invoke<[number, number][]>('temperatures'),
   openMaps: (lat: number, lon: number) => invoke<void>('open_maps', { lat, lon }),
+  openLogs: () => invoke<void>('open_logs'),
   mapTile: (z: number, x: number, y: number) => invoke<MapData>('map_tile', { z, x, y }),
   car: (group: string, cmd: CarCommand, args: Record<string, unknown> = {}) => invoke<{ sent: string }>('car', { group, cmd, args }),
   signIn: (email: string, password: string) => invoke<void>('sign_in', { email, password }),

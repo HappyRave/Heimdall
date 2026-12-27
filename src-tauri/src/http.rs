@@ -20,7 +20,8 @@ pub fn client() -> Result<reqwest::Client, String> {
 /// GETs `url` and fails on any non-success status.
 ///
 /// # Errors
-/// The request error, or the HTTP status the server answered.
+/// The request error, or the HTTP status the server answered. Neither names `url`: map and
+/// weather addresses say where the car is, and errors end up in the log.
 pub async fn get(
     client: &reqwest::Client,
     url: &str,
@@ -30,8 +31,9 @@ pub async fn get(
         .get(url)
         .timeout(timeout)
         .send()
-        .await?
-        .error_for_status()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(reqwest::Error::without_url)
 }
 
 /// A local HTTP server for tests: answers each request from `route(path)` and records the paths.

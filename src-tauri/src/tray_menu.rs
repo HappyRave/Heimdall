@@ -48,7 +48,7 @@ impl TrayMenu {
 
     pub fn show_state(&self, summary: &str, climate_running: bool) {
         if let Err(e) = self.summary.set_text(summary) {
-            eprintln!("Can't update the tray menu: {e}");
+            log::error!("Can't update the tray menu: {e}");
         }
         let label = if climate_running {
             "Stop climate"
@@ -56,7 +56,7 @@ impl TrayMenu {
             "Start climate"
         };
         if let Err(e) = self.climate.set_text(label) {
-            eprintln!("Can't update the tray menu: {e}");
+            log::error!("Can't update the tray menu: {e}");
         }
     }
 
@@ -66,7 +66,7 @@ impl TrayMenu {
             None => "Check for updates".to_string(),
         };
         if let Err(e) = self.update.set_text(&label) {
-            eprintln!("Can't update the tray menu: {e}");
+            log::error!("Can't update the tray menu: {e}");
         }
     }
 }

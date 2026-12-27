@@ -63,7 +63,7 @@ pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, U
         || {
             let handle = app.clone();
             if let Err(e) = app.run_on_main_thread(move || tray::show_popup(&handle)) {
-                eprintln!("Can't open popup on launch: {e}");
+                log::error!("Can't open popup on launch: {e}");
             }
         },
     )
@@ -117,6 +117,15 @@ pub fn open_maps(app: AppHandle, lat: f64, lon: f64) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Opens the folder that holds the log files.
+#[tauri::command]
+pub fn open_logs(app: AppHandle) -> Result<(), String> {
+    let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| format!("Can't open the logs: {e}"))
+}
+
 #[tauri::command]
 pub async fn climate_timers(state: State<'_, AppState>) -> Result<Value, String> {
     state.sidecar.request("climate_timers", json!({})).await
@@ -147,7 +156,7 @@ pub async fn history(app: AppHandle) -> Result<Report, String> {
         && let Err(e) =
             trip_weather::fill_from(&st.weather, &st.history, &mut report.trips, unix_now()).await
     {
-        eprintln!("Can't get trip weather: {e}");
+        log::error!("Can't get trip weather: {e}");
     }
     Ok(report)
 }
@@ -222,7 +231,7 @@ fn store(
         && let Err(e) = set_autostart(next.start_with_windows)
     {
         if let Err(undo) = previous.save(path) {
-            eprintln!("Can't restore the previous settings: {undo}");
+            log::error!("Can't restore the previous settings: {undo}");
         }
         return Err(e);
     }

@@ -128,7 +128,7 @@ impl WeatherSource {
             .map_err(|e| format!("Can't reach the weather service: {e}"))?
             .json()
             .await
-            .map_err(|e| format!("Weather answer unreadable: {e}"))?;
+            .map_err(|e| format!("Weather answer unreadable: {}", e.without_url()))?;
         parse(&answer)
     }
 }
@@ -247,6 +247,22 @@ mod tests {
             asked.contains(&format!("past_days={PAST_DAYS}&")),
             "{asked}"
         );
+    }
+
+    #[tokio::test]
+    async fn an_error_does_not_say_where_the_car_was() {
+        let cell = Cell {
+            lat10: 508,
+            lon10: 44,
+        };
+        let (_server, failing) = service(500).await;
+        let garbled = crate::http::test_server::start(|_| (200, b"not json".to_vec())).await;
+        let garbled =
+            WeatherSource::from(crate::http::client().unwrap(), garbled.base.clone() + "/f");
+        for source in [failing, garbled] {
+            let e = source.hourly(cell, 1).await.unwrap_err();
+            assert!(!e.contains("50.8"), "{e}");
+        }
     }
 
     #[tokio::test]

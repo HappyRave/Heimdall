@@ -14,6 +14,7 @@
     onsignout,
     oncheckupdate,
     oninstallupdate,
+    onopenlogs,
   }: {
     settings: Settings;
     email: string | null;
@@ -24,6 +25,7 @@
     onsignout: () => void;
     oncheckupdate: () => void;
     oninstallupdate: () => void;
+    onopenlogs: () => void;
   } = $props();
 
   const CHOICES: [number | null, string][] = [
@@ -203,6 +205,10 @@
     on={settings.autoCheckUpdates}
     onchange={(v) => onsave({ ...settings, autoCheckUpdates: v })}
   />
+</div>
+<div class="row">
+  <div class="t">Logs<span>What went wrong and when. They stay on this PC.</span></div>
+  <button class="btn ghost" onclick={onopenlogs}>Open logs</button>
 </div>
 
 <style>

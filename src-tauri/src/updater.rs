@@ -142,7 +142,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
     let client = match built {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("Can't configure updater: {e}");
+            log::error!("Can't configure updater: {e}");
             return if manual {
                 set_state(
                     app,
@@ -195,7 +195,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateState {
             )
         }
         Err(e) => {
-            eprintln!("Update check failed: {e}");
+            log::error!("Update check failed: {e}");
             if manual {
                 set_state(
                     app,

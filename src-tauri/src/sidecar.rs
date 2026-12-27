@@ -1,3 +1,4 @@
+use crate::logging::CAR_SERVICE;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -35,10 +36,10 @@ pub enum Incoming {
 /// Parses one JSON line written by the sidecar.
 ///
 /// # Errors
-/// Fails on lines that are neither a response nor an event.
+/// Fails on lines that are neither a response nor an event, without repeating them: they can
+/// hold the car's position.
 pub fn parse_line(line: &str) -> Result<Incoming, String> {
-    let v: Value =
-        serde_json::from_str(line).map_err(|e| format!("bad JSON from sidecar ({e}): {line}"))?;
+    let v: Value = serde_json::from_str(line).map_err(|e| format!("bad JSON from sidecar: {e}"))?;
     if let Some(id) = v["id"].as_u64() {
         let result = if v["ok"] == Value::Bool(true) {
             Ok(v["data"].clone())
@@ -53,7 +54,7 @@ pub fn parse_line(line: &str) -> Result<Incoming, String> {
             data: v["data"].clone(),
         });
     }
-    Err(format!("unexpected line from sidecar: {line}"))
+    Err("sidecar line is neither an answer nor an event".into())
 }
 
 /// The command that starts the Python car service: the project venv in debug builds,
@@ -97,7 +98,7 @@ async fn each_line(pipe: impl AsyncRead + Unpin, name: &str, mut on_line: impl F
             Ok(0) => return,
             Ok(_) => on_line(String::from_utf8_lossy(&buf).trim_end()),
             Err(e) => {
-                eprintln!("Can't read the car service's {name}: {e}");
+                log::error!("Can't read the car service's {name}: {e}");
                 return;
             }
         }
@@ -137,7 +138,7 @@ impl KillHandle {
         match unsafe { OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) } {
             Ok(h) => Some(Self(h)),
             Err(e) => {
-                eprintln!("Can't hold on to the car service process: {e}");
+                log::error!("Can't hold on to the car service process: {e}");
                 None
             }
         }
@@ -199,11 +200,11 @@ impl Process {
                             // The requester gave up (timed out); nothing left to tell.
                             let _ = tx.send(result);
                         }
-                        None => eprintln!("Sidecar answered unknown request {id}"),
+                        None => log::error!("Sidecar answered unknown request {id}"),
                     }
                 }
                 Ok(Incoming::Event { name, data }) => on_event(&name, data),
-                Err(e) => eprintln!("{e}"),
+                Err(e) => log::error!("{e}"),
             })
             .await;
             let waiting = reader
@@ -221,20 +222,20 @@ impl Process {
                 .is_err()
                 && let Err(e) = child.start_kill()
             {
-                eprintln!("Can't stop the silent car service: {e}");
+                log::error!("Can't stop the silent car service: {e}");
             }
             let status = child
                 .wait()
                 .await
                 .map_or_else(|e| e.to_string(), |s| s.to_string());
-            eprintln!("Sidecar exited: {status}");
+            log::info!("Sidecar exited: {status}");
             if !reader.shutting_down.load(Ordering::Acquire) {
                 on_event("sidecar_exited", json!({ "status": status }));
             }
         });
 
         tauri::async_runtime::spawn(each_line(stderr, "log", |line| {
-            eprintln!("[sidecar] {line}");
+            log::info!(target: CAR_SERVICE, "{line}");
         }));
         Ok(me)
     }
@@ -383,6 +384,14 @@ mod tests {
     fn garbage_is_an_error() {
         assert!(parse_line("Traceback (most recent call last):").is_err());
         assert!(parse_line(r#"{"hello": 1}"#).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_line_is_not_repeated_in_the_error() {
+        for line in [r#"{"lat": 50.82"#, r#"{"lat": 50.82}"#] {
+            let e = parse_line(line).unwrap_err();
+            assert!(!e.contains("50.82"), "{e}");
+        }
     }
 
     #[tokio::test]

@@ -30,9 +30,9 @@ const START_MAX_WAIT: Duration = Duration::from_secs(300);
 const FRESH_FOR: Duration = Duration::from_secs(30);
 
 pub fn report(app: &AppHandle, error: &str) {
-    eprintln!("{error}");
+    log::error!("{error}");
     if let Err(e) = app.emit("error", error) {
-        eprintln!("Can't show error in the popup: {e}");
+        log::error!("Can't show error in the popup: {e}");
     }
 }
 
@@ -40,7 +40,7 @@ pub fn report(app: &AppHandle, error: &str) {
 /// when it opens.
 pub fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
-        eprintln!("Can't send {event} to the popup: {e}");
+        log::error!("Can't send {event} to the popup: {e}");
     }
 }
 
@@ -52,7 +52,7 @@ pub fn notify(app: &AppHandle, alert: &Alert) {
         .body(&alert.body)
         .show()
     {
-        eprintln!("Can't show notification \"{}\": {e}", alert.title);
+        log::error!("Can't show notification \"{}\": {e}", alert.title);
     }
 }
 
@@ -85,7 +85,7 @@ pub async fn start(app: AppHandle) {
                 if first {
                     report(&app, &message);
                 } else {
-                    eprintln!("{message}");
+                    log::error!("{message}");
                 }
                 tokio::select! {
                     () = tokio::time::sleep(wait) => {}
@@ -381,7 +381,7 @@ async fn restart_sidecar(app: AppHandle) {
         tokio::time::sleep(wait).await;
         match st.sidecar.restart() {
             Ok(()) => break,
-            Err(e) => eprintln!("Can't restart the car service: {e}"),
+            Err(e) => log::error!("Can't restart the car service: {e}"),
         }
     }
     start(app).await;
@@ -390,7 +390,7 @@ async fn restart_sidecar(app: AppHandle) {
 /// Handles events the sidecar sends on its own.
 pub fn on_event(app: &AppHandle, name: &str, data: Value) {
     if app.try_state::<AppState>().is_none() {
-        eprintln!("Sidecar event {name} before the app was ready");
+        log::error!("Sidecar event {name} before the app was ready");
         return;
     }
     match name {
@@ -410,7 +410,7 @@ pub fn on_event(app: &AppHandle, name: &str, data: Value) {
         "live_ended" => {
             set_live(app, false);
             if let Some(e) = data["error"].as_str() {
-                eprintln!("Live updates stopped: {e}");
+                log::error!("Live updates stopped: {e}");
             }
         }
         // The password stopped working mid-session; the sidecar has already forgotten it.
@@ -429,7 +429,7 @@ pub fn on_event(app: &AppHandle, name: &str, data: Value) {
             set_connecting(app);
             tauri::async_runtime::spawn(restart_sidecar(app.clone()));
         }
-        other => eprintln!("Unknown sidecar event {other}"),
+        other => log::error!("Unknown sidecar event {other}"),
     }
 }
 

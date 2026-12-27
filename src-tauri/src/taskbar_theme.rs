@@ -26,7 +26,7 @@ pub fn taskbar_is_light() -> bool {
         )
     };
     if read.is_err() {
-        eprintln!("Can't read the taskbar theme, drawing for a dark taskbar: {read:?}");
+        log::error!("Can't read the taskbar theme, drawing for a dark taskbar: {read:?}");
         return false;
     }
     value == 1
@@ -49,7 +49,7 @@ pub fn watch(changed: impl Fn() + Send + 'static) {
             )
         };
         if opened.is_err() {
-            eprintln!("Can't watch the Windows theme: {opened:?}");
+            log::error!("Can't watch the Windows theme: {opened:?}");
             return;
         }
         loop {
@@ -58,7 +58,7 @@ pub fn watch(changed: impl Fn() + Send + 'static) {
                 RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, None, false)
             };
             if waited.is_err() {
-                eprintln!("Stopped watching the Windows theme: {waited:?}");
+                log::error!("Stopped watching the Windows theme: {waited:?}");
                 break;
             }
             changed();

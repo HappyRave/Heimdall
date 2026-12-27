@@ -383,7 +383,12 @@ async def test_status_reports_odometer_and_parked_spot():
     assert (s["parked"]["lat"], s["parked"]["lon"]) == (50.85, 4.35)
 
 
-async def test_live_stream_emits_battery_then_ends():
+def stream_log(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.getMessage().startswith("Live battery stream")]
+
+
+async def test_live_stream_emits_battery_then_ends(caplog):
+    caplog.set_level("INFO")
     h = await signed_in()
     h.car.stream = [fakes.battery(charge_level=40.0), fakes.battery(charge_level=41.0)]
     assert await h.service.live(True) == {"live": True}
@@ -391,17 +396,24 @@ async def test_live_stream_emits_battery_then_ends():
     assert [d["soc"] for e, d in h.events if e == "battery"] == [40, 41]
     assert h.events[-1] == ("live_ended", {"error": None})
     assert await h.service.live(False) == {"live": False}
+    assert stream_log(caplog) == [
+        "Live battery stream started",
+        "Live battery stream ended on its own after 2 updates, quiet for the last 0 s",
+    ]
 
 
-async def test_live_stream_error_is_reported():
+async def test_live_stream_error_is_reported(caplog):
+    caplog.set_level("INFO")
     h = await signed_in()
     h.car.stream_error = RuntimeError("stream broke")
     await h.service.live(True)
     await asyncio.sleep(0.01)
     assert h.events[-1] == ("live_ended", {"error": "stream broke"})
+    assert stream_log(caplog)[-1].startswith("Live battery stream failed after 0 updates")
 
 
-async def test_live_off_cancels_a_running_stream():
+async def test_live_off_cancels_a_running_stream(caplog):
+    caplog.set_level("INFO")
     h = await signed_in()
 
     async def endless():
@@ -415,6 +427,7 @@ async def test_live_off_cancels_a_running_stream():
     await asyncio.sleep(0.01)
     assert await h.service.live(False) == {"live": False}
     assert h.events == [("live_ended", {"error": None})]
+    assert stream_log(caplog)[-1].startswith("Live battery stream stopped by the app after 0 updates")
 
 
 async def test_a_new_sign_in_ends_the_live_stream_and_says_so():

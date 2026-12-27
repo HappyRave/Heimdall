@@ -5,6 +5,7 @@ import dataclasses
 import functools
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
@@ -365,15 +366,23 @@ class CarService:
 
     async def _stream(self) -> None:
         error = None
+        # The library also ends the stream quietly when the connection drops after an update.
+        how = "ended on its own"
+        updates, last = 0, time.monotonic()
+        log.info("Live battery stream started")
         try:
             async for b in self._vehicle().stream_battery():
+                updates, last = updates + 1, time.monotonic()
                 self._emit("battery", snapshot.battery(b, self._target))
         except asyncio.CancelledError:
+            how = "stopped by the app"
             raise
         except Exception as e:
             log.exception("Live battery stream failed")
+            how = "failed"
             error = str(e)
         finally:
+            log.info("Live battery stream %s after %d updates, quiet for the last %d s", how, updates, time.monotonic() - last)
             # Every end is told, a cancelled one too, so the app never counts on a stream that's gone.
             if self._live_task is asyncio.current_task():
                 self._live_task = None

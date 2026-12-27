@@ -21,6 +21,7 @@ export const api: typeof realApi = {
   history: () => car.history(),
   temperatures: () => car.temperatures(),
   openMaps: async (lat, lon) => void window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank', 'noopener'),
+  openLogs: () => Promise.reject('The demo keeps no logs'),
   mapTile: fetchTile,
   car: (group, cmd, args = {}) => car.car(group, cmd, args),
   signIn: (email, password) => car.signIn(email, password),

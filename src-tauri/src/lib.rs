@@ -10,6 +10,7 @@ mod fatal;
 mod history;
 mod history_store;
 mod http;
+mod logging;
 mod map_data;
 mod map_source;
 mod open_watch;
@@ -50,6 +51,7 @@ where
 }
 
 fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+    log::info!("Heimdall v{} started", env!("CARGO_PKG_VERSION"));
     let settings_path = app.path().app_config_dir()?.join("settings.json");
     let settings = Settings::load(&settings_path)?;
     let (initial_theme, initial_transparent) = (settings.theme, settings.transparent);
@@ -74,7 +76,7 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         show_on_start,
     ));
     if autostart_enabled && let Err(e) = app.autolaunch().enable() {
-        eprintln!("Can't update Start with Windows: {e}");
+        log::error!("Can't update Start with Windows: {e}");
     }
     app.manage(updater::Updater::new());
     tray::create(app.handle())?;
@@ -106,12 +108,14 @@ fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    logging::log_panics();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !launched_by_autostart(&args) {
                 tray::show_popup(app);
             }
         }))
+        .plugin(logging::plugin())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
@@ -134,6 +138,7 @@ pub fn run() {
             commands::location,
             commands::climate_timers,
             commands::open_maps,
+            commands::open_logs,
             commands::map_tile,
             commands::history,
             commands::temperatures,
