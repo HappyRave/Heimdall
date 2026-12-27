@@ -15,8 +15,32 @@ describe('HistoryView', () => {
     const bars = document.querySelectorAll('.chart rect');
     expect(bars).toHaveLength(7);
     expect(bars[6].classList.contains('today')).toBe(true);
-    expect(document.querySelectorAll('.card.sess')).toHaveLength(2);
+    expect(document.querySelectorAll('.card.sess')).toHaveLength(3);
     expect(document.querySelectorAll('.card.trip')).toHaveLength(5);
+  });
+
+  it('keeps the number on the tallest bar inside the chart', () => {
+    setup(history(NOW_S));
+    const labels = [...document.querySelectorAll('.chart text')];
+    // 9 px type sits on its baseline, so it needs 9 px above it.
+    expect(Math.min(...labels.map((t) => Number(t.getAttribute('y'))))).toBeGreaterThanOrEqual(9);
+  });
+
+  it('marks a charge it only saw the result of as estimated', () => {
+    setup(history(NOW_S));
+    const estimated = document.querySelectorAll('.sess.estimated');
+    expect(estimated).toHaveLength(1);
+    expect(estimated[0].textContent).toContain('34% → 80% · estimated');
+    expect(estimated[0].textContent).toContain('≈ 34.5 kWh · €8.63');
+    expect(estimated[0].textContent).toMatch(/Between \w+ 09:00 and 18:30/);
+  });
+
+  it('still shows the power of a charge it joined halfway', () => {
+    const report = history(NOW_S);
+    setup({ ...report, sessions: [{ ...report.sessions[0], estimated: true }] });
+    const row = document.querySelector('.sess.estimated')!;
+    expect(row.textContent).toContain('28% → 80% · AC 11 kW peak');
+    expect(row.textContent).toContain('≈ 39 kWh');
   });
 
   it('marks the month average on every trip that used energy', () => {

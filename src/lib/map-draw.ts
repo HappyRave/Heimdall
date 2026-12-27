@@ -108,7 +108,7 @@ export function limit(v: View, car: MapPoint): View {
   return { lat: car[0] + (v.lat - car[0]) * f, lon: car[1] + (v.lon - car[1]) * f, zoom };
 }
 
-/** One SVG path for a whole layer; areas close their rings so even-odd filling makes holes. */
+/** One SVG path for a whole layer; areas close their rings, and holes wind the other way so nonzero filling leaves them open. */
 export function layerPath(shapes: MapShape[], place: (p: MapPoint) => [number, number], closed: boolean): string {
   let d = '';
   for (const shape of shapes) {

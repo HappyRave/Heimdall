@@ -60,10 +60,18 @@ describe('SensorsView', () => {
     car.mockResolvedValueOnce({ sent: 'sent' });
     await release(limit, 60);
     expect(car).toHaveBeenLastCalledWith('limit', 'set_target_soc', { level: 60 });
-    await vi.waitFor(() => expect(cell('Charge limit')?.textContent).toBe('60%'));
+    await vi.waitFor(() => expect(limit.value).toBe('60'));
     car.mockRejectedValueOnce('The car is offline');
     await release(limit, 90);
-    await vi.waitFor(() => expect(cell('Charge limit')?.textContent).toBe('80%'));
+    await vi.waitFor(() => expect(limit.value).toBe('80'));
+  });
+
+  it('shows the charge limit once, on its slider, and keeps charge and range', () => {
+    setup();
+    expect(screen.getAllByText('Charge limit')).toHaveLength(1);
+    expect(cell('Charge limit')).toBeNull();
+    expect(cell('Charge')?.textContent).toBe('74%');
+    expect(cell('Range')?.textContent).toBe('348km');
   });
 
   it('drops an amp limit the car refused', async () => {

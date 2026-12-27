@@ -102,12 +102,22 @@ function daysBetween(a: Date, b: Date): number {
   return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000);
 }
 
+function dayOf(at: number, now: Date): string {
+  const d = new Date(at * 1000);
+  const days = daysBetween(d, now);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? dayName(at) : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`;
+}
+
 /** "Today 18:42–23:10", "Mon 07:05–07:38" within a week, "21 Nov 18:00–19:10" before that. */
 export function sessionWhen(start: number, end: number, now: Date): string {
-  const s = new Date(start * 1000);
-  const days = daysBetween(s, now);
-  const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? dayName(start) : `${s.getDate()} ${s.toLocaleString('en', { month: 'short' })}`;
-  return `${day} ${clock(s)}–${clock(new Date(end * 1000))}`;
+  return `${dayOf(start, now)} ${clock(new Date(start * 1000))}–${clock(new Date(end * 1000))}`;
+}
+
+/** "Between Mon 09:00 and 18:30", or "Between yesterday 22:00 and today 08:30" over a night. */
+export function sessionBetween(start: number, end: number, now: Date): string {
+  const [s, e] = [new Date(start * 1000), new Date(end * 1000)];
+  const day = (at: number) => dayOf(at, now).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase());
+  return `Between ${day(start)} ${clock(s)} and ${daysBetween(s, e) === 0 ? '' : `${day(end)} `}${clock(e)}`;
 }
 
 /** "Mon" for a moment on a Monday. */

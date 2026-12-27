@@ -6,7 +6,7 @@ const MAJOR: [&str; 5] = ["motorway", "trunk", "primary", "secondary", "tertiary
 
 /// A point as `[lat, lon]`.
 pub type Point = [f64; 2];
-/// One drawable shape: a road is one line; an area is one or more rings filled even-odd.
+/// One drawable shape: a road is one line; an area is one or more rings, holes wound the other way.
 pub type Shape = Vec<Vec<Point>>;
 
 /// A named street, for labels.

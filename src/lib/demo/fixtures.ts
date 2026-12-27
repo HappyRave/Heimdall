@@ -148,8 +148,9 @@ export function history(nowS: number): HistoryReport {
     since: month - 3 * DAY,
     daily: used.map((kwh, i) => ({ day: today - (6 - i) * DAY, kwh })),
     sessions: [
-      { start: at(0, 5, 50), end: at(0, 9, 50), from: 28, to: 80, kwh: 39, cost: 9.75, kind: 'AC', peak_kw: 11, ongoing: false },
-      { start: at(3, 23, 50), end: at(2, 0, 26), from: 19, to: 72, kwh: 39.8, cost: 9.95, kind: 'DC', peak_kw: 148, ongoing: false },
+      { start: at(0, 5, 50), end: at(0, 9, 50), from: 28, to: 80, kwh: 39, cost: 9.75, kind: 'AC', peak_kw: 11, ongoing: false, estimated: false },
+      { start: at(2, 9, 0), end: at(2, 18, 30), from: 34, to: 80, kwh: 34.5, cost: 8.63, kind: null, peak_kw: 0, ongoing: false, estimated: true },
+      { start: at(3, 23, 50), end: at(2, 0, 26), from: 19, to: 72, kwh: 39.8, cost: 9.95, kind: 'DC', peak_kw: 148, ongoing: false, estimated: false },
     ],
     trips: [
       trip(at(0, 8, 12), at(0, 8, 41), 37.5, 7.5, 3, { code: 61, day: true }),

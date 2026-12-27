@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, alerts, chargeLine, climateLine, dayName, hhmm, minutes, oneDecimal, openWindows, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine, words } from './format.ts';
+import { ago, alerts, chargeLine, climateLine, dayName, hhmm, minutes, oneDecimal, openWindows, sessionBetween, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine, words } from './format.ts';
 import type { Battery, Climate, Status } from './types.ts';
 
 const battery = (b: Partial<Battery> = {}): Battery => ({
@@ -121,6 +121,9 @@ describe('timers', () => {
     expect(sessionWhen(at(26, 7, 5), at(26, 7, 38), now)).toBe('Yesterday 07:05–07:38');
     expect(sessionWhen(at(23, 21, 30), at(24, 2, 15), now)).toBe('Mon 21:30–02:15');
     expect(sessionWhen(at(10, 9, 0), at(10, 10, 0), now)).toBe('10 Nov 09:00–10:00');
+    expect(sessionBetween(at(27, 9, 0), at(27, 18, 30), now)).toBe('Between today 09:00 and 18:30');
+    expect(sessionBetween(at(26, 22, 0), at(27, 8, 30), now)).toBe('Between yesterday 22:00 and today 08:30');
+    expect(sessionBetween(at(10, 9, 0), at(23, 10, 0), now)).toBe('Between 10 Nov 09:00 and Mon 10:00');
   });
   it('names the day of a moment', () => {
     expect(dayName(new Date(2026, 10, 23, 21, 30).getTime() / 1000)).toBe('Mon');

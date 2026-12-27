@@ -3,9 +3,13 @@ use serde::Serialize;
 
 /// Odometer gains below this between two readings are rounding, not driving.
 const MIN_KM: f64 = 0.1;
+/// Longest gap between two readings of one drive: a bit over the slowest auto refresh.
+const MAX_GAP: i64 = 90 * 60;
+/// Longest the charge may stand still within a drive, as when an extra refresh follows a poll.
+const MAX_FLAT: i64 = 20 * 60;
 
-/// One drive as seen in the recorded readings: from the last reading before the odometer
-/// moved to the reading where the car shows a new parked spot.
+/// One drive as seen in the recorded readings: from the last reading before the charge began
+/// to fall to the reading where the car shows a new parked spot.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Trip {
     pub start: i64,
@@ -29,10 +33,33 @@ fn moved(a: &Reading, b: &Reading) -> bool {
     matches!((a.odometer_km, b.odometer_km), (Some(x), Some(y)) if y - x >= MIN_KM)
 }
 
-fn trip(run: &[Reading], capacity: f64) -> Trip {
+/// The reading before the drive whose odometer gain follows `i`. The car reports its odometer
+/// once it parks, so the charge falls over the readings before that gain.
+fn set_off(rs: &[Reading], i: usize) -> usize {
+    let mut start = i;
+    for k in (0..i).rev() {
+        let (a, b, from) = (&rs[k], &rs[k + 1], &rs[start]);
+        let parked = from.at - b.at > MAX_FLAT || b.at - a.at > MAX_GAP;
+        let same_km = a.odometer_km.is_some() && b.odometer_km.is_some() && !moved(a, b);
+        if parked || !same_km || a.is_charging() || a.soc < from.soc {
+            break;
+        }
+        if a.soc > from.soc {
+            start = k;
+        }
+    }
+    start
+}
+
+/// The trip over `run`, which set off from the spot `from`.
+fn trip(run: &[Reading], from: Option<(f64, f64)>, capacity: f64) -> Trip {
     let (first, last) = (&run[0], &run[run.len() - 1]);
     let km = round1(last.odometer_km.unwrap_or(0.0) - first.odometer_km.unwrap_or(0.0));
-    let charged = run.iter().any(Reading::is_charging) || last.soc > first.soc;
+    let charged = run.iter().any(Reading::is_charging)
+        || run
+            .windows(2)
+            .any(|w| history::charged_between(&w[0], &w[1]))
+        || last.soc > first.soc;
     let kwh = (!charged).then(|| history::kwh(first.soc - last.soc, capacity));
     let temps: Vec<f64> = run.iter().filter_map(|r| r.outside_c).collect();
     Trip {
@@ -43,7 +70,7 @@ fn trip(run: &[Reading], capacity: f64) -> Trip {
         kwh_per_100km: kwh.map(|k| round1(k / km * 100.0)),
         outside_c: (!temps.is_empty())
             .then(|| round1(temps.iter().sum::<f64>() / temps.len() as f64)),
-        from: first.parked,
+        from,
         to: last.parked,
         weather: None,
     }
@@ -66,7 +93,7 @@ pub fn trips(rs: &[Reading], capacity: f64) -> Vec<Trip> {
         }
         let driving = j + 1 == rs.len() && rs[j].parked == rs[i].parked;
         if !driving {
-            out.push(trip(&rs[i..=j], capacity));
+            out.push(trip(&rs[set_off(rs, i)..=j], rs[i].parked, capacity));
         }
         i = j;
     }
@@ -208,6 +235,94 @@ mod tests {
         let rs = [r(100, 40, 1000.0, HOME), charging];
         let t = &trips(&rs, 75.0)[0];
         assert_eq!((t.km, t.kwh, t.kwh_per_100km), (100.0, None, None));
+    }
+
+    const MIN: i64 = 60;
+
+    #[test]
+    fn a_drive_starts_when_the_charge_starts_falling() {
+        // The odometer only moves once the car has parked.
+        let rs = [
+            r(0, 57, 1000.0, HOME),
+            r(30 * MIN, 57, 1000.0, HOME),
+            r(60 * MIN, 41, 1000.0, HOME),
+            r(90 * MIN, 32, 1000.0, HOME),
+            r(120 * MIN, 24, 1000.0, HOME),
+            r(150 * MIN, 20, 1100.0, WORK),
+        ];
+        let t = &trips(&rs, 75.0)[0];
+        assert_eq!((t.start, t.end, t.km), (30 * MIN, 150 * MIN, 100.0));
+        assert_eq!((t.kwh, t.kwh_per_100km), (Some(27.8), Some(27.8)));
+    }
+
+    #[test]
+    fn an_extra_reading_mid_drive_does_not_cut_the_trip_short() {
+        let rs = [
+            r(0, 60, 1000.0, HOME),
+            r(30 * MIN, 50, 1000.0, HOME),
+            r(31 * MIN, 50, 1000.0, HOME),
+            r(60 * MIN, 40, 1080.0, WORK),
+        ];
+        assert_eq!(trips(&rs, 75.0)[0].start, 0);
+    }
+
+    #[test]
+    fn charge_lost_while_parked_is_not_part_of_the_drive() {
+        let rs = [
+            r(0, 61, 1000.0, HOME),
+            r(30 * MIN, 60, 1000.0, HOME),
+            r(60 * MIN, 60, 1000.0, HOME),
+            r(90 * MIN, 50, 1040.0, WORK),
+        ];
+        let t = &trips(&rs, 75.0)[0];
+        assert_eq!((t.start, t.kwh), (60 * MIN, Some(7.5)));
+        // Hours without readings could hold anything.
+        let rs = [
+            r(0, 80, 1000.0, HOME),
+            r(600 * MIN, 60, 1000.0, HOME),
+            r(630 * MIN, 50, 1040.0, WORK),
+        ];
+        assert_eq!(trips(&rs, 75.0)[0].start, 600 * MIN);
+    }
+
+    #[test]
+    fn back_to_back_drives_do_not_share_energy() {
+        let rs = [
+            r(0, 100, 1000.0, HOME),
+            r(30 * MIN, 80, 1000.0, HOME),
+            r(60 * MIN, 70, 1100.0, SHOP),
+            r(90 * MIN, 60, 1100.0, SHOP),
+            r(120 * MIN, 55, 1150.0, WORK),
+        ];
+        let t = trips(&rs, 100.0);
+        assert_eq!(
+            t.iter()
+                .map(|t| (t.start, t.end, t.kwh))
+                .collect::<Vec<_>>(),
+            [(60 * MIN, 120 * MIN, Some(15.0)), (0, 60 * MIN, Some(30.0))]
+        );
+    }
+
+    #[test]
+    fn a_trip_sets_off_from_the_latest_spot_known_before_it() {
+        // After parking, the new spot can arrive one reading later than the odometer.
+        let rs = [
+            r(0, 69, 1000.0, HOME),
+            r(30 * MIN, 58, 1000.0, SHOP),
+            r(60 * MIN, 54, 1042.0, WORK),
+        ];
+        let t = &trips(&rs, 75.0)[0];
+        assert_eq!((t.start, t.from), (0, Some(SHOP)));
+    }
+
+    #[test]
+    fn a_charge_between_readings_hides_energy() {
+        let rs = [
+            r(0, 60, 1000.0, HOME),
+            r(30 * MIN, 40, 1000.0, HOME),
+            r(60 * MIN, 55, 1100.0, WORK),
+        ];
+        assert_eq!(trips(&rs, 75.0)[0].kwh, None);
     }
 
     #[test]

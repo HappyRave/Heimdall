@@ -80,9 +80,8 @@
       <div><span>Charge</span><b>{b.soc}<small>%</small></b></div>
       <div><span>Range</span><b>{b.range_km}<small>km</small></b></div>
       <div><span>Average use</span><b>{b.avg_use}<small>kWh/100 km</small></b></div>
-      <div><span>Charge limit</span><b>{limit ?? '—'}<small>%</small></b></div>
       <div><span>Plug</span><b>{b.plugged ? 'Connected' : 'Unplugged'}{#if b.plugged && b.type}<small>{b.type}</small>{/if}</b></div>
-      <div><span>Charging</span><b class="cap">{words(b.charging)}</b></div>
+      <div class="w"><span>Charging</span><b class="cap">{words(b.charging)}</b></div>
       {#if b.charging === 'charging'}
         <div><span>Power</span><b>{b.power_kw}<small>kW</small></b></div>
         <div><span>Current · voltage</span><b>{b.amps}<small>A</small> · {b.volts}<small>V</small></b></div>

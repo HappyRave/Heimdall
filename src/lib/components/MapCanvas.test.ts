@@ -44,6 +44,13 @@ describe('MapCanvas', () => {
     expect(screen.getByText('Parked 1 min ago')).toBeTruthy();
   });
 
+  it('fills areas where neighbouring tiles overlap', () => {
+    mapTile.mockImplementation(() => new Promise(() => {}));
+    render(MapCanvas, { location: here(), now: NOW });
+    // Tiles share one path and repeat each other's edges; even-odd would cut those out.
+    for (const layer of ['park', 'water', 'building']) expect(document.querySelector(`path.${layer}`)!.getAttribute('fill-rule')).toBe('nonzero');
+  });
+
   it('draws a spot it has seen before at once, without asking again', async () => {
     const loc = here();
     mapTile.mockImplementation(async () => road(loc));

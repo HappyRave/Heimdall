@@ -115,6 +115,8 @@ export type Session = {
   kind: string | null;
   peak_kw: number;
   ongoing: boolean;
+  /** Its start wasn't seen, or none of it was: it happened somewhere between `start` and `end`. */
+  estimated: boolean;
 };
 
 export type HistoryReport = {

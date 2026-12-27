@@ -256,7 +256,7 @@
     </defs>
     <g class="streets" class:empty={shown.length === 0}>
       <g {transform}>
-        {#each AREAS as layer}<path d={paths[layer]} class={layer} fill-rule="evenodd" />{/each}
+        {#each AREAS as layer}<path d={paths[layer]} class={layer} fill-rule="nonzero" />{/each}
         {#each ROADS as [layer, width]}
           {#if layer === 'minor' || layer === 'major'}
             <path d={paths[layer]} class="casing" stroke-width={(width + 1.6) * weight} vector-effect="non-scaling-stroke" />

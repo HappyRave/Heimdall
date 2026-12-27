@@ -4,8 +4,10 @@ use crate::trips::{Trip, month_totals, round1, trips};
 use serde::Serialize;
 
 pub const DAY: i64 = 86_400;
-/// A reading this close before a charge run gives its starting %, since polling can catch a charge late.
+/// Polling catches a charge at most this late; a longer gap before it leaves its start a guess.
 const SESSION_LOOKBACK: i64 = 2 * 3600;
+/// A smaller rise in % between two readings is the battery's estimate settling, not a charge.
+const MIN_RISE: i64 = 3;
 pub const DAYS_SHOWN: usize = 7;
 const SESSIONS_SHOWN: usize = 10;
 const TRIPS_SHOWN: usize = 10;
@@ -22,6 +24,8 @@ pub struct Session {
     pub kind: Option<String>,
     pub peak_kw: f64,
     pub ongoing: bool,
+    /// Its start wasn't seen, or none of it was: it happened somewhere between `start` and `end`.
+    pub estimated: bool,
 }
 
 /// Energy used while driving or parked, for one local day starting at `day`.
@@ -85,12 +89,33 @@ pub fn daily_use(rs: &[Reading], capacity: f64, starts: &[i64]) -> Vec<DayUse> {
         .collect()
 }
 
-/// Charge sessions, newest first. A session is a run of readings that say "charging".
+/// Whether the car charged between two readings that both say it isn't charging.
+pub fn charged_between(a: &Reading, b: &Reading) -> bool {
+    !a.is_charging() && !b.is_charging() && b.soc - a.soc >= MIN_RISE
+}
+
+/// Charge sessions, newest first. A session is a run of readings that say "charging", or a
+/// rise between two readings that don't.
 pub fn sessions(rs: &[Reading], capacity: f64, price: Option<f64>) -> Vec<Session> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < rs.len() {
         if !rs[i].is_charging() {
+            if let Some(next) = rs.get(i + 1).filter(|n| charged_between(&rs[i], n)) {
+                let energy = kwh(next.soc - rs[i].soc, capacity);
+                out.push(Session {
+                    start: rs[i].at,
+                    end: next.at,
+                    from: rs[i].soc,
+                    to: next.soc,
+                    kwh: energy,
+                    cost: price.map(|p| money(energy * p)),
+                    kind: None,
+                    peak_kw: 0.0,
+                    ongoing: false,
+                    estimated: true,
+                });
+            }
             i += 1;
             continue;
         }
@@ -100,12 +125,11 @@ pub fn sessions(rs: &[Reading], capacity: f64, price: Option<f64>) -> Vec<Sessio
         }
         let run = &rs[i..j];
         let (first, last) = (&run[0], &run[run.len() - 1]);
-        let before = i
-            .checked_sub(1)
-            .map(|k| &rs[k])
-            .filter(|p| first.at - p.at <= SESSION_LOOKBACK);
+        let before = i.checked_sub(1).map(|k| &rs[k]);
         let after = rs.get(j);
         let from = before.map_or(first.soc, |p| p.soc.min(first.soc));
+        let unseen_start =
+            before.filter(|p| first.at - p.at > SESSION_LOOKBACK && first.soc - p.soc >= MIN_RISE);
         let to = after.map_or(last.soc, |a| a.soc.max(last.soc));
         let kind = if run.iter().any(|r| r.kind.as_deref() == Some("DC")) {
             Some("DC".to_string())
@@ -114,7 +138,7 @@ pub fn sessions(rs: &[Reading], capacity: f64, price: Option<f64>) -> Vec<Sessio
         };
         let energy = kwh(to - from, capacity);
         out.push(Session {
-            start: first.at,
+            start: unseen_start.map_or(first.at, |p| p.at),
             end: last.at,
             from,
             to,
@@ -123,6 +147,7 @@ pub fn sessions(rs: &[Reading], capacity: f64, price: Option<f64>) -> Vec<Sessio
             kind,
             peak_kw: run.iter().map(|r| r.power_kw).fold(0.0, f64::max),
             ongoing: after.is_none(),
+            estimated: unseen_start.is_some(),
         });
         i = j;
     }
@@ -258,13 +283,75 @@ mod tests {
     }
 
     #[test]
-    fn stale_reading_before_does_not_count() {
+    fn a_charge_joined_halfway_counts_from_the_reading_before() {
+        let late = SESSION_LOOKBACK + 1;
         let rs = [
             r(0, 20, "idle"),
-            r(SESSION_LOOKBACK + 1, 45, "charging"),
-            r(SESSION_LOOKBACK + 2, 50, "done"),
+            r(late, 45, "charging"),
+            r(late + 1, 50, "done"),
         ];
-        assert_eq!(sessions(&rs, 75.0, None)[0].from, 45);
+        let s = &sessions(&rs, 100.0, None)[0];
+        assert_eq!((s.start, s.from, s.to, s.kwh), (0, 20, 50, 30.0));
+        assert!(s.estimated);
+        assert_eq!(s.kind.as_deref(), Some("AC"));
+        // Driven in between: the older, higher charge says nothing about this session.
+        let rs = [r(0, 80, "idle"), r(late, 45, "charging")];
+        let s = &sessions(&rs, 100.0, None)[0];
+        assert_eq!((s.start, s.from, s.estimated), (late, 45, false));
+    }
+
+    #[test]
+    fn a_charge_between_two_readings_is_estimated() {
+        let rs = [
+            r(1000, 28, "idle"),
+            r(73_000, 91, "idle"),
+            r(74_000, 90, "idle"),
+        ];
+        assert_eq!(
+            sessions(&rs, 75.0, Some(0.25)),
+            [Session {
+                start: 1000,
+                end: 73_000,
+                from: 28,
+                to: 91,
+                kwh: 47.3,
+                cost: Some(11.83),
+                kind: None,
+                peak_kw: 0.0,
+                ongoing: false,
+                estimated: true,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_small_rise_while_idle_is_not_a_charge() {
+        let rs = [r(1000, 50, "idle"), r(2000, 52, "idle")];
+        assert!(sessions(&rs, 75.0, None).is_empty());
+    }
+
+    #[test]
+    fn a_recorded_charge_is_not_counted_twice() {
+        let rs = [
+            r(1000, 40, "idle"),
+            r(2000, 45, "charging"),
+            r(3000, 80, "idle"),
+            r(90_000, 95, "idle"),
+        ];
+        let s = sessions(&rs, 100.0, None);
+        assert_eq!(
+            s.iter()
+                .map(|s| (s.from, s.to, s.estimated))
+                .collect::<Vec<_>>(),
+            [(80, 95, true), (40, 80, false)]
+        );
+    }
+
+    #[test]
+    fn estimated_charges_count_in_the_month() {
+        let rs = [r(TODAY, 20, "idle"), r(TODAY + 40_000, 80, "idle")];
+        let rep = report(&rs, None, 75.0, Some(0.2), &week(TODAY));
+        assert_eq!((rep.month_kwh, rep.month_cost), (45.0, Some(9.0)));
     }
 
     #[test]

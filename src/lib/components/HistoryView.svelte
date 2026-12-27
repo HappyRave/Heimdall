@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayName, euros, grouped, oneDecimal, sessionWhen, wholeTemp } from '#lib/format.ts';
+  import { dayName, euros, grouped, oneDecimal, sessionBetween, sessionWhen, wholeTemp } from '#lib/format.ts';
   import type { HistoryReport } from '#lib/types.ts';
   import { weatherIcon } from '#lib/weather.ts';
   import Icon from './Icon.svelte';
@@ -26,7 +26,7 @@
   </div>
   <svg viewBox="0 0 {W} {H}">
     {#each report.daily as d, i}
-      {@const h = (d.kwh / max) * (H - 12)}
+      {@const h = (d.kwh / max) * (H - 16)}
       <rect x={i * slot + 6} y={H - 4 - h} width={slot - 12} height={Math.max(h, 1)} rx="3" class:today={i === report.daily.length - 1} />
       {#if d.kwh > 0}<text x={i * slot + slot / 2} y={H - 7 - h} text-anchor="middle">{d.kwh}</text>{/if}
     {/each}
@@ -36,10 +36,12 @@
 
 <div class="grp"><Icon name="bolt" size={13} />Charging</div>
 {#each report.sessions as s}
-  <div class="card sess">
-    <span><b>{s.from}% → {s.to}%</b>{s.kind ? ` · ${s.kind}` : ''}{s.peak_kw > 0 ? ` ${s.peak_kw} kW peak` : ''}</span>
-    <span class="r"><b>{s.kwh}</b> kWh{s.cost !== null ? ` · ${euros(s.cost)}` : ''}</span>
-    <span>{sessionWhen(s.start, s.end, today)}</span>
+  <div class="card sess" class:estimated={s.estimated}>
+    <span
+      ><b>{s.from}% → {s.to}%</b>{s.kind ? ` · ${s.kind}` : s.estimated ? ' · estimated' : ''}{s.peak_kw > 0 ? ` ${s.peak_kw} kW peak` : ''}</span
+    >
+    <span class="r"><b>{s.estimated ? '≈ ' : ''}{s.kwh}</b> kWh{s.cost !== null ? ` · ${euros(s.cost)}` : ''}</span>
+    <span>{(s.estimated ? sessionBetween : sessionWhen)(s.start, s.end, today)}</span>
     <span class="r">{s.ongoing ? 'Charging now' : ''}</span>
     <div class="bar"><i style:left="{s.from}%" style:width="{Math.max(1, s.to - s.from)}%"></i></div>
   </div>
@@ -124,6 +126,10 @@
     bottom: 0;
     border-radius: 2px;
     background: var(--gold);
+  }
+  .estimated .bar i {
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--gold) 0 4px, transparent 4px 7px);
   }
   .kv {
     margin-top: 6px;
