@@ -78,14 +78,14 @@ pub async fn start(app: AppHandle) {
             Err(e) => {
                 let first = backoff.is_first();
                 let wait = backoff.next(Instant::now());
-                let message = format!(
+                log::error!(
                     "Can't reach Polestar ({e}). Trying again in {} s.",
                     wait.as_secs()
                 );
+                // The popup shows it for as long as it takes, so without the wait, which grows.
                 if first {
-                    report(&app, &message);
-                } else {
-                    log::error!("{message}");
+                    let message = format!("Can't reach Polestar ({e}). Heimdall keeps trying.");
+                    emit(&app, "error", message);
                 }
                 tokio::select! {
                     () = tokio::time::sleep(wait) => {}
@@ -131,17 +131,23 @@ fn set_connecting(app: &AppHandle) {
     emit(app, "live", false);
 }
 
-/// Reads the car's status and pushes it everywhere it's used, the popup included.
+/// Reads the car's status and pushes it everywhere it's used, the popup included. While
+/// connecting it tries the saved login again at once instead; that reads the car itself.
 ///
 /// # Errors
 /// Returns the sidecar's message when the read fails.
 pub async fn refresh(app: &AppHandle) -> Result<(), String> {
     let st = app.state::<AppState>();
+    if st.session().ready().is_err() {
+        st.start_now.notify_one();
+        return Ok(());
+    }
     {
         let _one_at_a_time = st.status_reads.lock().await;
         let updates_before = st.session().battery_updates;
         let read = st.sidecar.request("status", json!({})).await?;
-        apply_status(app, |current, battery_updates| {
+        let has_battery = !read["battery"].is_null();
+        apply_status(app, has_battery, |current, battery_updates| {
             Some(merge_read(read, current, battery_updates != updates_before))
         });
         st.session().read_at = Some(Instant::now());
@@ -171,7 +177,12 @@ pub async fn refresh_if_stale(app: &AppHandle) {
 
 /// Replaces the snapshot with `update(current, battery_updates)` in one step, then updates the
 /// popup, tray, history and notifications from it. `update` returning `None` changes nothing.
-fn apply_status(app: &AppHandle, update: impl FnOnce(Option<&Value>, u64) -> Option<Value>) {
+/// Without a `new_battery` reading, history gets no row.
+fn apply_status(
+    app: &AppHandle,
+    new_battery: bool,
+    update: impl FnOnce(Option<&Value>, u64) -> Option<Value>,
+) {
     let st = app.state::<AppState>();
     let (prev, status) = {
         let mut s = st.session();
@@ -185,7 +196,9 @@ fn apply_status(app: &AppHandle, update: impl FnOnce(Option<&Value>, u64) -> Opt
         publish_commands(app);
     }
     tray::update(app);
-    record(app, &status);
+    if new_battery {
+        record(app, &status);
+    }
     alert_changes(app, prev.as_ref(), &status);
 }
 
@@ -212,7 +225,7 @@ fn publish_commands(app: &AppHandle) {
 /// result, then reads the car again shortly after. Climate starts with the heat from settings.
 ///
 /// # Errors
-/// An unknown command, or the sidecar's error.
+/// An unknown command, a car not connected yet, or the sidecar's error.
 pub async fn run_command(
     app: &AppHandle,
     group: &str,
@@ -223,6 +236,7 @@ pub async fn run_command(
         return Err(format!("Unknown car command {cmd}"));
     }
     let st = app.state::<AppState>();
+    st.session().ready()?;
     let args = if cmd == "climate_start" {
         st.settings().heat.climate_args()
     } else {
@@ -266,7 +280,7 @@ fn alert_changes(app: &AppHandle, prev: Option<&Value>, status: &Value) {
         .open_watch
         .lock()
         .expect("open_watch lock")
-        .update(alerts::open_problem(status), Instant::now());
+        .update(alerts::parked(status), Instant::now());
     match step {
         Step::Nothing => {}
         Step::CheckLater => {
@@ -356,16 +370,28 @@ fn with_battery(status: &Value, battery: Value) -> Value {
     if merged["battery"]["target"].is_null() {
         merged["battery"]["target"] = target;
     }
+    if let Some(unread) = merged.get_mut("unread").and_then(Value::as_array_mut) {
+        unread.retain(|name| name != "battery");
+    }
     merged
 }
 
 /// A finished status read; when live battery updates arrived while it ran, their battery is
-/// newer than the read's and is kept.
-fn merge_read(read: Value, current: Option<&Value>, live_since_start: bool) -> Value {
-    match current {
-        Some(c) if live_since_start => with_battery(&read, c["battery"].clone()),
-        _ => read,
+/// newer than the read's and is kept. So are the last known battery and warnings when the car
+/// didn't report them.
+fn merge_read(mut read: Value, current: Option<&Value>, live_since_start: bool) -> Value {
+    let Some(current) = current else {
+        return read;
+    };
+    if live_since_start {
+        read = with_battery(&read, current["battery"].clone());
     }
+    for key in ["battery", "warnings"] {
+        if let Some(known) = current.get(key).filter(|_| read[key].is_null()) {
+            read[key] = known.clone();
+        }
+    }
+    read
 }
 
 /// Starts a fresh car service after one stopped, waiting longer each time it keeps stopping,
@@ -397,7 +423,7 @@ pub fn on_event(app: &AppHandle, name: &str, data: Value) {
         "battery" => {
             app.state::<AppState>().session().battery_updates += 1;
             let mut still_charging = false;
-            apply_status(app, |current, _| {
+            apply_status(app, true, |current, _| {
                 let merged = with_battery(current?, data);
                 still_charging = is_charging(&merged);
                 Some(merged)
@@ -460,6 +486,13 @@ mod tests {
     }
 
     #[test]
+    fn a_live_battery_ends_its_failed_reading() {
+        let status = json!({"battery": {"soc": 40}, "unread": ["battery", "climate"]});
+        let merged = with_battery(&status, json!({"soc": 41}));
+        assert_eq!(merged["unread"], json!(["climate"]));
+    }
+
+    #[test]
     fn a_read_older_than_a_live_update_keeps_the_live_battery() {
         let read = json!({"online": false, "battery": {"soc": 40, "target": 80}});
         let current = json!({"online": true, "battery": {"soc": 43, "target": 80}});
@@ -468,5 +501,19 @@ mod tests {
         assert_eq!(merged["online"], false);
         assert_eq!(merge_read(read.clone(), Some(&current), false), read);
         assert_eq!(merge_read(read.clone(), None, true), read);
+    }
+
+    #[test]
+    fn a_read_without_battery_or_warnings_keeps_the_last_known_ones() {
+        let known =
+            json!({"battery": {"soc": 43}, "warnings": ["Washer fluid low"], "locked": true});
+        let gap = json!({"battery": null, "warnings": null, "locked": null});
+        assert_eq!(
+            merge_read(gap.clone(), Some(&known), false),
+            json!({"battery": {"soc": 43}, "warnings": ["Washer fluid low"], "locked": null})
+        );
+        assert_eq!(merge_read(gap.clone(), None, false), gap);
+        let fixed = json!({"battery": {"soc": 42}, "warnings": [], "locked": true});
+        assert_eq!(merge_read(fixed.clone(), Some(&known), false), fixed);
     }
 }

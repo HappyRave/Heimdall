@@ -92,9 +92,28 @@ def _is_open(status: OpenStatus | None) -> bool:
     return status in (OpenStatus.OPEN, OpenStatus.AJAR)
 
 
-def openings(e: ExteriorStatus | None) -> list[str]:
+def _open_state(part) -> bool | None:
+    """Whether a door, window or lid is open; None when the car doesn't report it."""
+    if part is None or part.open_status == OpenStatus.UNSPECIFIED:
+        return None
+    return _is_open(part.open_status)
+
+
+def _side(group) -> dict:
+    return {k: _open_state(getattr(group, k, None)) for k, _ in POSITIONS}
+
+
+def windows_closed(e: ExteriorStatus | None) -> bool | None:
+    states = _side(None if e is None else e.windows).values()
+    if any(states):
+        return False
+    return None if None in states else True
+
+
+def openings(e: ExteriorStatus | None) -> list[str] | None:
+    """What is open; None when nothing is known to be, but a door or window isn't reported."""
     if e is None:
-        return []
+        return None
     found = []
     for key, label in POSITIONS:
         door = getattr(e.doors, key) if e.doors else None
@@ -111,6 +130,8 @@ def openings(e: ExteriorStatus | None) -> list[str]:
         found.append("Sunroof")
     if e.tank_lid and _is_open(e.tank_lid.open_status):
         found.append("Charge port lid")
+    if not found and None in (*_side(e.doors).values(), *_side(e.windows).values()):
+        return None
     return found
 
 
@@ -122,9 +143,9 @@ def failed_lights(h: Health) -> list[str]:
     ]
 
 
-def warnings(h: Health | None) -> list[str]:
+def warnings(h: Health | None) -> list[str] | None:
     if h is None:
-        return []
+        return None
     found = []
     if h.service_warning in SERVICE_SOON:
         found.append("Service soon")
@@ -145,7 +166,9 @@ def warnings(h: Health | None) -> list[str]:
 
 
 def online(a: Availability | None) -> bool | None:
-    return None if a is None else a.availability_status == AvailabilityStatus.AVAILABLE
+    if a is None or a.availability_status == AvailabilityStatus.UNSPECIFIED:
+        return None
+    return a.availability_status == AvailabilityStatus.AVAILABLE
 
 
 def outside_c(r: Readings) -> float | None:
@@ -161,6 +184,7 @@ def status(r: Readings) -> dict:
         "climate": climate(r.climate),
         "locked": None if r.exterior is None else r.exterior.is_locked,
         "openings": openings(r.exterior),
+        "windows_closed": windows_closed(r.exterior),
         "warnings": warnings(r.health),
         "v12_ok": v12_ok(r.health),
         "outside_c": outside_c(r),
@@ -203,13 +227,6 @@ def _hhmm(t) -> str | None:
     return None if t is None else f"{t.hour:02d}:{t.minute:02d}"
 
 
-def _open_state(part) -> bool | None:
-    """Whether a door, window or lid is open; None when the car doesn't report it."""
-    if part is None or part.open_status == OpenStatus.UNSPECIFIED:
-        return None
-    return _is_open(part.open_status)
-
-
 def _door(d) -> dict | None:
     is_open = _open_state(d)
     if is_open is None:
@@ -220,14 +237,10 @@ def _door(d) -> dict | None:
 def body(e: ExteriorStatus | None) -> dict | None:
     if e is None:
         return None
-
-    def side(group) -> dict:
-        return {k: _open_state(None if group is None else getattr(group, k)) for k, _ in POSITIONS}
-
     return {
         "locked": e.is_locked,
-        "doors": side(e.doors),
-        "windows": side(e.windows),
+        "doors": _side(e.doors),
+        "windows": _side(e.windows),
         "hood": _door(e.hood.status if e.hood else None),
         "tailgate": _door(e.tailgate.status if e.tailgate else None),
         "sunroof": _open_state(e.sunroof),

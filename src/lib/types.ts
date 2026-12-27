@@ -34,13 +34,19 @@ export type Status = {
   battery: Battery | null;
   climate: Climate | null;
   locked: boolean | null;
-  openings: string[];
-  warnings: string[];
+  /** `null` where the car doesn't report it, which is not the same as nothing open or wrong. */
+  openings: string[] | null;
+  windows_closed: boolean | null;
+  warnings: string[] | null;
   v12_ok: boolean | null;
   outside_c: number | null;
   usage: string | null;
   /** Seat and wheel heat to show: what the car reports while climate runs, else the preset. */
   heat: Heat;
+  /** The readings that failed, in words, such as "climate". */
+  unread: string[];
+  /** Set on the last reading from history, shown until the car is read. */
+  saved?: boolean;
 };
 
 export type Heat = Seats & { wheel: number };
@@ -168,6 +174,8 @@ export type Sensors = {
     timer: { start: string | null; stop: string | null; active: boolean } | null;
   };
   car: { model: string; year: string; software: string; usage: string | null } | null;
+  /** The readings that failed, in words. */
+  unread: string[];
 };
 
 export type Snapshot = {

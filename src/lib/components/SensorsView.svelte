@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
-  import { agoLower, grouped, temp, words } from '#lib/format.ts';
+  import { agoLower, grouped, temp, unreadNotice, words } from '#lib/format.ts';
   import type { CarLocation, Sensors, Side } from '#lib/types.ts';
   import Icon from './Icon.svelte';
   import RangeRow from './RangeRow.svelte';
@@ -74,6 +74,9 @@
 {#if sensors === null}
   <p class="empty">Reading every sensor…</p>
 {:else}
+  {#each unreadNotice(sensors.unread) as { lead, text }}
+    <div class="banner info"><span><b>{lead}</b> {text}</span></div>
+  {/each}
   <div class="grp"><Icon name="batt" size={13} />Battery and charging</div>
   <div class="kv">
     {#if b}

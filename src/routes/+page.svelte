@@ -57,7 +57,10 @@
 
   const status = $derived(snap?.status ?? null);
   const updated = $derived(snap?.live ? 'Live' : ago(status?.battery?.updated ?? null, now));
+  // Rust is still trying the saved login.
+  const connecting = $derived(snap?.signedIn === null);
   const error = $derived(tracker.error ?? banner);
+  const clearErrors = () => (banner = tracker.error = null);
   // The last error a page load showed, so the next load clears only that one.
   let loadError: string | null = null;
 
@@ -163,8 +166,9 @@
       listen<Record<string, CommandPhase>>('commands', (e) => (tracker.phases = e.payload)),
       listen<{ signedIn: boolean | null; email: string | null }>('session', (e) => {
         if (snap) Object.assign(snap, e.payload);
+        // Errors belong to the session or the connecting that just ended.
+        if (e.payload.signedIn !== null) clearErrors();
         if (e.payload.signedIn) readLocation();
-        else if (e.payload.signedIn === false) (banner = null), (tracker.error = null);
       }),
       listen<Settings>('settings', (e) => {
         if (snap) snap.settings = e.payload;
@@ -212,18 +216,18 @@
 </script>
 
 <main><div class="body" bind:this={body}>
-  {#if snap === null || snap.signedIn === null}
+  {#if snap === null}
     <div class="page">
       <p class="empty">Connecting to the car…</p>
       {#if error}<div class="banner warn"><Icon name="warn" /><span>{error}</span></div>{/if}
     </div>
-  {:else if !snap.signedIn}
+  {:else if snap.signedIn === false}
     <div class="page"><SignInView /></div>
   {:else}
     <div class="top">
       <Header
         name={snap.settings.carName}
-        online={status?.online ?? null}
+        online={connecting ? null : (status?.online ?? null)}
         {updated}
         refreshing={loads > 0}
         {view}
@@ -231,13 +235,14 @@
         onview={show}
       />
       <Tabs {view} busy={pending} onview={show} />
-    </div>
-    <div class="page">
+      <!-- Out of the page that scrolls, so an error raised low on it is seen. -->
       {#if error}
-        <button class="banner warn" transition:slide={{ duration: ms(MOTION.fold) }} onclick={() => ((banner = null), (tracker.error = null))} title="Dismiss">
+        <button class="banner warn" transition:slide={{ duration: ms(MOTION.fold) }} onclick={clearErrors} title="Dismiss">
           <Icon name="warn" /><span>{error}</span><Icon name="close" size={14} />
         </button>
       {/if}
+    </div>
+    <div class="page">
       {#if snap.update.state === 'available' && dismissedUpdate !== snap.update.version}
         {@const nextVer = snap.update.version}
         <div class="banner gold" transition:slide={{ duration: ms(MOTION.fold) }}>
@@ -274,9 +279,9 @@
               onopenlogs={() => api.openLogs().catch((e) => (banner = String(e)))}
             />
           {:else if status}
-            <MainView {status} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />
+            <MainView {status} {connecting} settings={snap.settings} {tracker} {location} {now} onsettings={save} onmap={() => show('map')} />
           {:else}
-            <p class="empty">Reading the car…</p>
+            <p class="empty">{connecting ? 'Connecting to Polestar…' : 'Reading the car…'}</p>
           {/if}
         </div>
       {/key}
@@ -328,6 +333,9 @@
   .page::-webkit-scrollbar-thumb {
     background: var(--tile2);
     border-radius: 3px;
+  }
+  .top > .banner {
+    margin-top: 12px;
   }
   .page > .banner {
     margin-top: 0;

@@ -14,6 +14,8 @@
     shown,
     preset,
     rearOpen,
+    stale = false,
+    connecting = false,
     onstart,
     onstop,
     onpreset,
@@ -26,6 +28,10 @@
     /** The levels the next start uses, which the chips change. */
     preset: Heat;
     rearOpen: boolean;
+    /** The car may not hear a command. */
+    stale?: boolean;
+    /** No command can be sent yet. */
+    connecting?: boolean;
     onstart: () => void;
     onstop: () => void;
     onpreset: (h: Heat) => void;
@@ -44,9 +50,9 @@
     <span>{busy ?? climateLine(climate)}{#if busy}<span class="dots"><b></b><b></b><b></b></span>{/if}</span>
   </div>
   {#if active}
-    <button class="btn" onclick={onstop} disabled={!!busy}>Stop</button>
+    <button class="btn" onclick={onstop} disabled={!!busy || connecting}>Stop</button>
   {:else}
-    <button class="btn gold" onclick={onstart} disabled={!!busy || !climate}>Start</button>
+    <button class="btn" class:gold={!stale} class:outline={stale} onclick={onstart} disabled={!!busy || !climate || connecting}>Start</button>
   {/if}
   <div class="foot">
     <div class="chips">
@@ -61,7 +67,7 @@
           <HeatChip label="Rear left" level={shown.rl} disabled={active} onclick={() => cycle('rl')} />
           <HeatChip label="Rear right" level={shown.rr} disabled={active} onclick={() => cycle('rr')} />
         </div>
-        <TimerRow {tracker} />
+        {#if !connecting}<TimerRow {tracker} />{/if}
       </div>
     {/if}
   </div>

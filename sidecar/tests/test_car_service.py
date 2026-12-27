@@ -10,6 +10,7 @@ from polestar_api.models.common import Weekday
 from polestar_api.models.invocation import InvocationStatus
 from polestar_api.models.parking_climate_timer import ParkingClimateTimer
 
+from polestar_sidecar import car_service
 from polestar_sidecar.car_service import CarService
 from polestar_sidecar.command_error import CommandError
 from polestar_sidecar.server import COMMANDS
@@ -221,6 +222,64 @@ async def test_unanswered_reads_are_missing_not_zero():
     assert s["charging"]["amp_limit"] is None
     await h.service.set_target_soc(80)
     assert h.car.calls[-1][1] == (80, ChargeTargetLevelSettingType.CUSTOM)
+
+
+STATUS_READS = {
+    "get_availability": "online status", "get_battery": "battery", "get_exterior": "lock, doors and windows",
+    "get_climate": "climate", "get_health": "car health", "get_weather": "outside temperature",
+    "get_target_soc": "charge limit", "get_odometer": "odometer", "get_parked_location": "parked position",
+}
+
+
+def break_reads(h: Harness, *names: str, error: Exception | None = None) -> None:
+    async def broken():
+        raise error or NetworkError("Connection lost")
+
+    for name in names:
+        setattr(h.car, name, broken)
+
+
+@pytest.mark.parametrize("read", STATUS_READS)
+async def test_one_failed_reading_leaves_the_others(read):
+    h = await signed_in()
+    assert (await h.service.status())["unread"] == []
+    break_reads(h, read)
+    s = await h.service.status()
+    assert s["unread"] == [STATUS_READS[read]]
+    assert (s["battery"] is None) == (read == "get_battery")
+    assert (s["locked"] is None) == (read == "get_exterior")
+    assert (s["climate"] is None) == (read == "get_climate")
+    if s["battery"]:
+        assert s["battery"]["target"] == 90, "the last known limit stays"
+
+
+async def test_a_refresh_where_nothing_arrives_fails():
+    h = await signed_in()
+    break_reads(h, *STATUS_READS)
+    with pytest.raises(NetworkError, match="Connection lost"):
+        await h.service.status()
+
+
+async def test_a_reading_that_never_answers_is_given_up(monkeypatch):
+    monkeypatch.setattr(car_service, "READ_TIMEOUT", 0.01)
+    h = await signed_in()
+
+    async def silent():
+        await asyncio.Event().wait()
+
+    h.car.get_climate = silent
+    s = await h.service.status()
+    assert s["unread"] == ["climate"] and s["locked"] is True
+
+
+async def test_sensors_show_what_arrived():
+    h = await signed_in()
+    break_reads(h, "get_amp_limit", "get_charge_timer", "get_mycars", "get_odometer")
+    s = await h.service.sensors()
+    assert s["unread"] == ["odometer", "amp limit", "charge timer", "car details"]
+    assert s["charging"] == {"amp_limit": None, "timer": None, "amp_range": None}
+    assert s["car"] is None and s["distance"] is None
+    assert s["status"]["battery"]["soc"] == 90
 
 
 async def test_new_target_shows_in_live_updates():

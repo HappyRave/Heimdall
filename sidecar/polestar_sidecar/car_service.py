@@ -30,6 +30,9 @@ from .readings import Readings
 
 log = logging.getLogger(__name__)
 
+# Seconds one reading may take. A refresh takes two rounds, within the 90 s the app waits.
+READ_TIMEOUT = 40
+
 ACCEPTED = {InvocationStatus.SENT, InvocationStatus.DELIVERED, InvocationStatus.SUCCESS}
 REFUSALS = {
     InvocationStatus.CAR_OFFLINE: "The car is offline",
@@ -211,17 +214,42 @@ class CarService:
 
     # -- Reads
 
-    async def _read(self, *extra: Callable[[], Awaitable]) -> tuple[Readings, list]:
-        """The status readings plus the `extra` reads, all in one parallel round."""
+    async def _read(self, extra: dict[str, Callable[[], Awaitable]]) -> tuple[Readings, list, list[str]]:
+        """The status readings plus the `extra` reads, all in one parallel round. A read that
+        fails gives None, and its name in the last list; it raises only when they all fail."""
         car = self._vehicle()
+        failed: dict[str, Exception] = {}
+
+        async def attempt(name: str, read: Callable[[], Awaitable]):
+            try:
+                async with asyncio.timeout(READ_TIMEOUT):
+                    return await read()
+            except (AuthError, CommandError):
+                # The login or the session is gone, which no other read survives.
+                raise
+            except TimeoutError:
+                failed[name] = CommandError("Polestar didn't answer in time")
+            except Exception as e:
+                failed[name] = e
+            log.warning("Can't read the %s: %r", name, failed[name])
+            return None
+
         # One call first, so an expired login is renewed once rather than by every parallel read.
-        availability = await car.get_availability()
+        availability = await attempt("online status", car.get_availability)
+        reads = {
+            "battery": car.get_battery, "lock, doors and windows": car.get_exterior, "climate": car.get_climate,
+            "car health": car.get_health, "outside temperature": car.get_weather, "charge limit": car.get_target_soc,
+        } | extra
         battery, exterior, climate, health, weather, target, *more = await asyncio.gather(
-            car.get_battery(), car.get_exterior(), car.get_climate(), car.get_health(),
-            car.get_weather(), car.get_target_soc(), *(read() for read in extra),
+            *(attempt(name, read) for name, read in reads.items()),
         )
-        self._target = target
-        return Readings(battery, exterior, climate, health, weather, availability, target), more
+        names = ["online status", *reads]
+        if len(failed) == len(names):
+            raise failed[names[0]]
+        if "charge limit" not in failed:
+            self._target = target
+        unread = [name for name in names if name in failed]
+        return Readings(battery, exterior, climate, health, weather, availability, self._target), more, unread
 
     async def _car_details(self) -> dict:
         """What never changes for a car (model, software, amp range), read once per session."""
@@ -237,8 +265,11 @@ class CarService:
     @_forgets_a_rejected_login
     async def status(self) -> dict:
         car = self._vehicle()
-        readings, (odometer, parked) = await self._read(car.get_odometer, car.get_parked_location)
+        readings, (odometer, parked), unread = await self._read(
+            {"odometer": car.get_odometer, "parked position": car.get_parked_location},
+        )
         data = snapshot.status(readings)
+        data["unread"] = unread
         data["odometer_km"] = snapshot.odometer_km(odometer)
         data["parked"] = snapshot.location(parked)
         return data
@@ -246,11 +277,15 @@ class CarService:
     @_forgets_a_rejected_login
     async def sensors(self) -> dict:
         car = self._vehicle()
-        readings, (odometer, amp, timer, details) = await self._read(
-            car.get_odometer, car.get_amp_limit, car.get_charge_timer, self._car_details,
-        )
+        readings, (odometer, amp, timer, details), unread = await self._read({
+            "odometer": car.get_odometer, "amp limit": car.get_amp_limit,
+            "charge timer": car.get_charge_timer, "car details": self._car_details,
+        })
+        details = details or {"info": None, "amp_range": None}
         # The library answers 0 when the car doesn't reply in time; 0 A is never a real limit.
-        data = snapshot.sensors(readings, odometer, amp.amperage_limit or None, timer, details["info"])
+        amps = None if amp is None else amp.amperage_limit or None
+        data = snapshot.sensors(readings, odometer, amps, timer, details["info"])
+        data["unread"] = unread
         data["charging"]["amp_range"] = None if details["amp_range"] is None else list(details["amp_range"])
         return data
 

@@ -4,7 +4,7 @@
   import { fly } from 'svelte/transition';
   import type { CommandTracker } from '#lib/command-tracker.svelte.ts';
   import { MOTION, justOpened, ms } from '#lib/motion.svelte.ts';
-  import { alerts, chargeLine, openWindows, windowsLine } from '#lib/format.ts';
+  import { alerts, chargeLine, notices, openWindows, windowsLine } from '#lib/format.ts';
   import type { CarLocation, Heat, Settings, Status } from '#lib/types.ts';
   import ClimateTile from './ClimateTile.svelte';
   import Footer from './Footer.svelte';
@@ -14,6 +14,7 @@
 
   let {
     status,
+    connecting,
     settings,
     tracker,
     location,
@@ -22,6 +23,7 @@
     onmap,
   }: {
     status: Status;
+    connecting: boolean;
     settings: Settings;
     tracker: CommandTracker;
     location: CarLocation | null | undefined;
@@ -33,7 +35,9 @@
   let confirmUnlock = $state(false);
 
   const b = $derived(status.battery);
-  const charging = $derived(b?.charging === 'charging');
+  const unseen = $derived(connecting || !!status.saved);
+  const stale = $derived(unseen || status.online === false);
+  const charging = $derived(b?.charging === 'charging' && !stale);
   const lines = $derived(alerts(status));
   const windowsOpen = $derived(openWindows(status).length > 0);
   // Rust adds the seat and wheel heat from settings.
@@ -53,8 +57,11 @@
   });
 
   const lockLine = $derived(status.locked === null ? 'Lock' : status.locked ? 'Locked' : 'Unlocked');
-  const lockHint = $derived(tracker.label('lock') ?? (status.locked ? 'Tap to unlock' : 'Tap to lock'));
-  const windowsHint = $derived(tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : windowsLine(status)));
+  const unknown = $derived(unseen ? 'Not read yet' : 'Not reported');
+  const lockHint = $derived(tracker.label('lock') ?? (status.locked === null ? unknown : status.locked ? 'Tap to unlock' : 'Tap to lock'));
+  const windowsHint = $derived(
+    tracker.label('windows') ?? (windowsOpen ? `${windowsLine(status)} · close` : status.windows_closed === null ? unknown : windowsLine(status)),
+  );
   const swap = () => ({ y: 4, duration: ms(MOTION.swap), easing: cubicOut });
 
   async function unlock() {
@@ -63,8 +70,12 @@
   }
 </script>
 
+{#each notices(status, connecting, now) as { lead, text }}
+  <div class="banner info"><span><b>{lead}</b> {text}</span></div>
+{/each}
+
 {#if b}
-  <div class="hero">
+  <div class="hero" class:stale>
     <div class="big">{Math.round(soc.current)}<span>%</span></div>
     <div class="side">
       <b>{Math.round(range.current)} km</b>
@@ -91,13 +102,15 @@
     </div>
   </div>
 {:else}
-  <div class="grid">
+  <div class="grid" class:connecting>
     <ClimateTile
       {tracker}
       climate={status.climate}
       shown={status.heat}
       preset={settings.heat}
       rearOpen={settings.rearSeatsOpen}
+      {stale}
+      {connecting}
       onstart={startClimate}
       onstop={() => tracker.run('climate', 'climate_stop')}
       onpreset={(heat: Heat) => onsettings({ ...settings, heat })}
@@ -106,21 +119,21 @@
     <button
       class="tile"
       class:alert={status.locked === false}
-      disabled={tracker.busy('lock') || status.locked === null}
+      disabled={tracker.busy('lock') || status.locked === null || connecting}
       onclick={() => (status.locked ? (confirmUnlock = true) : tracker.run('lock', 'lock'))}
     >
       <Icon name={status.locked === false ? 'unlock' : 'lock'} size={18} />
       {#key lockLine}<b in:fly={swap()}>{lockLine}</b>{/key}
       {#key lockHint}<span in:fly={swap()}>{lockHint}</span>{/key}
     </button>
-    <button class="tile" disabled={tracker.busy('flash')} onclick={() => tracker.run('flash', 'flash')}>
+    <button class="tile" disabled={tracker.busy('flash') || connecting} onclick={() => tracker.run('flash', 'flash')}>
       <Icon name="flash" size={18} /><b>Flash</b>
       <span>{tracker.busy('flash') ? 'Sent' : 'Find the car'}</span>
     </button>
     <button
       class="tile"
       class:alert={windowsOpen}
-      disabled={tracker.busy('windows')}
+      disabled={tracker.busy('windows') || connecting}
       onclick={() => tracker.run('windows', 'close_windows')}
     >
       <Icon name="win" size={18} /><b>Windows</b>
@@ -167,6 +180,13 @@
     align-items: center;
     gap: 4px;
   }
+  .stale .big,
+  .stale .side b {
+    color: var(--tx2);
+  }
+  .stale .side {
+    color: var(--tx3);
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -185,6 +205,9 @@
   }
   .tile:disabled {
     opacity: 1;
+  }
+  .connecting .tile:disabled {
+    opacity: 0.5;
   }
   .tile :global(svg) {
     margin-bottom: 4px;

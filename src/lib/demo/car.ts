@@ -162,7 +162,8 @@ export class FakeCar {
         break;
       case 'close_windows':
         later(() => {
-          s.openings = s.openings.filter((o) => !o.endsWith('window'));
+          s.openings = (s.openings ?? []).filter((o) => !o.endsWith('window'));
+          s.windows_closed = true;
           if (this.#sensors.body) this.#sensors.body.windows = { front_left: false, front_right: false, rear_left: false, rear_right: false };
         });
         break;

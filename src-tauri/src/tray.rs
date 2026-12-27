@@ -307,7 +307,8 @@ pub fn show_popup(app: &AppHandle) {
     }
     car_sync::emit(app, "opened", ());
     let auto = st.settings().refresh_minutes.is_some();
-    if auto && st.signed_in() {
+    let signed_out = st.session().signed_in == Some(false);
+    if auto && !signed_out {
         let app = app.clone();
         tauri::async_runtime::spawn(async move { car_sync::refresh_if_stale(&app).await });
     }

@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// One recorded battery and weather sample, as kept in the history database.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +37,39 @@ impl Reading {
         })
     }
 
+    /// The status the popup shows until the car is read: this reading, marked as saved, with
+    /// everything history doesn't keep unknown.
+    pub fn to_status(&self) -> Value {
+        json!({
+            "saved": true,
+            "online": null,
+            "offline_reason": null,
+            "battery": {
+                "soc": self.soc,
+                "range_km": self.range_km,
+                "charging": self.charging,
+                "plugged": self.plugged,
+                "type": self.kind,
+                "power_kw": self.power_kw,
+                "amps": 0,
+                "volts": 0,
+                "minutes_to_target": 0,
+                "target": null,
+                "avg_use": 0,
+                "updated": self.at,
+            },
+            "climate": null,
+            "locked": null,
+            "openings": null,
+            "windows_closed": null,
+            "warnings": null,
+            "v12_ok": null,
+            "outside_c": self.outside_c,
+            "usage": null,
+            "unread": [],
+        })
+    }
+
     pub fn is_charging(&self) -> bool {
         self.charging == "charging"
     }
@@ -45,7 +78,22 @@ impl Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+
+    #[test]
+    fn a_saved_reading_shows_its_battery_and_nothing_it_does_not_know() {
+        let status = json!({
+            "outside_c": 1.8,
+            "battery": {"soc": 34, "range_km": 121, "charging": "charging", "plugged": true, "type": "AC", "power_kw": 11.0}
+        });
+        let r = Reading::from_status(100, &status).unwrap();
+        let shown = r.to_status();
+        assert_eq!(shown["battery"]["updated"], 100);
+        assert_eq!(shown["saved"], true);
+        for unknown in ["online", "locked", "openings", "climate", "warnings"] {
+            assert!(shown[unknown].is_null(), "{unknown}");
+        }
+        assert_eq!(Reading::from_status(100, &shown), Some(r));
+    }
 
     #[test]
     fn from_a_full_status() {

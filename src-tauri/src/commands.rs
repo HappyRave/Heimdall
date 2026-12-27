@@ -26,6 +26,7 @@ use tauri_plugin_opener::OpenerExt;
 fn take_snapshot<'a>(
     settings: Settings,
     session: impl FnOnce() -> MutexGuard<'a, Session>,
+    saved: Option<Value>,
     commands: HashMap<String, Phase>,
     show_on_start: &AtomicBool,
     update: UpdateState,
@@ -33,10 +34,12 @@ fn take_snapshot<'a>(
 ) -> Value {
     let data = {
         let s = session();
+        let saved = saved.filter(|_| s.signed_in != Some(false));
+        let status = s.status.as_ref().or(saved.as_ref());
         json!({
             "version": env!("CARGO_PKG_VERSION"),
             "update": update,
-            "status": s.status.as_ref().map(|st| status::for_popup(st, &settings.heat)),
+            "status": status.map(|st| status::for_popup(st, &settings.heat)),
             "settings": settings,
             "signedIn": s.signed_in,
             "email": s.email,
@@ -50,6 +53,17 @@ fn take_snapshot<'a>(
     data
 }
 
+/// The last reading in history, to show until the car is read.
+fn last_saved(state: &AppState) -> Option<Value> {
+    match state.history.last() {
+        Ok(reading) => reading.map(|r| r.to_status()),
+        Err(e) => {
+            log::error!("Can't get the last saved reading: {e}");
+            None
+        }
+    }
+}
+
 /// Everything the popup needs to draw itself when it loads. Runs off the main thread so
 /// `run_on_main_thread` queues opening the popup rather than running inline during IPC.
 #[tauri::command(async)]
@@ -57,6 +71,7 @@ pub fn snapshot(app: AppHandle, state: State<'_, AppState>, updater: State<'_, U
     take_snapshot(
         state.settings().clone(),
         || state.session(),
+        last_saved(&state),
         state.commands().phases(),
         &state.show_on_start,
         updater.state(),
@@ -86,11 +101,13 @@ pub async fn refresh(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn sensors(state: State<'_, AppState>) -> Result<Value, String> {
+    state.session().ready()?;
     state.sidecar.request("sensors", json!({})).await
 }
 
 #[tauri::command]
 pub async fn location(state: State<'_, AppState>) -> Result<Value, String> {
+    state.session().ready()?;
     state.sidecar.request("location", json!({})).await
 }
 
@@ -128,6 +145,7 @@ pub fn open_logs(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn climate_timers(state: State<'_, AppState>) -> Result<Value, String> {
+    state.session().ready()?;
     state.sidecar.request("climate_timers", json!({})).await
 }
 
@@ -303,6 +321,7 @@ mod tests {
             take_snapshot(
                 settings.clone(),
                 || session.lock().expect("session lock"),
+                Some(json!({ "online": false })),
                 HashMap::from([("lock".to_string(), Phase::Waiting)]),
                 &show_on_start,
                 UpdateState::Idle,
@@ -340,6 +359,7 @@ mod tests {
         take_snapshot(
             Settings::default(),
             || session.lock().expect("session lock"),
+            None,
             HashMap::new(),
             &show_on_start,
             UpdateState::Idle,
@@ -349,6 +369,42 @@ mod tests {
         );
 
         assert_eq!(opened.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn snapshot_shows_the_saved_reading_until_the_car_is_read_but_not_signed_out() {
+        let status = |signed_in| {
+            let session = Mutex::new(Session {
+                signed_in,
+                ..Default::default()
+            });
+            take_snapshot(
+                Settings::default(),
+                || session.lock().expect("session lock"),
+                Some(json!({ "saved": true })),
+                HashMap::new(),
+                &AtomicBool::new(false),
+                UpdateState::Idle,
+                || {},
+            )["status"]
+                .clone()
+        };
+        assert_eq!(status(None)["saved"], true);
+        assert_eq!(status(Some(true))["saved"], true);
+        assert!(status(Some(false)).is_null());
+    }
+
+    #[test]
+    fn the_car_is_asked_nothing_while_connecting() {
+        let ready = |signed_in| {
+            Session {
+                signed_in,
+                ..Default::default()
+            }
+            .ready()
+        };
+        assert_eq!(ready(None), Err("Still connecting to Polestar".into()));
+        assert_eq!(ready(Some(true)), Ok(()));
     }
 
     fn settings_file(name: &str) -> std::path::PathBuf {

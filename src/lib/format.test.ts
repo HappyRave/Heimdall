@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, alerts, chargeLine, climateLine, dayName, hhmm, minutes, oneDecimal, openWindows, sessionBetween, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine, words } from './format.ts';
+import { ago, alerts, chargeLine, climateLine, dayName, hhmm, minutes, notices, oneDecimal, openWindows, sessionBetween, sessionWhen, temp, weekdaysLabel, wholeTemp, windowsLine, words } from './format.ts';
 import type { Battery, Climate, Status } from './types.ts';
 
 const battery = (b: Partial<Battery> = {}): Battery => ({
@@ -37,10 +37,12 @@ const status = (s: Partial<Status> = {}): Status => ({
   climate: climate(),
   locked: true,
   openings: [],
+  windows_closed: true,
   warnings: [],
   v12_ok: true,
   outside_c: 1.8,
   usage: 'abandoned',
+  unread: [],
   ...s,
 });
 
@@ -100,6 +102,35 @@ describe('alerts and windows', () => {
     expect(windowsLine(status())).toBe('All closed');
     expect(windowsLine(status({ openings: ['Rear left window', 'Hood'] }))).toBe('Rear left open');
     expect(windowsLine(status({ openings: ['Rear left window', 'Front left window'] }))).toBe('2 open');
+  });
+  it('does not take silence for closed', () => {
+    expect(windowsLine(status({ openings: null, windows_closed: null }))).toBe('Not reported');
+    expect(windowsLine(status({ openings: ['Hood'], windows_closed: null }))).toBe('Not reported');
+    expect(alerts(status({ openings: null, warnings: null }))).toEqual([]);
+  });
+});
+
+describe('notices', () => {
+  const HOUR = 3_600;
+  const now = 1_000_000_000;
+  const old = (s: Partial<Status> = {}) => status({ battery: battery({ updated: now / 1000 - 9 * HOUR }), ...s });
+  const lines = (s: Status, connecting = false) => notices(s, connecting, now).map((n) => `${n.lead} ${n.text}`);
+
+  it('says nothing about a car that answers', () => {
+    expect(lines(status())).toEqual([]);
+    expect(lines(status({ online: null }))).toEqual([]);
+  });
+  it('says how old the numbers of an offline car are', () => {
+    expect(lines(old({ online: false }))).toEqual(['Car offline. This is how it was 9 h ago; commands may not arrive.']);
+    expect(lines(status({ online: false, battery: null }))).toEqual(['Car offline. Commands may not arrive.']);
+  });
+  it('says the last reading shows while connecting', () => {
+    expect(lines(old({ online: false }), true)).toEqual(['Connecting to Polestar… This is the last reading, from 9 h ago.']);
+    expect(lines(old({ saved: true }))).toEqual(['Last saved reading, from 9 h ago.']);
+  });
+  it('names the readings that failed', () => {
+    expect(lines(status({ unread: ['climate', 'car health'] }))).toEqual(["Couldn't read: climate, car health."]);
+    expect(lines(status({ unread: ['climate'] }), true)).toHaveLength(1);
   });
 });
 

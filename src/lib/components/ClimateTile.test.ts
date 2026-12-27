@@ -41,6 +41,16 @@ describe('ClimateTile', () => {
     expect(onrear).toHaveBeenCalledOnce();
   });
 
+  it('offers a quieter Start when the car may not hear it, and none while connecting', () => {
+    const props = { tracker: new CommandTracker(), climate: idle, shown, preset, rearOpen: false, onstart: vi.fn(), onstop: vi.fn(), onpreset: vi.fn(), onrear: vi.fn() };
+    const start = () => screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
+    const { unmount } = render(ClimateTile, { ...props, stale: true });
+    expect([start().classList.contains('outline'), start().disabled]).toEqual([true, false]);
+    unmount();
+    render(ClimateTile, { ...props, stale: true, connecting: true });
+    expect(start().disabled).toBe(true);
+  });
+
   it('stops while running, and its chips are locked meanwhile', async () => {
     const { onstop } = setup({ ...idle, running: true, minutes_left: 20 });
     expect(chip('Left').disabled && chip('Rear left').disabled).toBe(true);

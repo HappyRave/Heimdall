@@ -29,6 +29,19 @@ pub struct Session {
     pub read_at: Option<Instant>,
 }
 
+impl Session {
+    /// Whether the car can be asked something now.
+    ///
+    /// # Errors
+    /// Says so while the saved login is still being tried.
+    pub fn ready(&self) -> Result<(), String> {
+        match self.signed_in {
+            None => Err("Still connecting to Polestar".into()),
+            Some(_) => Ok(()),
+        }
+    }
+}
+
 /// Everything the app shares between the tray, the popup commands and the scheduler.
 pub struct AppState {
     pub sidecar: Sidecar,
@@ -46,7 +59,8 @@ pub struct AppState {
     pub live_switch: tokio::sync::Mutex<()>,
     /// Whether a sign-in with the saved login is running, so only one runs at a time.
     pub starting: AtomicBool,
-    /// Cuts short the wait between sign-in tries, when a fresh car service is ready.
+    /// Cuts short the wait between sign-in tries, when a fresh car service is ready or the user
+    /// refreshes.
     pub start_now: Notify,
     /// Waits between restarts of a car service that keeps stopping.
     pub sidecar_restarts: Mutex<Backoff>,

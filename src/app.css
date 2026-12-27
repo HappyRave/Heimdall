@@ -112,6 +112,13 @@ input {
   color: var(--on-red);
 }
 
+/* `.gold` for a car that may not hear it. */
+.btn.outline {
+  background: transparent;
+  border: 1px solid var(--gold-line);
+  color: var(--goldt);
+}
+
 .btn.ghost {
   background: transparent;
   border: 1px solid var(--line);
@@ -145,7 +152,7 @@ input {
   color: var(--tx);
 }
 
-/* A one-line message across the page: `.warn` for errors, `.gold` for news. */
+/* A message across the page: `.warn` for errors, `.gold` for news, `.info` for the car's state. */
 .banner {
   display: flex;
   gap: 8px;
@@ -175,6 +182,17 @@ input {
 .banner.gold > svg {
   color: var(--goldt);
   flex: none;
+}
+
+.banner.info {
+  margin: 0 0 12px;
+  color: var(--tx2);
+  background: var(--tile);
+}
+
+.banner.info b {
+  font-weight: 600;
+  color: var(--tx);
 }
 
 /* A row of mutually exclusive choices: the tabs, settings choices, chart ranges. */

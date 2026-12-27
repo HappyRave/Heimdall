@@ -50,17 +50,32 @@ export function climateLine(c: Climate | null): string {
 }
 
 export function alerts(s: Status): string[] {
-  return [...s.openings.map((o) => `${o} open`), ...s.warnings];
+  return [...(s.openings ?? []).map((o) => `${o} open`), ...(s.warnings ?? [])];
+}
+
+export type Notice = { lead: string; text: string };
+
+export function unreadNotice(unread: string[]): Notice[] {
+  return unread.length ? [{ lead: "Couldn't read:", text: `${unread.join(', ')}.` }] : [];
+}
+
+/** What to say above the car's numbers when they aren't all fresh from the car. */
+export function notices(s: Status, connecting: boolean, nowMs: number): Notice[] {
+  const when = s.battery && agoLower(s.battery.updated, nowMs);
+  if (connecting) return [{ lead: 'Connecting to Polestar…', text: when ? `This is the last reading, from ${when}.` : '' }];
+  if (s.saved) return [{ lead: 'Last saved reading,', text: `from ${when}.` }];
+  const offline = { lead: 'Car offline.', text: when ? `This is how it was ${when}; commands may not arrive.` : 'Commands may not arrive.' };
+  return [...(s.online === false ? [offline] : []), ...unreadNotice(s.unread)];
 }
 
 /** The open windows among the car's openings, such as "Front left window". */
 export function openWindows(s: Status): string[] {
-  return s.openings.filter((o) => o.endsWith('window'));
+  return (s.openings ?? []).filter((o) => o.endsWith('window'));
 }
 
 export function windowsLine(s: Status): string {
   const open = openWindows(s);
-  if (open.length === 0) return 'All closed';
+  if (open.length === 0) return s.windows_closed ? 'All closed' : 'Not reported';
   if (open.length === 1) return `${open[0].replace(' window', '')} open`;
   return `${open.length} open`;
 }

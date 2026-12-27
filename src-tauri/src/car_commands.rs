@@ -45,11 +45,7 @@ fn took_effect(cmd: &str, status: &Value) -> bool {
         "climate_stop" => !status["climate"].is_null() && !climate_running(status) && !starting,
         "lock" => status["locked"] == Value::Bool(true),
         "unlock" => status["locked"] == Value::Bool(false),
-        "close_windows" => !status["openings"].as_array().is_some_and(|o| {
-            o.iter()
-                .filter_map(Value::as_str)
-                .any(|o| o.ends_with("window"))
-        }),
+        "close_windows" => status["windows_closed"] == Value::Bool(true),
         _ => false,
     }
 }
@@ -165,9 +161,16 @@ mod tests {
         assert!(!took_effect("climate_stop", &climate(false, true)));
         assert!(took_effect("climate_stop", &climate(false, false)));
         assert!(!took_effect("climate_stop", &json!({"climate": null})));
-        let open = json!({"openings": ["Hood", "Rear left window"]});
-        assert!(!took_effect("close_windows", &open));
-        assert!(took_effect("close_windows", &json!({"openings": ["Hood"]})));
+        for (closed, done) in [
+            (json!(true), true),
+            (json!(false), false),
+            (json!(null), false),
+        ] {
+            assert_eq!(
+                took_effect("close_windows", &json!({"windows_closed": closed})),
+                done
+            );
+        }
         assert!(!visible("set_amp_limit"));
     }
 }

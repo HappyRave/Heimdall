@@ -56,7 +56,7 @@ async function open(scenario: Scenario = 'parked', tweak: (s: Snapshot) => void 
   tweak(snap);
   mocked.snapshot.mockResolvedValue(snap);
   render(Page);
-  if (snap.signedIn) {
+  if (snap.signedIn !== false) {
     await screen.findByText(snap.settings.carName);
   }
   return snap;
@@ -77,6 +77,42 @@ describe('the popup', () => {
     render(Page);
     expect(screen.getByText('Connecting to the car…')).toBeTruthy();
     await vi.waitFor(() => expect(banner()).toBe('The service did not start'));
+  });
+
+  it('stays usable while connecting, and drops the connection error once signed in', async () => {
+    await open('connecting');
+    expect(screen.getByText('Connecting to Polestar…')).toBeTruthy();
+    expect(document.querySelector('.big')!.textContent).toBe('74%');
+    expect(mocked.location).not.toHaveBeenCalled();
+    await emit('error', "Can't reach Polestar");
+    await fireEvent.click(screen.getByTitle('Settings'));
+    expect(screen.getByText('Sign out')).toBeTruthy();
+    expect(banner()).toBe("Can't reach Polestar");
+    await emit('session', { signedIn: true, email: 'driver@example.com' });
+    await vi.waitFor(() => expect(banner()).toBeNull());
+    expect(mocked.location).toHaveBeenCalledOnce();
+  });
+
+  it('says it is connecting when there is no saved reading yet', async () => {
+    await open('connecting', (s) => (s.status = null));
+    expect(screen.getByText('Connecting to Polestar…')).toBeTruthy();
+    await emit('session', { signedIn: true, email: 'driver@example.com' });
+    expect(screen.getByText('Reading the car…')).toBeTruthy();
+  });
+
+  it('keeps the page when the car service restarts', async () => {
+    await open();
+    await fireEvent.click(screen.getByTitle('Settings'));
+    await emit('session', { signedIn: null, email: 'driver@example.com' });
+    expect(screen.getByText('Sign out')).toBeTruthy();
+    expect(document.querySelector('.dot')!.classList.contains('off')).toBe(true);
+  });
+
+  it('shows errors above the page that scrolls', async () => {
+    await open();
+    await emit('error', 'Polestar is down');
+    expect(document.querySelector('.top button.banner.warn')).toBeTruthy();
+    expect(document.querySelector('.page button.banner.warn')).toBeNull();
   });
 
   it('asks to sign in when signed out, and opens the car once signed in', async () => {

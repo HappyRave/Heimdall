@@ -111,12 +111,27 @@ def test_parts_the_car_did_not_answer_are_missing():
     assert snapshot.climate(None) is None
     assert snapshot.location(None) is None
     assert snapshot.v12_ok(None) is None
-    assert snapshot.warnings(None) == []
+    assert snapshot.warnings(None) is None
+    assert snapshot.openings(None) is None
+    assert snapshot.windows_closed(None) is None
+    assert snapshot.online(Availability()) is None
 
 
-def test_openings_empty_when_closed_or_unknown():
+def test_nothing_open_needs_every_door_and_window_reported():
     assert snapshot.openings(fakes.exterior()) == []
-    assert snapshot.openings(None) == []
+    three = {k: DoorStatus(open_status=OpenStatus.CLOSED) for k in ("front_left", "front_right", "rear_left")}
+    assert snapshot.openings(fakes.exterior(doors=DoorsStatus(**three))) is None
+    assert snapshot.openings(fakes.exterior(windows=None)) is None
+    open_door = DoorsStatus(front_left=DoorStatus(open_status=OpenStatus.OPEN))
+    assert snapshot.openings(fakes.exterior(doors=open_door)) == ["Front left door"], "what is open still counts"
+
+
+def test_windows_closed_only_when_all_four_say_so():
+    closed, opened = WindowStatus(open_status=OpenStatus.CLOSED), WindowStatus(open_status=OpenStatus.AJAR)
+    assert snapshot.windows_closed(fakes.exterior()) is True
+    assert snapshot.windows_closed(fakes.exterior(windows=WindowsStatus(front_left=closed, front_right=closed, rear_left=closed))) is None
+    assert snapshot.windows_closed(fakes.exterior(windows=WindowsStatus(rear_left=opened))) is False
+    assert snapshot.windows_closed(fakes.exterior(windows=None)) is None
 
 
 def test_no_warnings_on_a_healthy_car():

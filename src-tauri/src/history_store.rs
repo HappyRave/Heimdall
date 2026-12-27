@@ -2,8 +2,30 @@ use crate::{
     reading::Reading,
     weather::{Cell, Weather},
 };
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::{path::Path, sync::Mutex};
+
+const READINGS: &str =
+    "SELECT at, soc, range_km, charging, plugged, kind, power_kw, outside_c, odometer_km, lat, lon
+     FROM readings";
+
+/// One row of a `READINGS` query.
+fn to_reading(row: &Row) -> rusqlite::Result<Reading> {
+    let lat: Option<f64> = row.get(9)?;
+    let lon: Option<f64> = row.get(10)?;
+    Ok(Reading {
+        at: row.get(0)?,
+        soc: row.get(1)?,
+        range_km: row.get(2)?,
+        charging: row.get(3)?,
+        plugged: row.get(4)?,
+        kind: row.get(5)?,
+        power_kw: row.get(6)?,
+        outside_c: row.get(7)?,
+        odometer_km: row.get(8)?,
+        parked: lat.zip(lon),
+    })
+}
 
 /// The local SQLite file every reading is appended to.
 pub struct HistoryStore {
@@ -93,27 +115,24 @@ impl HistoryStore {
     /// Fails when the query fails.
     pub fn since(&self, since: i64) -> rusqlite::Result<Vec<Reading>> {
         let conn = self.conn.lock().expect("history lock");
-        let mut stmt = conn.prepare(
-            "SELECT at, soc, range_km, charging, plugged, kind, power_kw, outside_c, odometer_km, lat, lon
-             FROM readings WHERE at >= ?1 ORDER BY at",
-        )?;
-        stmt.query_map([since], |row| {
-            let lat: Option<f64> = row.get(9)?;
-            let lon: Option<f64> = row.get(10)?;
-            Ok(Reading {
-                at: row.get(0)?,
-                soc: row.get(1)?,
-                range_km: row.get(2)?,
-                charging: row.get(3)?,
-                plugged: row.get(4)?,
-                kind: row.get(5)?,
-                power_kw: row.get(6)?,
-                outside_c: row.get(7)?,
-                odometer_km: row.get(8)?,
-                parked: lat.zip(lon),
-            })
-        })?
-        .collect()
+        let mut stmt = conn.prepare(&format!("{READINGS} WHERE at >= ?1 ORDER BY at"))?;
+        stmt.query_map([since], to_reading)?.collect()
+    }
+
+    /// The newest reading, if any.
+    ///
+    /// # Errors
+    /// Fails when the query fails.
+    pub fn last(&self) -> rusqlite::Result<Option<Reading>> {
+        self.conn
+            .lock()
+            .expect("history lock")
+            .query_row(
+                &format!("{READINGS} ORDER BY at DESC LIMIT 1"),
+                [],
+                to_reading,
+            )
+            .optional()
     }
 
     /// The stored weather at `cell` for the hour starting at `hour`.
@@ -229,6 +248,7 @@ mod tests {
     fn records_and_reads_back_in_order() {
         let store = HistoryStore::in_memory().unwrap();
         assert_eq!(store.first_at().unwrap(), None);
+        assert_eq!(store.last().unwrap(), None);
         store.record(&reading(300, 80)).unwrap();
         store.record(&reading(100, 90)).unwrap();
         store.record(&reading(200, 85)).unwrap();
@@ -240,6 +260,7 @@ mod tests {
         assert_eq!(all[0], reading(100, 90));
         assert_eq!(store.since(150).unwrap().len(), 2);
         assert_eq!(store.first_at().unwrap(), Some(100));
+        assert_eq!(store.last().unwrap(), Some(reading(300, 80)));
     }
 
     #[test]

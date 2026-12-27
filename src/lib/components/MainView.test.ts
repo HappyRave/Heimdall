@@ -12,10 +12,9 @@ const car = vi.mocked(api.car);
 
 const NOW_S = 1_750_000_000;
 
-function setup(st: Status = status('parked', NOW_S)) {
-  const settings = defaults();
+function setup(st: Status = status('parked', NOW_S), connecting = false, settings = defaults()) {
   const onsettings = vi.fn(async () => true);
-  render(MainView, { status: st, settings, tracker: new CommandTracker(), location: null, now: NOW_S * 1000, onsettings, onmap: vi.fn() });
+  render(MainView, { status: st, connecting, settings, tracker: new CommandTracker(), location: null, now: NOW_S * 1000, onsettings, onmap: vi.fn() });
   return { settings, onsettings };
 }
 
@@ -72,5 +71,38 @@ describe('MainView', () => {
     setup({ ...status('parked', NOW_S), battery: null, locked: null });
     expect(screen.getByText("The car hasn't reported its battery yet.")).toBeTruthy();
     expect((button(/^Lock/) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  const disabled = (name: string | RegExp) => (button(name) as HTMLButtonElement).disabled;
+
+  it('says the car is offline, dims its numbers and still takes commands', async () => {
+    setup(status('offline', NOW_S));
+    expect(screen.getByText('Car offline.')).toBeTruthy();
+    expect(document.querySelector('.hero.stale')).toBeTruthy();
+    expect(button('Start').classList.contains('gold')).toBe(false);
+    await fireEvent.click(button('Start'));
+    expect(car).toHaveBeenCalledWith('climate', 'climate_start', {});
+  });
+
+  it('shows the last saved reading while connecting, and sends nothing', () => {
+    setup(status('connecting', NOW_S), true, { ...defaults(), rearSeatsOpen: true });
+    expect(screen.getByText('Connecting to Polestar…')).toBeTruthy();
+    expect(document.querySelector('.big')!.textContent).toBe('74%');
+    expect(button('Lock Not read yet')).toBeTruthy();
+    expect([/^Lock/, /^Flash/, /^Windows/, 'Start'].map(disabled)).toEqual([true, true, true, true]);
+    expect(api.climateTimers).not.toHaveBeenCalled();
+  });
+
+  it('names a reading that failed and shows the rest', () => {
+    setup(status('unread', NOW_S));
+    expect(document.querySelector('.banner.info')!.textContent).toContain("Couldn't read: climate");
+    expect(document.querySelector('.hero.stale')).toBeNull();
+    expect(button(/^Locked/)).toBeTruthy();
+  });
+
+  it('says when the car has not reported its lock and windows', () => {
+    setup({ ...status('parked', NOW_S), locked: null, openings: null, windows_closed: null });
+    expect(button('Lock Not reported')).toBeTruthy();
+    expect(button('Windows Not reported')).toBeTruthy();
   });
 });

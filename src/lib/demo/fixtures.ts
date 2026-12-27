@@ -1,7 +1,7 @@
 import { version } from '../../../package.json';
 import type { CarLocation, ClimateTimer, Heat, HistoryReport, Sensors, Settings, Snapshot, Status, Trip } from '#lib/types.ts';
 
-export const SCENARIOS = ['parked', 'charging', 'open', 'low', 'update', 'offline', 'signedOut'] as const;
+export const SCENARIOS = ['parked', 'charging', 'open', 'low', 'update', 'offline', 'unread', 'connecting', 'signedOut'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 /** The pretend next release the 'update' scenario offers. */
@@ -44,7 +44,7 @@ export function shownHeat(s: Status, preset: Heat): Heat {
 export function status(scenario: Scenario, nowS: number): Status {
   const charging = scenario === 'charging';
   const soc = charging ? 52 : scenario === 'low' ? 12 : 74;
-  return {
+  const s: Status = {
     heat: settings().heat,
     online: scenario !== 'offline',
     offline_reason: scenario === 'offline' ? 'Car is asleep' : null,
@@ -60,16 +60,24 @@ export function status(scenario: Scenario, nowS: number): Status {
       minutes_to_target: charging ? 150 : 0,
       target: 80,
       avg_use: 17.4,
-      updated: nowS - (scenario === 'offline' ? 9 * HOUR : 4 * 60),
+      updated: nowS - (scenario === 'offline' || scenario === 'connecting' ? 9 * HOUR : 4 * 60),
     },
     climate: { running: false, starting: false, minutes_left: 0, target_c: 22, cabin_c: 14.2, seats: { fl: 0, fr: 0, rl: null, rr: null }, wheel: 0 },
     locked: scenario !== 'open',
     openings: scenario === 'open' ? ['Front left window'] : [],
+    windows_closed: scenario !== 'open',
     warnings: scenario === 'low' ? ['Washer fluid low'] : [],
     v12_ok: true,
     outside_c: 6.5,
     usage: null,
+    unread: [],
   };
+  if (scenario === 'unread') return { ...s, climate: null, unread: ['climate'] };
+  // As Rust makes it from the last reading in history.
+  if (scenario === 'connecting') {
+    return { ...s, saved: true, online: null, climate: null, locked: null, openings: null, windows_closed: null, warnings: null, v12_ok: null };
+  }
+  return s;
 }
 
 export function snapshot(scenario: Scenario, nowS: number): Snapshot {
@@ -78,7 +86,7 @@ export function snapshot(scenario: Scenario, nowS: number): Snapshot {
     update: scenario === 'update' ? { state: 'available', version: NEXT_VERSION, notes: null } : { state: 'upToDate', checkedAt: nowS - HOUR },
     settings: settings(),
     status: status(scenario, nowS),
-    signedIn: scenario !== 'signedOut',
+    signedIn: scenario === 'connecting' ? null : scenario !== 'signedOut',
     email: scenario === 'signedOut' ? null : 'driver@example.com',
     live: scenario === 'charging',
     commands: {},
@@ -92,7 +100,7 @@ export function sensors(st: Status): Sensors {
     body: {
       locked: st.locked,
       doors: side(false),
-      windows: side(st.openings.includes('Front left window')),
+      windows: side(st.windows_closed === false),
       hood: { open: false, locked: null },
       tailgate: { open: false, locked: true },
       sunroof: null,
@@ -103,7 +111,7 @@ export function sensors(st: Status): Sensors {
       service_km: 19_400,
       brake_fluid_ok: true,
       coolant_ok: true,
-      washer_fluid_ok: !st.warnings.includes('Washer fluid low'),
+      washer_fluid_ok: !st.warnings?.includes('Washer fluid low'),
       lights_checked: 12,
       lights_failed: [],
       v12_ok: true,
@@ -113,6 +121,7 @@ export function sensors(st: Status): Sensors {
     distance: { odometer_km: 31_480, trip_km: 184, last_trip_km: 26 },
     charging: { amp_limit: 16, amp_range: [6, 32], timer: { start: '22:00', stop: '06:00', active: false } },
     car: { model: 'Polestar 2', year: '2024', software: 'P3.4.1', usage: null },
+    unread: st.unread,
   };
 }
 

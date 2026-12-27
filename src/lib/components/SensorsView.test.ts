@@ -44,6 +44,12 @@ describe('SensorsView', () => {
     expect(screen.getByText('Reading every sensor…')).toBeTruthy();
   });
 
+  it('names the readings that failed above the ones that arrived', () => {
+    setup({ ...fresh(), health: null, unread: ['car health', 'odometer'] });
+    expect(document.querySelector('.banner.info')!.textContent).toBe("Couldn't read: car health, odometer.");
+    expect(cell('Charge')?.textContent).toBe('74%');
+  });
+
   it('shows the battery temperature only on a car that reports it', async () => {
     const s = fresh();
     const { rerender } = setup(s);
